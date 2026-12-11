@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
-import { buildRepairPlan } from './repair-plan.mjs';
+import { buildRepairPlan, classifyRecurrence, makeObservation, readObservation } from './repair-plan.mjs';
 
 const DEFAULT_SITE_URL = 'https://marcostavar24633-cyber.github.io/unique-design-studio/';
 const DEFAULT_WORKER_URL = 'https://unique-design-studio-ai.marcostavar24633.workers.dev';
@@ -102,8 +102,18 @@ async function reportFailure(failures) {
   const runId = String(process.env.GITHUB_RUN_ID || '').match(/^\d+$/)?.[0];
   const serverUrl = String(process.env.GITHUB_SERVER_URL || 'https://github.com').replace(/\/+$/, '');
   const runUrl = runId ? `${serverUrl}/${repo}/actions/runs/${runId}` : '';
+  const list = await fetch(`${api}/issues?state=open&per_page=100`, { headers });
+  if (!list.ok) throw new Error(`GitHub issue lookup failed: HTTP ${list.status}`);
+  const issues = await list.json();
+  const existing = Array.isArray(issues) ? issues.find(item => item.title === title && !item.pull_request) : null;
+  const now = new Date().toISOString();
+  const previous = readObservation(existing?.body?.match(/<!-- uds-observation: (.*?) -->/)?.[1] || '', now);
+  const observation = makeObservation(failures, now);
+  const recurrence = classifyRecurrence(observation.failures, previous?.failures || []);
   const body = [
     'Автоматический монитор обнаружил сбой.',
+    `<!-- uds-observation: ${JSON.stringify(observation)} -->`,
+    ...recurrence.map(item => `- ${item.label}: ${item.status}`),
     '',
     `Время UTC: ${new Date().toISOString()}`,
     ...(runUrl ? [`Запуск Health Monitor: ${runUrl}`] : []),
@@ -121,10 +131,6 @@ async function reportFailure(failures) {
     'Проверьте GitHub Actions → Health Monitor. Секреты и тела пользовательских запросов в отчёт не включаются.',
   ].join('\n');
 
-  const list = await fetch(`${api}/issues?state=open&per_page=100`, { headers });
-  if (!list.ok) throw new Error(`GitHub issue lookup failed: HTTP ${list.status}`);
-  const issues = await list.json();
-  const existing = Array.isArray(issues) ? issues.find(item => item.title === title && !item.pull_request) : null;
   const endpoint = existing ? `${api}/issues/${existing.number}` : `${api}/issues`;
   const payload = existing ? { body } : { title, body };
   const result = await fetch(endpoint, { method: existing ? 'PATCH' : 'POST', headers, body: JSON.stringify(payload) });
