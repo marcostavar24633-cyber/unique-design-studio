@@ -173,14 +173,14 @@ function splitBlocks(nodes, depth = 0) {
     const wrapper = node.tag === 'main' || node.tag === 'body'
       || (!SECTION_TAGS.has(node.tag) && depth < 5 && (sectionKids >= 2 || (!ownHeading && headingKids >= 2) || (kids.length === 1 && !ownHeading && node.tag === 'div')));
     if (wrapper) { out.push(...splitBlocks(kids, depth + 1)); continue; }
-    if (textOf(node).length < 12 && !find(node, k => k.tag === 'img' || k.tag === 'form' || k.tag === 'video')) continue;
+    if (textOf(node).length < 12 && !hasHeading(node) && !['img', 'form', 'video'].includes(node.tag) && !find(node, k => k.tag === 'img' || k.tag === 'form' || k.tag === 'video')) continue;
     out.push(node);
   }
   return out;
 }
 
 function blockInfo(node, root) {
-  const heads = findAll(node, n => /^h[1-4]$/.test(n.tag));
+  const heads = /^h[1-4]$/.test(node.tag) ? [node] : findAll(node, n => /^h[1-4]$/.test(n.tag));
   const first = heads[0];
   const info = {
     hasH1: heads.some(h => h.tag === 'h1'),
