@@ -87,7 +87,7 @@ async function checkUrl(label, url, options = {}) {
   return { label, status: response.status, data, text };
 }
 
-async function reportFailure(failures) {
+async function reportFailure(failures, { aiProbe = false } = {}) {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY || 'marcostavar24633-cyber/unique-design-studio';
   if (!token) throw new Error('GITHUB_TOKEN отсутствует: не удалось создать Issue');
@@ -108,10 +108,13 @@ async function reportFailure(failures) {
   const existing = Array.isArray(issues) ? issues.find(item => item.title === title && !item.pull_request) : null;
   const now = new Date().toISOString();
   const previous = readObservation(existing?.body?.match(/<!-- uds-observation: (.*?) -->/)?.[1] || '', now);
-  const observation = makeObservation(failures, now);
+  if (!failures.length && !existing) return;
+  const retained = !aiProbe && previous?.failures.some(item => item.label === 'Workers AI inference')
+    ? [{ label: 'Workers AI inference' }] : [];
+  const observation = makeObservation([...failures, ...retained], now);
   const recurrence = classifyRecurrence(observation.failures, previous?.failures || []);
   const body = [
-    'Автоматический монитор обнаружил сбой.',
+    failures.length ? 'Автоматический монитор обнаружил сбой.' : 'Текущие выполненные проверки успешны; непроверенные компоненты не считаются восстановленными.',
     `<!-- uds-observation: ${JSON.stringify(observation)} -->`,
     ...recurrence.map(item => `- ${item.label}: ${item.status}`),
     '',
@@ -198,10 +201,14 @@ export async function runHealthChecks({ siteUrl = process.env.SITE_URL || DEFAUL
 
   for (const item of results) console.log(item);
   if (failures.length) {
-    try { await reportFailure(failures); }
+    try { await reportFailure(failures, { aiProbe }); }
     catch (error) { console.error(`Не удалось создать Issue: ${error.message}`); }
     for (const item of failures) console.error(`FAIL ${item.label}: ${redactDiagnostic(item.message)}`);
     process.exitCode = 1;
+  }
+  if (!failures.length && (process.env.GITHUB_TOKEN || process.env.GH_TOKEN)) {
+    try { await reportFailure([], { aiProbe }); }
+    catch (error) { console.error('Не удалось обновить историю восстановления:', redactDiagnostic(error.message)); }
   }
   return { ok: failures.length === 0, results, failures };
 }
