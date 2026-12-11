@@ -14,3 +14,13 @@ export function buildRepairPlan(failures = []) {
   if (failures.some(item => !['Studio Pages','AI Worker /health','Workers AI binding','Workers AI inference'].includes(item.label))) steps.push({ service: 'unknown', action: 'manual-triage' });
   return { mode: 'read-only', autoApplied: false, inferenceDeferred: upstream, steps };
 }
+
+ // Compare consecutive observations without storing raw diagnostic messages.
+export function classifyRecurrence(current = [], previous = []) {
+  const prior = new Set(previous.map(item => item.label));
+  return [...new Set(current.map(item => item.label))].map(label => ({
+    label,
+    status: prior.has(label) ? 'repeated' : 'first-observation',
+    autoApplied: false,
+  }));
+}
