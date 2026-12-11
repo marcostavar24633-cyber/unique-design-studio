@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
+import { buildRepairPlan, reconcileObservation, readObservation } from './repair-plan.mjs';
 
 const DEFAULT_SITE_URL = 'https://marcostavar24633-cyber.github.io/unique-design-studio/';
 const DEFAULT_WORKER_URL = 'https://unique-design-studio-ai.marcostavar24633.workers.dev';
@@ -86,7 +87,7 @@ async function checkUrl(label, url, options = {}) {
   return { label, status: response.status, data, text };
 }
 
-async function reportFailure(failures) {
+async function reportFailure(failures, { aiProbe = false } = {}) {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY || 'marcostavar24633-cyber/unique-design-studio';
   if (!token) throw new Error('GITHUB_TOKEN отсутствует: не удалось создать Issue');
@@ -101,13 +102,26 @@ async function reportFailure(failures) {
   const runId = String(process.env.GITHUB_RUN_ID || '').match(/^\d+$/)?.[0];
   const serverUrl = String(process.env.GITHUB_SERVER_URL || 'https://github.com').replace(/\/+$/, '');
   const runUrl = runId ? `${serverUrl}/${repo}/actions/runs/${runId}` : '';
+  const list = await fetch(`${api}/issues?state=open&per_page=100`, { headers });
+  if (!list.ok) throw new Error(`GitHub issue lookup failed: HTTP ${list.status}`);
+  const issues = await list.json();
+  const existing = Array.isArray(issues) ? issues.find(item => item.title === title && !item.pull_request) : null;
+  const now = new Date().toISOString();
+  const previous = readObservation(existing?.body?.match(/<!-- uds-observation: (.*?) -->/)?.[1] || '', now);
+  if (!failures.length && !existing) return;
+  const { observation, recurrence } = reconcileObservation(failures, previous, now, { aiProbe });
   const body = [
-    'Автоматический монитор обнаружил сбой.',
+    failures.length ? 'Автоматический монитор обнаружил сбой.' : 'Текущие выполненные проверки успешны; непроверенные компоненты не считаются восстановленными.',
+    `<!-- uds-observation: ${JSON.stringify(observation)} -->`,
+    ...recurrence.map(item => `- ${item.label}: ${item.status}`),
     '',
     `Время UTC: ${new Date().toISOString()}`,
     ...(runUrl ? [`Запуск Health Monitor: ${runUrl}`] : []),
     '',
     ...failures.map(item => `- **${item.label}**: ${redactDiagnostic(item.message)}`),
+    '',
+    '## Диагностический план Repair Agent',
+    ...buildRepairPlan(failures).steps.map(step => `- ${step.service}: ${step.action}`),
     '',
     '## Следующие безопасные шаги',
     ...failures.map(item => `- **${item.label}**: ${repairHint(item)}`),
@@ -117,10 +131,6 @@ async function reportFailure(failures) {
     'Проверьте GitHub Actions → Health Monitor. Секреты и тела пользовательских запросов в отчёт не включаются.',
   ].join('\n');
 
-  const list = await fetch(`${api}/issues?state=open&per_page=100`, { headers });
-  if (!list.ok) throw new Error(`GitHub issue lookup failed: HTTP ${list.status}`);
-  const issues = await list.json();
-  const existing = Array.isArray(issues) ? issues.find(item => item.title === title && !item.pull_request) : null;
   const endpoint = existing ? `${api}/issues/${existing.number}` : `${api}/issues`;
   const payload = existing ? { body } : { title, body };
   const result = await fetch(endpoint, { method: existing ? 'PATCH' : 'POST', headers, body: JSON.stringify(payload) });
@@ -188,10 +198,14 @@ export async function runHealthChecks({ siteUrl = process.env.SITE_URL || DEFAUL
 
   for (const item of results) console.log(item);
   if (failures.length) {
-    try { await reportFailure(failures); }
+    try { await reportFailure(failures, { aiProbe }); }
     catch (error) { console.error(`Не удалось создать Issue: ${error.message}`); }
     for (const item of failures) console.error(`FAIL ${item.label}: ${redactDiagnostic(item.message)}`);
     process.exitCode = 1;
+  }
+  if (!failures.length && (process.env.GITHUB_TOKEN || process.env.GH_TOKEN)) {
+    try { await reportFailure([], { aiProbe }); }
+    catch (error) { console.error('Не удалось обновить историю восстановления:', redactDiagnostic(error.message)); }
   }
   return { ok: failures.length === 0, results, failures };
 }
