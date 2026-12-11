@@ -233,7 +233,7 @@ function resolveVars(value, vars, depth = 0) {
   return resolveVars(value.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*(?:\([^()]*\))?[^()]*))?\)/g, (m, name, fallback) => vars[name] ?? fallback ?? ''), vars, depth + 1);
 }
 /** Все непрозрачные цвета из значения CSS → #rrggbb. */
-function colorsIn(value, vars) {
+export function colorsIn(value, vars = {}) {
   const v = resolveVars(String(value), vars).toLowerCase();
   const out = [];
   for (const m of v.matchAll(/#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/g)) {
@@ -250,9 +250,11 @@ function colorsIn(value, vars) {
     out.push('#' + p.slice(0, 3).map(hex2).join(''));
   }
   for (const m of v.matchAll(/hsla?\(([^)]+)\)/g)) {
-    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat);
+    const tokens = m[1].split(/[\s,/]+/).filter(Boolean);
+    const p = tokens.map(parseFloat);
     if (p.length < 3 || p.slice(0, 3).some(Number.isNaN)) continue;
-    if (p[3] != null && p[3] < 0.5) continue;
+    const alpha = tokens[3]?.endsWith('%') ? p[3] / 100 : (p[3] ?? 1);
+    if (!Number.isFinite(alpha) || alpha < 0.5) continue;
     out.push(hslToHex(p[0], p[1], p[2]));
   }
   for (const [name, hex] of Object.entries(NAMED)) if (new RegExp(`(^|[\\s,(])${name}($|[\\s,;)])`).test(v)) out.push(hex);
