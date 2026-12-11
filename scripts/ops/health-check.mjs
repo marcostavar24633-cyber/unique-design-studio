@@ -109,10 +109,11 @@ async function reportFailure(failures, { aiProbe = false } = {}) {
   const now = new Date().toISOString();
   const previous = readObservation(existing?.body?.match(/<!-- uds-observation: (.*?) -->/)?.[1] || '', now);
   if (!failures.length && !existing) return;
-  const retained = !aiProbe && previous?.failures.some(item => item.label === 'Workers AI inference')
+  const inferenceChecked = aiProbe && !failures.some(item => item.label === 'AI Worker /health' || item.label === 'Workers AI binding');
+  const retained = !inferenceChecked && previous?.failures.some(item => item.label === 'Workers AI inference')
     ? [{ label: 'Workers AI inference' }] : [];
   const observation = makeObservation([...failures, ...retained], now);
-  const recurrence = classifyRecurrence(observation.failures, previous?.failures || []);
+  const recurrence = classifyRecurrence(makeObservation(failures, now).failures, previous?.failures || []);
   const body = [
     failures.length ? 'Автоматический монитор обнаружил сбой.' : 'Текущие выполненные проверки успешны; непроверенные компоненты не считаются восстановленными.',
     `<!-- uds-observation: ${JSON.stringify(observation)} -->`,
