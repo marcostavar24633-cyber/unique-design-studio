@@ -24,3 +24,18 @@ export function classifyRecurrence(current = [], previous = []) {
     autoApplied: false,
   }));
 }
+
+const knownLabels = new Set(['Studio Pages','AI Worker /health','Workers AI binding','Workers AI inference']);
+export function makeObservation(failures, observedAt) {
+  const date = new Date(observedAt);
+  if (!Number.isFinite(date.getTime())) throw new TypeError('Invalid observation timestamp');
+  return { version: 1, observedAt: date.toISOString(), failures: [...new Set(failures.map(x => knownLabels.has(x.label) ? x.label : 'unknown'))].map(label => ({label})) };
+}
+export function readObservation(raw, now, maxAgeMs = 45 * 60 * 1000) {
+  try {
+    const value = JSON.parse(raw);
+    const age = new Date(now).getTime() - Date.parse(value.observedAt);
+    if (value.version !== 1 || !Number.isFinite(age) || age < 0 || age > maxAgeMs || !Array.isArray(value.failures)) return null;
+    return makeObservation(value.failures, value.observedAt);
+  } catch { return null; }
+}
