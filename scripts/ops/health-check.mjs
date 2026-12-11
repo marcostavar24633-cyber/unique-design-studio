@@ -156,7 +156,9 @@ export async function runHealthChecks({ siteUrl = process.env.SITE_URL || DEFAUL
     results.push('Workers AI binding: OK');
   } catch (error) { failures.push({ label: 'Workers AI binding', message: error.message }); }
 
-  if (aiProbe) {
+  if (aiProbe && failures.some(item => item.label === 'AI Worker /health' || item.label === 'Workers AI binding')) {
+    results.push('Workers AI inference: SKIPPED (Worker health or binding failed)');
+  } else if (aiProbe) {
     try {
       const probe = await checkUrl('Workers AI inference probe', new URL('/api/generate-landing', workerUrl), {
         method: 'POST',
