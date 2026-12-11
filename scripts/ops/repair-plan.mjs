@@ -39,3 +39,13 @@ export function readObservation(raw, now, maxAgeMs = 45 * 60 * 1000) {
     return makeObservation(value.failures, value.observedAt);
   } catch { return null; }
 }
+
+export function reconcileObservation(failures, previous, now, { aiProbe = false } = {}) {
+  const inferenceChecked = aiProbe && !failures.some(item => item.label === 'AI Worker /health' || item.label === 'Workers AI binding');
+  const retained = !inferenceChecked && previous?.failures.some(item => item.label === 'Workers AI inference')
+    ? [{ label: 'Workers AI inference' }] : [];
+  return {
+    observation: makeObservation([...failures, ...retained], now),
+    recurrence: classifyRecurrence(makeObservation(failures, now).failures, previous?.failures || []),
+  };
+}
