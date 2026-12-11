@@ -324,6 +324,16 @@ export function buildConcept(input, options = {}) {
   // Повторная генерация может осознанно запросить новый дизайн, сохраняя его номер в экспорте.
   // Без designVariant старые проекты остаются полностью воспроизводимыми.
   const designVariant = Math.max(0, Math.min(1_000_000, Math.trunc(Number(project.passthrough?.designVariant) || 0)));
+  // Explicit variants can rotate among similarly suitable architectures, not just colors.
+  // Keep manually selected architectures and art-direction presets authoritative.
+  if (designVariant && project.architecture.mode !== 'exact' && !artDirectionFor(project)) {
+    const eligible = ranked.filter(r => r.score > 0 && r.score >= ranked[0].score - 5);
+    if (eligible.length > 1) {
+      const selected = eligible[designVariant % eligible.length];
+      ranked.splice(ranked.indexOf(selected), 1);
+      ranked.unshift(selected);
+    }
+  }
   const seed = hash(`${project.brand}|${project.niche}${designVariant ? `|variant:${designVariant}` : ''}`);
   const others = registry.filter(e => e && e.fingerprint && e.id !== project.id);
   const near = neighbors > 0 ? others.slice(-neighbors) : [];
