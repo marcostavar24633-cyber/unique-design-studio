@@ -49,7 +49,7 @@ export function mix(a, b, t) {
 export function ensureContrast(fg, bg, min) {
   if (contrast(fg, bg) >= min) return fg;
   const [h, s, l] = hexToHsl(fg);
-  const dir = luminance(bg) > 0.4 ? -1 : 1;
+  const dir = contrast('#000000', bg) >= contrast('#ffffff', bg) ? -1 : 1;
   for (let step = 1; step <= 100; step++) {
     const nl = l + dir * step;
     if (nl < 0 || nl > 100) break;
