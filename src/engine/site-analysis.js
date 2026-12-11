@@ -187,7 +187,7 @@ function blockInfo(node, root) {
     headingFull: first ? textOf(first) : '',
     heading: first ? cut(textOf(first), 48) : '',
     textLength: textOf(node).length,
-    images: (node.tag === 'img' || node.tag === 'picture' ? 1 : 0) + findAll(node, n => n.tag === 'img' || n.tag === 'picture').length,
+    images: (node.tag === 'img' ? 1 : 0) + findAll(node, n => n.tag === 'img').length,
     video: node.tag === 'video' || Boolean(find(node, n => n.tag === 'video' || (n.tag === 'iframe' && /youtube|vimeo|rutube|vk\.com\/video/i.test(n.attrs.src || '')))),
     bgImage: /background(-image)?:[^;]*url\(/i.test(node.attrs.style || '') || Boolean(find(node, n => /background(-image)?:[^;]*url\(/i.test(n.attrs.style || ''))),
     details: findAll(node, 'details').length,
