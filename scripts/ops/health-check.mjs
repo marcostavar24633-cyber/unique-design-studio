@@ -88,7 +88,7 @@ async function checkUrl(label, url, options = {}) {
   return { label, status: response.status, data, text };
 }
 
-async function reportFailure(failures, { aiProbe = false } = {}) {
+async function reportFailure(failures, { aiProbe = false, retries = [] } = {}) {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY || 'marcostavar24633-cyber/unique-design-studio';
   if (!token) throw new Error('GITHUB_TOKEN отсутствует: не удалось создать Issue');
@@ -115,6 +115,8 @@ async function reportFailure(failures, { aiProbe = false } = {}) {
     failures.length ? 'Автоматический монитор обнаружил сбой.' : 'Текущие выполненные проверки успешны; непроверенные компоненты не считаются восстановленными.',
     `<!-- uds-observation: ${JSON.stringify(observation)} -->`,
     ...recurrence.map(item => `- ${item.label}: ${item.status}`),
+    ...retries.map(item => `- Повторная проверка ${item.label}: попытка ${item.attempt}`),
+    ...[...new Set(retries.map(item => item.label))].filter(label => !failures.some(item => item.label === label)).map(label => `- ${label}: восстановлен после повторной проверки`),
     '',
     `Время UTC: ${new Date().toISOString()}`,
     ...(runUrl ? [`Запуск Health Monitor: ${runUrl}`] : []),
@@ -205,13 +207,13 @@ export async function runHealthChecks({ siteUrl = process.env.SITE_URL || DEFAUL
 
   for (const item of results) console.log(item);
   if (failures.length) {
-    try { await reportFailure(failures, { aiProbe }); }
+    try { await reportFailure(failures, { aiProbe, retries }); }
     catch (error) { console.error(`Не удалось создать Issue: ${error.message}`); }
     for (const item of failures) console.error(`FAIL ${item.label}: ${redactDiagnostic(item.message)}`);
     process.exitCode = 1;
   }
   if (!failures.length && (process.env.GITHUB_TOKEN || process.env.GH_TOKEN)) {
-    try { await reportFailure([], { aiProbe }); }
+    try { await reportFailure([], { aiProbe, retries }); }
     catch (error) { console.error('Не удалось обновить историю восстановления:', redactDiagnostic(error.message)); }
   }
   const recovered = [...new Set(retries.map(item => item.label))].filter(label => !failures.some(item => item.label === label));
