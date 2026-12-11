@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-11T23:45:40.553Z
+Время обновления: 2026-12-11T23:46:27.775Z
 Ветка: main
-Последний commit: a32bd7d7d7cc767afdd51b2d6dcdb495fd07d182
-Дата коммита: 2026-12-12T03:45:28+04:00
-Сообщение: fix: skip AI probe when worker prerequisites fail (#285)
+Последний commit: 7d1b8e87bfd6168a729fd6c3246aa317216218b5
+Дата коммита: 2026-12-12T03:46:15+04:00
+Сообщение: Fix duplicate editor IDs after import (#279)
 
 Последние коммиты:
+- 7d1b8e8 · 2026-12-12 · Fix duplicate editor IDs after import (#279)
+- 85bfb20 · 2026-12-11 · docs: refresh project handoff
 - a32bd7d · 2026-12-12 · fix: skip AI probe when worker prerequisites fail (#285)
 - 4dc9cc7 · 2026-12-11 · docs: refresh project handoff
 - 2362841 · 2026-12-12 · fix: improve mobile inspector touch targets and viewport sizing (#284)
 - 7bc3b6e · 2026-12-11 · docs: refresh project handoff
 - 3eaab02 · 2026-12-12 · Reject empty AI gateway completions and invalid diagnostics (#283)
 - d165ca9 · 2026-12-11 · docs: refresh project handoff
-- 276a718 · 2026-12-12 · Preserve standalone headings in reference site analysis (#282)
-- 5860ee9 · 2026-12-11 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
