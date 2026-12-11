@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-11-26T08:05:22.763Z
+Время обновления: 2026-12-11T23:40:43.095Z
 Ветка: main
-Последний commit: 5019dba8b78c07d6a8858bc745cd3bcb598fd9b4
-Дата коммита: 2026-11-26T12:00:47+04:00
-Сообщение: feat: improve editor actions and generator quality
+Последний commit: 3faa565c13535c1ce7a69450116f76c5e8ae83f3
+Дата коммита: 2026-12-12T03:40:31+04:00
+Сообщение: Fix generated palette contrast on midtone backgrounds (#280)
 
 Последние коммиты:
+- 3faa565 · 2026-12-12 · Fix generated palette contrast on midtone backgrounds (#280)
+- ce910ed · 2026-11-26 · docs: refresh project handoff
 - 5019dba · 2026-11-26 · feat: improve editor actions and generator quality
 - 913fa51 · 2026-11-26 · docs: refresh project handoff
 - 10760d5 · 2026-11-26 · Add optional decision support sections
 - cafd702 · 2026-11-26 · docs: refresh project handoff
 - e70f696 · 2026-11-26 · fix: keep demo autofill free of fake testimonials
 - 717fc11 · 2026-11-26 · feat: add optional decision support sections
-- b9b9d0d · 2026-11-26 · docs: refresh project handoff
-- bba30ec · 2026-11-26 · feat: replay reveal animations on re-entry
 <!-- HANDOFF:AUTO:END -->
