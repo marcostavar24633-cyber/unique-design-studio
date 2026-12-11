@@ -47,15 +47,22 @@ function item(raw) {
   }
   return { id: '', title: str(raw), text: '', price: '', image: '' };
 }
+function uniqueItemId(base, used, fallback) {
+  base = base.slice(0, 64) || fallback;
+  let id = base, suffix = 1;
+  while (used.has(id)) {
+    const tail = `-${++suffix}`;
+    id = base.slice(0, 64 - tail.length) + tail;
+  }
+  used.add(id);
+  return id;
+}
 const items = (raw, prefix) => {
   const used = new Set();
   return (Array.isArray(raw) ? raw.slice(0, 100).map(item).filter(i => i.title || i.text) : []).map((entry, index) => {
     const content = [entry.title, entry.text, entry.price, entry.image, entry.alt, entry.category].join('|');
     const base = slugify(entry.id || `${prefix}-${slugify(entry.title || 'item')}-${hash(`${prefix}:${content}`).toString(36)}`);
-    let id = base, suffix = 1;
-    while (used.has(id)) id = `${base}-${++suffix}`;
-    used.add(id);
-    return { ...entry, id: id.slice(0, 64) || `${prefix}-${index + 1}` };
+    return { ...entry, id: uniqueItemId(base, used, `${prefix}-${index + 1}`) };
   });
 };
 
@@ -165,10 +172,7 @@ export function normalizeProject(raw = {}) {
     .map((g, index) => {
       const src = safeUrl(g.src, { image: true });
       const base = slugify(str(g.id) || `gallery-${hash(src || `${g.caption || ''}:${index}`).toString(36)}`);
-      let id = base, suffix = 1;
-      while (galleryIds.has(id)) id = `${base}-${++suffix}`;
-      galleryIds.add(id);
-      return { id: id.slice(0, 64) || `gallery-${index + 1}`, src, alt: str(g.alt), caption: str(g.caption) };
+      return { id: uniqueItemId(base, galleryIds, `gallery-${index + 1}`), src, alt: str(g.alt), caption: str(g.caption) };
     }).filter(g => g.src);
   const img = raw.images && typeof raw.images === 'object' ? raw.images : {};
   const contactKeys = ['phone', 'email', 'address', 'hours', 'telegram', 'max'];
