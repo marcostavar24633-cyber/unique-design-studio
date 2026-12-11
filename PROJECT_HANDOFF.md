@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-11T23:43:21.997Z
+Время обновления: 2026-12-11T23:44:03.092Z
 Ветка: main
-Последний commit: 3eaab02034c33e10bd6c539705d57956fb468ed7
-Дата коммита: 2026-12-12T03:43:07+04:00
-Сообщение: Reject empty AI gateway completions and invalid diagnostics (#283)
+Последний commit: 236284168e2c0512bde1de1f7b7ced6790488acc
+Дата коммита: 2026-12-12T03:43:51+04:00
+Сообщение: fix: improve mobile inspector touch targets and viewport sizing (#284)
 
 Последние коммиты:
+- 2362841 · 2026-12-12 · fix: improve mobile inspector touch targets and viewport sizing (#284)
+- 7bc3b6e · 2026-12-11 · docs: refresh project handoff
 - 3eaab02 · 2026-12-12 · Reject empty AI gateway completions and invalid diagnostics (#283)
 - d165ca9 · 2026-12-11 · docs: refresh project handoff
 - 276a718 · 2026-12-12 · Preserve standalone headings in reference site analysis (#282)
 - 5860ee9 · 2026-12-11 · docs: refresh project handoff
 - d45562c · 2026-12-12 · Diversify hero architectures on explicit regeneration (#281)
 - 4e762c9 · 2026-12-11 · docs: refresh project handoff
-- 3faa565 · 2026-12-12 · Fix generated palette contrast on midtone backgrounds (#280)
-- ce910ed · 2026-11-26 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
