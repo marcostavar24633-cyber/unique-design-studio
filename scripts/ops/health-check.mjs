@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
-import { buildRepairPlan, classifyRecurrence, makeObservation, readObservation } from './repair-plan.mjs';
+import { buildRepairPlan, reconcileObservation, readObservation } from './repair-plan.mjs';
 
 const DEFAULT_SITE_URL = 'https://marcostavar24633-cyber.github.io/unique-design-studio/';
 const DEFAULT_WORKER_URL = 'https://unique-design-studio-ai.marcostavar24633.workers.dev';
@@ -109,11 +109,7 @@ async function reportFailure(failures, { aiProbe = false } = {}) {
   const now = new Date().toISOString();
   const previous = readObservation(existing?.body?.match(/<!-- uds-observation: (.*?) -->/)?.[1] || '', now);
   if (!failures.length && !existing) return;
-  const inferenceChecked = aiProbe && !failures.some(item => item.label === 'AI Worker /health' || item.label === 'Workers AI binding');
-  const retained = !inferenceChecked && previous?.failures.some(item => item.label === 'Workers AI inference')
-    ? [{ label: 'Workers AI inference' }] : [];
-  const observation = makeObservation([...failures, ...retained], now);
-  const recurrence = classifyRecurrence(makeObservation(failures, now).failures, previous?.failures || []);
+  const { observation, recurrence } = reconcileObservation(failures, previous, now, { aiProbe });
   const body = [
     failures.length ? 'Автоматический монитор обнаружил сбой.' : 'Текущие выполненные проверки успешны; непроверенные компоненты не считаются восстановленными.',
     `<!-- uds-observation: ${JSON.stringify(observation)} -->`,
