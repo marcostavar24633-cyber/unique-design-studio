@@ -500,7 +500,7 @@ export function analyzePage(input = {}) {
   if (rawHtml.length > MAX_HTML) warnings.push(`HTML обрезан до безопасного лимита ${MAX_HTML.toLocaleString('ru-RU')} символов.`);
 
   const resolve = href => { try { return new URL(href, url || undefined).href; } catch { return ''; } };
-  const stylesheets = findAll(root, n => n.tag === 'link' && /stylesheet/i.test(n.attrs.rel || '') && n.attrs.href).map(n => resolve(n.attrs.href)).filter(u => /^https?:/i.test(u) && !FONT_HOST.test(u));
+  const stylesheets = findAll(root, n => n.tag === 'link' && /(?:^|\s)stylesheet(?:\s|$)/i.test(n.attrs.rel || '') && n.attrs.href).map(n => resolve(n.attrs.href)).filter(u => /^https?:/i.test(u) && !FONT_HOST.test(u));
   cssLoaded = Math.min(cssLoaded, stylesheets.length);
   const inlineCss = findAll(root, 'style').map(s => (s.children[0] || {}).text || '').join('\n');
   const inlineStyles = all.map(n => n.attrs.style).filter(Boolean);
