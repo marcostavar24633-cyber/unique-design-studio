@@ -3466,6 +3466,8 @@ function commitCanvasEdit(patch) {
       }
       items[index] = item; rememberCanvasChange();
       state.raw.canvasElements = { ...(state.raw.canvasElements || {}), [sectionId]: items };
+      const original = state.raw.canvasElementDefaults?.[elementId]?.item;
+      if (original && JSON.stringify(item) !== JSON.stringify(original)) $('#canvas-reset-edit').disabled = false;
       run(); return;
     }
   }
