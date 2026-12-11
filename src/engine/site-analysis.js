@@ -273,9 +273,9 @@ function toPx(value) {
 }
 
 const ICON_FONT = /icon|awesome|glyph|material symbols|material icons|swiper|slick|fancybox|bootstrap-icons|remixicon/i;
-function fontKind(stack) {
+export function fontKind(stack) {
   const s = stack.toLowerCase();
-  const name = s.split(',')[0];
+  const name = s.split(',')[0].trim().replace(/^['"]|['"]$/g, '');
   if (/mono|courier|consolas|menlo|code/.test(name)) return 'моноширинный';
   if (/condensed|narrow|oswald|bebas|din\b|impact|anton|league gothic/.test(name)) return 'узкий гротеск';
   if (/rounded|nunito|quicksand|comfortaa|varela|fredoka/.test(name)) return 'округлый гротеск';
