@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-11T23:42:45.643Z
+Время обновления: 2026-12-11T23:43:21.997Z
 Ветка: main
-Последний commit: 276a718856d3b0f69f7fcd9b4adf7aea53127495
-Дата коммита: 2026-12-12T03:42:31+04:00
-Сообщение: Preserve standalone headings in reference site analysis (#282)
+Последний commit: 3eaab02034c33e10bd6c539705d57956fb468ed7
+Дата коммита: 2026-12-12T03:43:07+04:00
+Сообщение: Reject empty AI gateway completions and invalid diagnostics (#283)
 
 Последние коммиты:
+- 3eaab02 · 2026-12-12 · Reject empty AI gateway completions and invalid diagnostics (#283)
+- d165ca9 · 2026-12-11 · docs: refresh project handoff
 - 276a718 · 2026-12-12 · Preserve standalone headings in reference site analysis (#282)
 - 5860ee9 · 2026-12-11 · docs: refresh project handoff
 - d45562c · 2026-12-12 · Diversify hero architectures on explicit regeneration (#281)
 - 4e762c9 · 2026-12-11 · docs: refresh project handoff
 - 3faa565 · 2026-12-12 · Fix generated palette contrast on midtone backgrounds (#280)
 - ce910ed · 2026-11-26 · docs: refresh project handoff
-- 5019dba · 2026-11-26 · feat: improve editor actions and generator quality
-- 913fa51 · 2026-11-26 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
