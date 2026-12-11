@@ -6,3 +6,8 @@ test('standalone media contributes to block visual analysis', () => {
   assert.ok(page.structure.blocks.some(b=>b.images===1));
   assert.ok(page.structure.blocks.some(b=>b.video===true));
 });
+
+test('responsive picture counts as one image', () => {
+  const page = analyzePage({html:'<html><body><main><section class="hero"><h1>Studio furniture</h1><picture><source srcset="wide.webp"><img src="photo.jpg"></picture></section></main></body></html>',url:'https://example.com/'});
+  assert.equal(page.structure.hero.images,1);
+});
