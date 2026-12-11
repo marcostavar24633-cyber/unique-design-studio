@@ -47,9 +47,9 @@ function classify(node, info) {
   if (node.tag === 'header') return 'header';
   if (node.tag === 'footer') return 'footer';
   if (node.tag === 'nav') return 'header';
+  if (info.hasH1) return 'hero';
   const key = `${node.attrs.id || ''} ${classOf(node)}`.toLowerCase();
   for (const [type, re] of BLOCK_RULES) if (re.test(key)) return type;
-  if (info.hasH1) return 'hero';
   const heading = info.headingFull.toLowerCase();
   for (const [type, re] of BLOCK_RULES) if (type !== 'hero' && heading && re.test(heading)) return type;
   if (info.details >= 2) return 'faq';
