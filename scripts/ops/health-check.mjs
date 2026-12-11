@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
+import { buildRepairPlan } from './repair-plan.mjs';
 
 const DEFAULT_SITE_URL = 'https://marcostavar24633-cyber.github.io/unique-design-studio/';
 const DEFAULT_WORKER_URL = 'https://unique-design-studio-ai.marcostavar24633.workers.dev';
@@ -108,6 +109,9 @@ async function reportFailure(failures) {
     ...(runUrl ? [`Запуск Health Monitor: ${runUrl}`] : []),
     '',
     ...failures.map(item => `- **${item.label}**: ${redactDiagnostic(item.message)}`),
+    '',
+    '## Диагностический план Repair Agent',
+    ...buildRepairPlan(failures).steps.map(step => `- ${step.service}: ${step.action}`),
     '',
     '## Следующие безопасные шаги',
     ...failures.map(item => `- **${item.label}**: ${repairHint(item)}`),
