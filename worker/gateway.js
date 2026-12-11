@@ -20,8 +20,9 @@ export async function gatewayStatus(env) {
       headers: { Authorization: `Bearer ${env.GATEWAY_TOKEN}` },
       signal: AbortSignal.timeout(5000),
     });
-    const payload = await response.json().catch(() => ({}));
+    const payload = await response.json().catch(() => null);
     if (!response.ok) return { configured: true, ok: false, error: `HTTP ${response.status}` };
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return { configured: true, ok: false, error: 'Invalid gateway status' };
     return {
       configured: true,
       ok: true,
@@ -64,7 +65,7 @@ export async function runViaGateway(env, model, options) {
     throw error;
   }
   const text = payload?.choices?.[0]?.message?.content;
-  if (typeof text !== 'string' || !text) throw new Error('Universal AI Gateway не вернул текстовый ответ');
+  if (typeof text !== 'string' || !text.trim()) throw new Error('Universal AI Gateway не вернул текстовый ответ');
   return {
     result: { response: text, ...(payload.usage ? { usage: payload.usage } : {}) },
     provider: payload.provider || 'cloudflare',
