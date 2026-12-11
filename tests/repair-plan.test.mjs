@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRepairPlan, classifyRecurrence } from '../scripts/ops/repair-plan.mjs';
+import { buildRepairPlan, classifyRecurrence, makeObservation, readObservation } from '../scripts/ops/repair-plan.mjs';
 test('upstream failure defers inference', () => {
   const plan = buildRepairPlan([{label:'Workers AI inference',message:'HTTP 429'}, {label:'Workers AI binding'}]);
   assert.equal(plan.autoApplied,false);
@@ -22,4 +22,14 @@ test('recurrence requires consecutive observations and deduplicates labels', () 
     {label:'Workers AI binding',status:'first-observation',autoApplied:false},
   ]);
   assert.deepEqual(classifyRecurrence([],current),[]);
+});
+
+test('observation strips raw messages and rejects stale or invalid history', () => {
+  const now = '2026-01-01T00:15:00Z';
+  const raw = JSON.stringify(makeObservation([{label:'Studio Pages',message:'secret'},{label:'private data'}],now));
+  assert.ok(!raw.includes('secret') && !raw.includes('private data'));
+  assert.equal(readObservation(raw,now).failures.length,2);
+  assert.equal(readObservation(raw,'2026-01-01T02:00:00Z'),null);
+  assert.equal(readObservation(raw,'2026-01-01T00:00:00Z'),null);
+  assert.equal(readObservation('broken',now),null);
 });
