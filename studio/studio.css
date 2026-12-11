@@ -597,3 +597,11 @@ body.canvas-resizing .canvas-inspector{pointer-events:none}
 .canvas-inspector__ratio{display:flex!important;align-items:center;gap:8px}.canvas-inspector__ratio input[type=checkbox]{width:16px;min-height:16px;margin:0}
 .canvas-command{padding:10px;border:1px solid var(--line);border-radius:10px}.canvas-command button{min-height:36px;margin-top:6px}.canvas-command small{display:block;margin-top:6px;color:var(--muted);font-size:11px;line-height:1.4}
 .canvas-breakpoint{padding:10px;border:1px solid var(--line);border-radius:10px}.canvas-breakpoint small{display:block;margin-top:5px;color:var(--muted);font-size:11px;line-height:1.4}
+
+/* Mobile inspector: keep controls reachable above browser chrome and safe areas. */
+@media(max-width:600px){
+  .canvas-inspector{bottom:max(8px,env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right));max-height:58dvh;overscroll-behavior:contain}
+  .canvas-inspector__primary-actions button,.canvas-actions button,.canvas-inspector__top>header button,.order-list__btns button,.canvas-menu__grid button{min-height:44px;min-width:44px}
+  .canvas-inspector input:not([type=color]):not([type=range]):not([type=checkbox]),.canvas-inspector textarea,.canvas-inspector select{font-size:16px}
+  .canvas-inspector__primary-actions button,.canvas-actions button{white-space:normal;overflow-wrap:anywhere}
+}
