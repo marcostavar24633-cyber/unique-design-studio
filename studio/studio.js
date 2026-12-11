@@ -1040,13 +1040,8 @@ function dismissVisualPreview() {
   ++visualPreviewRequest;
   ++visualPreviewSequence;
   visualPreviewKey = '';
-  const frame = visualPreviewFrame;
   visualPreviewFrame = null;
-  if (!frame) return;
-  frame.classList.remove('is-visible');
-  // The temporary page is only a visual overlay. Remove it now when a choice is
-  // committed so it cannot remain above the live canvas while its transition fades.
-  frame.remove();
+  document.querySelectorAll('#view-preview iframe.visual-option-preview-frame').forEach(frame => frame.remove());
 }
 
 function buildForm() {
