@@ -143,7 +143,8 @@ async function reportFailure(failures, { aiProbe = false } = {}) {
 export async function runHealthChecks({ siteUrl = process.env.SITE_URL || DEFAULT_SITE_URL, workerUrl = process.env.WORKER_URL || DEFAULT_WORKER_URL, aiProbe = false, workerOnly = false } = {}) {
   const failures = [];
   const results = [];
-  const retryOptions = { onRetry: ({ label, attempt }) => results.push(`${label}: retry ${attempt}`) };
+  const retries = [];
+  const retryOptions = { onRetry: ({ label, attempt }) => { retries.push({ label, attempt }); results.push(`${label}: retry ${attempt}`); } };
   if (!workerOnly) {
     try {
       await recheckHealth('Studio Pages', async () => {
@@ -213,7 +214,9 @@ export async function runHealthChecks({ siteUrl = process.env.SITE_URL || DEFAUL
     try { await reportFailure([], { aiProbe }); }
     catch (error) { console.error('Не удалось обновить историю восстановления:', redactDiagnostic(error.message)); }
   }
-  return { ok: failures.length === 0, results, failures };
+  const recovered = [...new Set(retries.map(item => item.label))].filter(label => !failures.some(item => item.label === label));
+  for (const label of recovered) console.log(`${label}: recovered after retry`);
+  return { ok: failures.length === 0, results, failures, retries, recovered };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
