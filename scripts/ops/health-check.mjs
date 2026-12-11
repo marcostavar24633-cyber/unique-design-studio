@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
+import { recheckHealth } from './recovery-policy.mjs';
 import { buildRepairPlan, reconcileObservation, readObservation } from './repair-plan.mjs';
 
 const DEFAULT_SITE_URL = 'https://marcostavar24633-cyber.github.io/unique-design-studio/';
@@ -142,17 +143,22 @@ async function reportFailure(failures, { aiProbe = false } = {}) {
 export async function runHealthChecks({ siteUrl = process.env.SITE_URL || DEFAULT_SITE_URL, workerUrl = process.env.WORKER_URL || DEFAULT_WORKER_URL, aiProbe = false, workerOnly = false } = {}) {
   const failures = [];
   const results = [];
+  const retryOptions = { onRetry: ({ label, attempt }) => results.push(`${label}: retry ${attempt}`) };
   if (!workerOnly) {
     try {
-      const site = await checkUrl('Studio Pages', siteUrl, { headers: { Accept: 'text/html' } });
-      if (!/<!doctype html|<html/i.test(site.text)) throw new Error('ответ не похож на HTML-страницу');
+      await recheckHealth('Studio Pages', async () => {
+        const site = await checkUrl('Studio Pages', siteUrl, { headers: { Accept: 'text/html' } });
+        if (!/<!doctype html|<html/i.test(site.text)) throw new Error('ответ не похож на HTML-страницу');
+      }, retryOptions);
       results.push('Studio Pages: OK');
     } catch (error) { failures.push({ label: 'Studio Pages', message: error.message }); }
   }
 
   try {
-    const health = await checkUrl('AI Worker /health', new URL('/health', workerUrl));
-    if (!isWorkerHealthPayload(health.data)) throw new Error('неожиданный JSON health-ответ');
+    await recheckHealth('AI Worker /health', async () => {
+      const health = await checkUrl('AI Worker /health', new URL('/health', workerUrl));
+      if (!isWorkerHealthPayload(health.data)) throw new Error('неожиданный JSON health-ответ');
+    }, retryOptions);
     results.push('AI Worker /health: OK');
   } catch (error) { failures.push({ label: 'AI Worker /health', message: error.message }); }
 
