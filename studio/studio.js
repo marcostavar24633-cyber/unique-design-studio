@@ -5207,7 +5207,10 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    }
  }
 
+ const layoutReviews = new WeakMap();
  function showReview(draft, issues) {
+   layoutReviews.set(draft, {method:'browser-layout', widths:[...widths], issueCount:issues.length,
+     issues:issues.slice(0,100).map(issue=>({width:issue.width,code:String(issue.code || '').slice(0,80),message:String(issue.message || '').slice(0,500)}))});
    const sizes = widths.join(', ') + ' px';
    layoutSummary.textContent = 'Вёрстка · ' + sizes + (issues.length ? ' · замечаний ' + issues.length : ' · замечаний нет');
    findings.replaceChildren(...issues.map(issue => {
@@ -5283,7 +5286,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    if (dirtyCopy && !applyContent()) return;
    if(!aiDraft || aiDraft.projectId!==result.project.id){aiPreviewStatus.textContent='Сначала создайте композицию для текущего проекта.';return;}
    try {
-     localStorage.setItem(aiDraftKey(),JSON.stringify(aiDraft));
+     localStorage.setItem(aiDraftKey(),JSON.stringify({...aiDraft,layoutReview:layoutReviews.get(aiDraft) || null}));
      aiPreviewStatus.textContent='ИИ-композиция сохранена в этом браузере.';
    } catch {aiPreviewStatus.textContent='Не удалось сохранить композицию: хранилище недоступно или заполнено.';}
  });
