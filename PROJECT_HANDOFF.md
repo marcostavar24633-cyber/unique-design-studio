@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T12:04:17.155Z
+Время обновления: 2026-12-12T12:08:09.560Z
 Ветка: main
-Последний commit: cdcc407f16232bc01ca9f93c543c91e81ab6ad7a
-Дата коммита: 2026-12-12T16:04:05+04:00
-Сообщение: SVG: controllable gradient direction and focal geometry (#367)
+Последний commit: c3c4a1c8bcdadeab4f46fcd336af5be36fb62ccd
+Дата коммита: 2026-12-12T16:07:58+04:00
+Сообщение: 3D generator: cylinder geometry across editor and fallback (#369)
 
 Последние коммиты:
+- c3c4a1c · 2026-12-12 · 3D generator: cylinder geometry across editor and fallback (#369)
+- b6981af · 2026-12-12 · docs: refresh project handoff
 - cdcc407 · 2026-12-12 · SVG: controllable gradient direction and focal geometry (#367)
 - fcdb229 · 2026-12-12 · docs: refresh project handoff
 - c483313 · 2026-12-12 · SVG generator: safe polygon and polyline primitives (#365)
 - 85490f0 · 2026-12-12 · docs: refresh project handoff
 - 3aad32a · 2026-12-12 · UDS-04: persist AI draft snapshots in project history (#362)
 - 93722ca · 2026-12-12 · docs: refresh project handoff
-- 8868fa5 · 2026-12-12 · feat(studio): save technical review with exact AI draft (#361)
-- 971e0ff · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
