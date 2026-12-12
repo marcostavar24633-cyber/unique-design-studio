@@ -54,7 +54,7 @@ const GRADES = {
 
 /** Значение CSS filter для фотографий или пустая строка (без коррекции). */
 export function photoGrade(layers) {
-  const g = layers && GRADES[layers.id];
+  const g = layers && Object.hasOwn(GRADES, layers.id) ? GRADES[layers.id] : null;
   if (!g) return '';
   const k = layers.intensity === 'calm' ? 0.5 : 1;
   const ease = v => Math.round((1 + (v - 1) * k) * 1000) / 1000;
@@ -77,9 +77,9 @@ export function chooseCinematicLayers(project = {}, visual = {}) {
   const mode = visual.palette?.mode === 'dark' ? 'dark' : 'light';
   const calm = project.passthrough?.motionStyle !== 'cinematic' && (project.tier === 'luxury' || visual.motionPlan?.intensity === 'calm');
   let id, rationale;
-  if (CINEMATIC_PRESETS[forced]) { id = forced; rationale = 'Выбрано владельцем проекта'; }
+  if (Object.hasOwn(CINEMATIC_PRESETS, forced)) { id = forced; rationale = 'Выбрано владельцем проекта'; }
   else {
-    const candidates = BY_DIRECTION[visual.graphicDirection?.id] || ['soft-grain', 'paper'];
+    const candidates = Object.hasOwn(BY_DIRECTION, visual.graphicDirection?.id) ? BY_DIRECTION[visual.graphicDirection.id] : ['soft-grain', 'paper'];
     id = pick(stream(visual.seed || 0, 'cinematic-layers'), candidates);
     rationale = `Подобрано к направлению графики «${visual.graphicDirection?.ru || 'по умолчанию'}»`;
   }
@@ -147,7 +147,7 @@ export function cinematicLayersCss(layers) {
   const grade = photoGrade(layers);
   // Коррекция через переменную: правило наведения в motion.js дописывает к ней свой фильтр, а не заменяет её.
   const photos = grade ? `:root{--uds-grade:${grade}}img.ds-media,.gallery img,.item__media img,img[data-decorative="hero-bg"]{filter:var(--uds-grade)}` : '';
-  return textureCss(layers) + lightCss(layers) + photos + '.uds-light{pointer-events:none}';
+  return textureCss(layers) + lightCss(layers) + photos + '.uds-light{pointer-events:none}@media(max-width:600px){.uds-light--leak{opacity:.55;width:55%;height:55%}.uds-light--vignette{opacity:.7}}@media(forced-colors:active){body,.ds-section{background-image:none!important}.uds-light{display:none!important}}';
 }
 
 /** Световые слои первого экрана: вставляются внутрь декоративной hero-сцены (aria-hidden). */

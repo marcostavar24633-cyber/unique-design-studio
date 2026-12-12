@@ -610,7 +610,7 @@ try {
   await undoType.waitFor();
   check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'Review changed main project');
   const photoReview = await page.evaluate(async () => {
-    const {inspectLayout} = await import('/studio/ai-layout-review.js');
+    const {inspectLayout,widths} = await import('/studio/ai-layout-review.js');
     const canvas = document.createElement('canvas');
     canvas.width = 80;
     canvas.height = 10;
@@ -619,13 +619,14 @@ try {
       content:{photo:{src:canvas.toDataURL(),alt:''}}};
     const {compareDirections} = await import('/studio/ai-ranking.js');
     const [review] = await compareDirections(draft,[{composition:draft.composition}],()=>true);
-    if (review.before !== 9 || review.issues.length !== 5 ||
+    if (widths.join(',') !== '320,375,390,768,1024,1280,1440' ||
+        review.before !== 2*widths.length+1 || review.issues.length !== widths.length+1 ||
         review.candidate.composition.sections[0].elements[0].style.imageFit !== 'contain') {
       throw new Error('Photo correction was not measured before and after');
     }
     return inspectLayout(draft);
   });
-  check(photoReview.filter(i=>i.code==='photo').length===8,'Missing crop or resolution warning');
+  check(photoReview.filter(i=>i.code==='photo').length===14,'Missing crop or resolution warning');
   check(photoReview.filter(i=>i.code==='alt').length===1,'Missing image description warning');
   const beforeDirections = await aiFrame.getAttribute('srcdoc');
   await page.getByRole('button',{name:'Сравнить 3 варианта дизайна'}).click();

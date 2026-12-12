@@ -90,8 +90,8 @@ test('код веб-редактора синтаксически коррект
     "Image SEO & Accessibility",
     "Performance & Core Web Vitals",
   ]) assert.ok(source.includes(marker), marker);
-  assert.match(source, /if \(Array\.isArray\(mobileGallery\)\) mobileGallery\.splice\(idx, 1\)/);
-  assert.match(source, /Number\(key\) > idx\) mobileGallery\[Number\(key\) - 1\] = value/);
+  assert.match(source, /removeIndexedEntry\(state\.raw\.imageArtDirection\?\.gallery, idx\)/);
+  assert.match(source, /removeIndexedEntry\(state\.raw\.imageArtDirection\?\.mobileSources\?\.gallery, idx\)/);
   assert.match(source, /if \(Array\.isArray\(mobileServices\)\) delete mobileServices\[idx\]/);
 });
 
@@ -515,7 +515,7 @@ test('генерация: режим auto, живой прогресс ожид�
   assert.ok(js.includes("contentEngine: 'auto',"));
   assert.ok(js.includes("'Прошло ' + seconds + ' с · обычно 20–40 с'"));
   assert.ok(js.includes('clearInterval(aiTicker);'));
-  assert.ok(js.includes('for (let attempt = 0; attempt < 2; attempt++) {\n      try {\n        response = await fetch(imageEndpoint'));
+  assert.ok(js.includes('for (let attempt = 0; attempt < 2; attempt++) {\n      assertCurrentProject();\n      try {\n        response = await fetch(imageEndpoint'));
   assert.ok(js.includes("if (!outcome?.data) { failed++;"));
   assert.ok(js.includes("if (!generated && failed) throw new Error(lastImageError"));
   // Кадры запрашиваются по 3 параллельно (FLUX.2 klein ~10–15 с на кадр); при 429 ждём Retry-After.
