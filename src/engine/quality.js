@@ -190,12 +190,19 @@ export function fixAndRecheck(raw, regenerate, options = {}) {
   let report = qualityReport(generated);
   const before = report;
   const passes = [];
+  let rejected = false;
   for (let i = 0; i < passLimit; i++) {
     const { project: next, applied } = applyAutoFixes(project, report.findings);
     if (!applied.length) break;
+    const candidate = regenerate(next);
+    const after = qualityReport(candidate);
+    // Never trade a critical or high-priority regression for cosmetic improvements.
+    if (after.counts.critical > report.counts.critical || after.counts.high > report.counts.high || after.score < report.score) {
+      rejected = true;
+      break;
+    }
     project = next;
-    generated = regenerate(project);
-    const after = qualityReport(generated);
+    generated = candidate;
     passes.push({ applied, before: report.counts, after: after.counts });
     report = after;
   }
@@ -203,6 +210,6 @@ export function fixAndRecheck(raw, regenerate, options = {}) {
     const id = typeof f?.id === 'string' ? f.id.replace(/^audit:/, '') : '';
     return Boolean(f?.autoFix) && Object.hasOwn(AUTO_FIXES, id);
   });
-  const stoppedBy = actionable && passes.length >= passLimit ? 'limit' : 'nothing-to-fix';
+  const stoppedBy = rejected ? 'regression' : actionable && passes.length >= passLimit ? 'limit' : 'nothing-to-fix';
   return { project, generated, before, after: report, passes, stoppedBy };
 }
