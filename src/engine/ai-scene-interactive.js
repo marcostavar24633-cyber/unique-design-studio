@@ -23,9 +23,11 @@ export function mountInteractiveScene(container,input,{THREE,OrbitControls}={}){
  const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(5,8,6);scene.add(light);
  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.enablePan=false;controls.minDistance=2;controls.maxDistance=40;
  const render=()=>{if(!disposed)renderer.render(scene,camera);};
- const resize=()=>{if(disposed)return;const w=Math.max(1,container.clientWidth),h=Math.max(1,container.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);render();};
+ const resize=()=>{if(disposed)return;const w=Math.max(1,container.clientWidth),h=Math.max(1,container.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(Math.min(w,2048),Math.min(h,2048),false);render();};
+ controls.update();
  controls.addEventListener('change',render);
  renderer.domElement.addEventListener('webglcontextlost',onLost);
+ renderer.domElement.style.cssText='width:100%;height:100%;display:block;touch-action:none';
  renderer.domElement.setAttribute('aria-label','Interactive decorative 3D scene');
  container.appendChild(renderer.domElement);
  observer=new ResizeObserver(resize);observer.observe(container);resize();
