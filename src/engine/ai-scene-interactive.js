@@ -1,6 +1,7 @@
+import {createSceneLights} from './ai-scene-lighting.js';
 import {validateScene} from './ai-scene.js';
 import {editSceneObject} from './ai-scene-editor.js';
-export function mountInteractiveScene(container,input,{THREE,OrbitControls,onSelect=()=>{},onSceneChange=()=>{}}={}){
+export function mountInteractiveScene(container,input,{THREE,OrbitControls,lightingProfile='studio',onSelect=()=>{},onSceneChange=()=>{}}={}){
  const checked=validateScene(input);
  if(!checked.valid||!container||!THREE||!OrbitControls)return null;
  let renderer,controls,observer,disposed=false,selectedIndex=null,drag=null;
@@ -21,8 +22,7 @@ export function mountInteractiveScene(container,input,{THREE,OrbitControls,onSel
   const m=new THREE.MeshStandardMaterial({color:o.color,roughness:o.roughness,metalness:o.metalness});materials.push(m);
   const mesh=new THREE.Mesh(g,m);mesh.position.set(...o.position);mesh.rotation.set(...o.rotation);mesh.scale.setScalar(o.scale);scene.add(mesh);meshes.push(mesh);
  }
- scene.add(new THREE.HemisphereLight(0xffffff,0x444444,2));
- const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(5,8,6);scene.add(light);
+ for(const light of createSceneLights(THREE,lightingProfile))scene.add(light);
  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.enablePan=false;controls.minDistance=2;controls.maxDistance=40;
  const render=()=>{if(!disposed)renderer.render(scene,camera);};
  const updatePointer=event=>{const rect=renderer.domElement.getBoundingClientRect();if(!rect.width||!rect.height)return false;pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);return true;};
