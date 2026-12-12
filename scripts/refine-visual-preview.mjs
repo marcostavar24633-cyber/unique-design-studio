@@ -84,7 +84,11 @@ export async function refineVisualPreview(design, brief, content, options = {}) 
     const candidate = await generateAiComposition({...brief, creativeDirection:design.direction,
       uxArchitecture:design.architecture, previousComposition:composition, correction:visual.issues.map(x=>x.message)},
       {request:prompt => request(prompt, {stage:'refine', signal})});
-    if (candidate.source !== 'ai' || signal?.aborted) break;
+    if (signal?.aborted) break;
+    if (candidate.source !== 'ai') {
+      history.push({accepted:false, reason:'composition generation unavailable'});
+      break;
+    }
     const next = await reviewer.inspect({...design, composition:candidate.composition});
     const accepted = next.source === 'ai' && !signal?.aborted && !blocking(next) && next.score > visual.score;
     history.push({accepted, score:next.score, reason:next.reason});
