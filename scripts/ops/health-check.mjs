@@ -19,7 +19,13 @@ export async function lookupReleaseCI(commit, fetchImpl = fetch, token = process
     const headers = { Accept: 'application/vnd.github+json' };
     if (token) headers.Authorization = `Bearer ${token}`;
     const { response, data } = await requestJson(url, { headers }, fetchImpl);
-    return response.ok ? classifyPublishedRelease(commit, data?.workflow_runs) : 'unverified';
+    if (response.ok) return classifyPublishedRelease(commit, data?.workflow_runs);
+    // Public repository: a restricted workflow token may lack Actions read access.
+    if (token && [401, 403].includes(response.status)) {
+      const publicResult = await requestJson(url, { headers: { Accept: 'application/vnd.github+json' } }, fetchImpl);
+      if (publicResult.response.ok) return classifyPublishedRelease(commit, publicResult.data?.workflow_runs);
+    }
+    return 'unverified';
   } catch { return 'unverified'; }
 }
 
