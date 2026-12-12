@@ -20,3 +20,18 @@ test('invalid placement is rejected',()=>{
  const bad=structuredClone(composition);bad.sections[0].elements[0].column=12;
  assert.equal(validateAiComposition(bad).valid,false);
 });
+
+test('generated image data URL survives rendering',()=>{
+ const input=structuredClone(composition);
+ input.sections[0].elements[0].role='image';
+ const src='data:image/png;base64,AAAA';
+ assert.ok(renderAiComposition(input,{title:{src,alt:'Example'}}).html.includes(src));
+});
+test('text role cannot accidentally render an image object',()=>{
+ assert.throws(()=>renderAiComposition(composition,{title:{src:'https://example.com/image.png'}}),/Expected scalar content/);
+});
+test('unsafe image URL is rejected',()=>{
+ const input=structuredClone(composition);
+ input.sections[0].elements[0].role='image';
+ assert.throws(()=>renderAiComposition(input,{title:{src:'javascript:alert(1)'}}),/Invalid image URL/);
+});
