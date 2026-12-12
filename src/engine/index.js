@@ -142,3 +142,11 @@ export function rankDesignVariants(input, options = {}) {
     || a.similarity - b.similarity || a.variant - b.variant);
   return { recommended: variants[0], variants };
 }
+
+// Validated AI 3D scene editing API
+export { validateScene, generateScene } from './ai-scene.js';
+export { editSceneObject, serializeScene } from './ai-scene-editor.js';
+export { createSceneHistory } from './ai-scene-history.js';
+export { selectSceneObject, nudgeSelectedObject, sceneEditorKeyAction, createScenePointerController } from './ai-scene-interaction.js';
+export { getSelectedObjectProperties, updateSelectedObjectProperty, createPropertyControlModel } from './ai-scene-properties.js';
+export { mountInteractiveScene } from './ai-scene-interactive.js';
