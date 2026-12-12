@@ -26,3 +26,12 @@ test('session schedules autosave after edits and flushes pending project save',(
  const s=createSceneEditorSession(scene,{autosave});s.select(0);assert.equal(s.update({scale:1.5}),true);
  assert.equal(saved.length,1);assert.equal(saved[0].objects[0].scale,1.5);assert.equal(s.flushAutosave(),true);assert.equal(s.dispose(),true);
 });
+
+test('adds and removes objects while keeping valid selection and undo history',()=>{
+ const s=createSceneEditorSession(scene);assert.equal(s.addObject(),true);assert.equal(s.snapshot().scene.objects.length,2);assert.equal(s.snapshot().selectedIndex,1);
+ assert.equal(s.removeSelectedObject(),true);assert.equal(s.snapshot().scene.objects.length,1);assert.equal(s.snapshot().selectedIndex,0);
+ assert.equal(s.removeSelectedObject(),false);assert.equal(s.undo(),true);assert.equal(s.snapshot().scene.objects.length,2);
+});
+test('refuses invalid or over-limit object additions',()=>{
+ const s=createSceneEditorSession(scene);assert.equal(s.addObject({geometry:'invalid'}),false);for(let i=0;i<23;i++)assert.equal(s.addObject(),true);assert.equal(s.addObject(),false);assert.equal(s.snapshot().scene.objects.length,24);
+});
