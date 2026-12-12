@@ -113,11 +113,18 @@ export function choosePhotoComposition(project = {}, options = {}) {
   if (Object.hasOwn(PHOTO_COMPOSITIONS, requested) && count >= 3) return requested;
   if (count < 3) return 'grid';
   const seed = options && typeof options === 'object' ? options.seed ?? project.id : project.id;
-  const layouts = count <= 5
+  let layouts = count <= 5
     ? ['fan', 'overlap', 'stagger', 'feature']
     : count <= 8
       ? ['overlap', 'stagger', 'masonry', 'filmstrip', 'feature']
       : ['masonry', 'filmstrip', 'stagger', 'grid'];
+  // Overlapping frames can obscure captions; use readable, non-overlapping layouts
+  // when the gallery contains substantial explanatory text.
+  const captions = project.gallery.filter(photo => typeof photo?.caption === 'string' && photo.caption.trim().length > 60).length;
+  if (captions >= Math.ceil(count / 2)) {
+    layouts = layouts.filter(id => !['fan', 'overlap', 'filmstrip'].includes(id));
+    if (!layouts.includes('grid')) layouts.push('grid');
+  }
   return pick(stream(seed, 'photo-composition'), layouts);
 }
 
