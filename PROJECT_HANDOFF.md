@@ -97,21 +97,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T04:50:18.635Z
+Время обновления: 2026-12-12T04:51:13.653Z
 Ветка: main
-Последний commit: 006ca0af2319123a8b6efb513cc0a0f2a161e5eb
-Дата коммита: 2026-12-12T08:50:06+04:00
-Сообщение: Build and verify a debug Android launcher for Unique Studio (#339)
+Последний commit: 221c74d4d7968b4e5bb6cb289f39257d0541f27e
+Дата коммита: 2026-12-12T08:50:59+04:00
+Сообщение: Improve mobile previews, persistence and AI composition quality (#340)
 
 Последние коммиты:
+- 221c74d · 2026-12-12 · Improve mobile previews, persistence and AI composition quality (#340)
+- d2f6eb3 · 2026-12-12 · docs: refresh project handoff
 - 006ca0a · 2026-12-12 · Build and verify a debug Android launcher for Unique Studio (#339)
+- d3a9d1c · 2026-12-12 · Merge remote-tracking branch 'origin/main' into codex/mobile-project-recovery
+- 608f1d7 · 2026-12-12 · Validate AI content roles and retry missing page hierarchy before exporting accessible layouts
 - 8508fd7 · 2026-12-12 · Resolve sdkmanager from the hosted Android SDK
 - 83b8c85 · 2026-12-12 · docs: refresh project handoff
 - 62fdb9a · 2026-12-12 · Installable studio with offline recovery and isolated shell caching (#338)
-- 5cc429d · 2026-12-12 · Package the studio as a permission-free Android Custom Tabs debug launcher
-- 9e7509b · 2026-12-12 · Claim the first studio client, isolate shell requests and verify offline recovery and connectivity
-- 07f43eb · 2026-12-12 · Include new PWA build dependencies in release test fixtures
-- e07bff4 · 2026-12-12 · Run PWA offline browser test in CI
 <!-- HANDOFF:AUTO:END -->
 
 ## PWA — проверка перед релизом
