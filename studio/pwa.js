@@ -3,6 +3,21 @@ function showInstall(visible) {
   for (const button of installButtons) button.hidden = !visible;
 }
 let promptEvent;
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const appleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (appleMobile && !standalone()) showInstall(true);
+function showAppleInstructions() {
+  let notice = document.getElementById('pwa-apple-help');
+  if (!notice) {
+    notice = document.createElement('p');
+    notice.id = 'pwa-apple-help';
+    notice.setAttribute('role', 'status');
+    notice.textContent = 'На iPhone или iPad откройте студию в Safari, нажмите «Поделиться», затем «На экран Домой».';
+    document.body.prepend(notice);
+  }
+  notice.hidden = false;
+}
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault();
   promptEvent = event;
@@ -10,7 +25,10 @@ window.addEventListener('beforeinstallprompt', event => {
 });
 for (const button of installButtons) button.addEventListener('click', async () => {
   const event = promptEvent;
-  if (!event) return;
+  if (!event) {
+    if (appleMobile && !standalone()) showAppleInstructions();
+    return;
+  }
   promptEvent = null;
   showInstall(false);
   try { await event.prompt(); await event.userChoice; } catch { /* Browser may revoke the prompt. */ }
