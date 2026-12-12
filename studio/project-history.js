@@ -60,7 +60,7 @@ export async function listProjectVersions(projectId) {
   } finally { db.close(); }
 }
 
-export async function saveProjectVersion({ projectId, raw, analysis = null, label = '', visualReview = null }) {
+export async function saveProjectVersion({ projectId, raw, analysis = null, label = '', visualReview = null, aiDraft = null }) {
   if (!projectId || !raw || typeof raw !== 'object') throw new Error('Не удалось определить проект для сохранения версии');
   const snapshot = {
     id: makeId(),
@@ -70,6 +70,7 @@ export async function saveProjectVersion({ projectId, raw, analysis = null, labe
     raw,
     analysis: analysis && typeof analysis === 'object' ? analysis : null,
     visualReview: summarizeVisualReview(visualReview),
+    aiDraft: summarizeAiDraft(projectId, aiDraft),
   };
   const metadata = { id: snapshot.id, projectId: snapshot.projectId, createdAt: snapshot.createdAt, label: snapshot.label };
   const db = await openDatabase();
@@ -79,7 +80,7 @@ export async function saveProjectVersion({ projectId, raw, analysis = null, labe
       const metaStore = tx.objectStore(META_STORE);
       const snapshotStore = tx.objectStore(SNAPSHOT_STORE);
       metaStore.add(metadata);
-      snapshotStore.add({ id: snapshot.id, raw: snapshot.raw, analysis: snapshot.analysis, visualReview: snapshot.visualReview });
+      snapshotStore.add({ id: snapshot.id, raw: snapshot.raw, analysis: snapshot.analysis, visualReview: snapshot.visualReview, aiDraft: snapshot.aiDraft });
       const request = metaStore.index('projectId').getAll(String(projectId));
       request.onsuccess = () => {
         const versions = request.result.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -176,4 +177,18 @@ export function summarizeVisualReview(review) {
     issues:(Array.isArray(review.issues) ? review.issues : []).slice(0,20)
       .filter(x=>x && ['critical','high','medium','low'].includes(x.severity) && typeof x.message === 'string')
       .map(x=>({severity:x.severity,message:x.message.slice(0,500)}))};
+}
+
+// Keep drafts in the snapshot store, not the lightweight version list.
+export function summarizeAiDraft(projectId, draft) {
+  const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (!projectId || !object(draft) || draft.projectId !== String(projectId) || !object(draft.composition) || !object(draft.content)) return null;
+  const review = draft.layoutReview;
+  const layoutReview = review?.method === 'browser-layout' ? {
+    method: 'browser-layout',
+    widths: (Array.isArray(review.widths) ? review.widths : []).filter(x => Number.isInteger(x) && x > 0 && x <= 10000).slice(0, 20),
+    issueCount: Number.isSafeInteger(review.issueCount) && review.issueCount >= 0 ? review.issueCount : 0,
+    issues: (Array.isArray(review.issues) ? review.issues : []).slice(0, 100).filter(object).map(x => ({width: Number.isInteger(x.width) ? x.width : null, code: String(x.code || '').slice(0,80), message: String(x.message || '').slice(0,500)})),
+  } : null;
+  return {projectId: String(projectId), composition: draft.composition, content: draft.content, assets: draft.assets ?? null, layoutReview};
 }
