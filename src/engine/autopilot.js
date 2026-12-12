@@ -454,7 +454,7 @@ export function draftFromNiche(input = {}) {
     contactText: input.email || input.phone ? 'Свяжитесь удобным способом — контакты указаны ниже.' : '',
     contacts: { email: str(input.email), phone: str(input.phone) },
     assumptions,
-    ...(Array.isArray(input.designReferences) && input.designReferences.length ? { designReferences: input.designReferences } : {}),
+    ...(Array.isArray(input.designReferences) && input.designReferences.length ? { designReferences: input.designReferences } : { geometryVersion: 1 }),
   };
 
   const analysis = {
@@ -624,7 +624,7 @@ export function fromAiLanding(landing, input = {}) {
       ...(str(input.targetAudience).length > 360 ? ['Описание аудитории сокращено до 360 символов для генерации.'] : []),
     ],
     marketResearch: str(l.marketResearch), researchSources: Array.isArray(l.researchSources) ? l.researchSources : [],
-    ...(Array.isArray(input.designReferences) && input.designReferences.length ? { designReferences: input.designReferences } : {}),
+    ...(Array.isArray(input.designReferences) && input.designReferences.length ? { designReferences: input.designReferences } : { geometryVersion: 1 }),
   };
   if (LEGACY.includes(l.designArchitecture)) project.designArchitecture = l.designArchitecture;
   const list = v => (Array.isArray(v) ? v : typeof v === 'string' ? v.split(/\r?\n/) : []).slice(0, 50).map(item => {
