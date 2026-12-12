@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T11:45:44.058Z
+Время обновления: 2026-12-12T11:58:51.968Z
 Ветка: main
-Последний commit: 3aad32ad9fde84649c6b24d722af5ddc25eb649d
-Дата коммита: 2026-12-12T15:45:32+04:00
-Сообщение: UDS-04: persist AI draft snapshots in project history (#362)
+Последний commit: c4833136916d83638880629f1c9b298b6b818a3a
+Дата коммита: 2026-12-12T15:58:36+04:00
+Сообщение: SVG generator: safe polygon and polyline primitives (#365)
 
 Последние коммиты:
+- c483313 · 2026-12-12 · SVG generator: safe polygon and polyline primitives (#365)
+- 85490f0 · 2026-12-12 · docs: refresh project handoff
 - 3aad32a · 2026-12-12 · UDS-04: persist AI draft snapshots in project history (#362)
 - 93722ca · 2026-12-12 · docs: refresh project handoff
 - 8868fa5 · 2026-12-12 · feat(studio): save technical review with exact AI draft (#361)
 - 971e0ff · 2026-12-12 · docs: refresh project handoff
 - 21b39a3 · 2026-12-12 · feat(studio): display saved AI review in version comparison (#360)
 - d662d7d · 2026-12-12 · docs: refresh project handoff
-- a20a11a · 2026-12-12 · UDS-04: project version visual review storage foundation (#359)
-- 5eae165 · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
