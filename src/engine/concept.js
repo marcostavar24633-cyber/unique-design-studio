@@ -183,9 +183,13 @@ function compose(project, profile, ranked, seed, avoid) {
   const presetPlacement = artDirection?.placements?.[primary];
   const preferredPlacement = Object.hasOwn(arch.placements, requestedPlacement) ? requestedPlacement
     : Object.hasOwn(arch.placements, presetPlacement) ? presetPlacement : '';
+  const placements = Object.keys(arch.placements);
+  const wideText = new Set(['headline-over-figure','type-wall','center-stack','chapter-index','proof-band','picker-under','roadmap-row','address-strip','form-under','timeline-under','compare-table','manifesto-center','campaign-center','faq-under','feature-band','service-columns','price-three','contact-strip','form-inline','type-center']);
+  const suitable = project.title.length > 85 ? placements.filter(id => wideText.has(id)) : [];
+  const automatic = suitable.some(id => !avoid.placements.includes(id)) ? suitable : placements;
   const placement = preferredPlacement && !avoid.placements.includes(preferredPlacement)
     ? preferredPlacement
-    : pick(stream(seed, 'placement'), Object.keys(arch.placements), avoid.placements);
+    : pick(stream(seed, 'placement'), automatic, avoid.placements);
   // Премиум и люкс: контрастная дидона и старостильная антиква впереди нишевых характеров.
   const tierTypes = { premium: ['serif-editorial', 'didone-contrast', 'geometric-clean'], luxury: ['didone-contrast', 'serif-editorial'] }[project.tier];
   const tierPool = tierTypes ? tierTypes.filter(t => arch.types.includes(t)) : [];
