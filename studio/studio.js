@@ -4685,6 +4685,36 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    applyAiEdit({type:'section-style',sectionId:aiSectionSelect.value,style});
  });
  let aiDraft=null;
+ const aiSaveDraft=document.createElement('button');
+ aiSaveDraft.type='button'; aiSaveDraft.textContent='Сохранить ИИ-композицию';
+ const aiRestoreDraft=document.createElement('button');
+ aiRestoreDraft.type='button'; aiRestoreDraft.textContent='Восстановить ИИ-композицию';
+ aiEditPanel.append(aiSaveDraft);
+ function aiDraftKey(){return 'uds.ai-composition.v1:'+result.project.id;}
+ aiSaveDraft.addEventListener('click',()=>{
+   if(!aiDraft || aiDraft.projectId!==result.project.id){aiPreviewStatus.textContent='Сначала создайте композицию для текущего проекта.';return;}
+   try {
+     localStorage.setItem(aiDraftKey(),JSON.stringify(aiDraft));
+     aiPreviewStatus.textContent='ИИ-композиция сохранена в этом браузере.';
+   } catch {aiPreviewStatus.textContent='Не удалось сохранить композицию: хранилище недоступно или заполнено.';}
+ });
+ aiRestoreDraft.addEventListener('click',async()=>{
+   const projectId=result.project.id;
+   try {
+     const saved=JSON.parse(localStorage.getItem(aiDraftKey()) || 'null');
+     if(!saved || saved.projectId!==projectId){aiPreviewStatus.textContent='Нет сохранённой композиции для этого проекта.';return;}
+     const {renderAiComposition}=await import('../src/engine/ai-composition-render.js');
+     const {validateAiComposition}=await import('../src/engine/ai-composition.js');
+     const checked=validateAiComposition(saved.composition);
+     if(!checked.valid) throw new Error('Invalid composition');
+     const rendered=renderAiComposition(checked.composition,saved.content);
+     if(result.project.id!==projectId || aiPreviewButton.disabled) return;
+     aiDraft={projectId,composition:checked.composition,content:saved.content};
+     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+rendered.css+'</style>'+rendered.html+'</html>';
+     refreshAiSectionSelect(); aiEditPanel.hidden=false; aiPreviewFrame.hidden=false;
+     aiPreviewStatus.textContent='Сохранённая ИИ-композиция восстановлена.';
+   } catch {aiPreviewStatus.textContent='Не удалось восстановить сохранённую композицию.';}
+ });
  function refreshAiSectionSelect(selected) {
    aiSectionSelect.replaceChildren(...aiDraft.composition.sections.map(s=>new Option(s.purpose,s.id)));
    aiSectionSelect.value=selected || aiDraft.composition.sections[0].id;
@@ -4698,11 +4728,11 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    return applyAiEdit({type:'move-section',sectionId:id,index});
  }
  async function applyAiEdit(operation) {
-   if(!aiDraft) return;
+   if(!aiDraft || aiDraft.projectId!==result.project.id) return;
    const draft=aiDraft, id=operation.sectionId;
    const {editAiComposition}=await import('../src/engine/ai-composition-edit.js');
    const {renderAiComposition}=await import('../src/engine/ai-composition-render.js');
-   if(aiDraft!==draft) return;
+   if(aiDraft!==draft || result.project.id!==draft.projectId) return;
    const edited=editAiComposition(draft.composition,operation);
    if(!edited.valid) {aiPreviewStatus.textContent='Изменение отклонено: '+edited.errors.join('; ');return;}
    try {
@@ -4716,10 +4746,11 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  }
  aiMoveUp.addEventListener('click',()=>moveAiSection(-1));
  aiMoveDown.addEventListener('click',()=>moveAiSection(1));
- $('#auto-endpoint')?.closest('.field')?.append(aiPreviewButton,aiPreviewStatus,aiEditPanel,aiPreviewFrame);
+ $('#auto-endpoint')?.closest('.field')?.append(aiPreviewButton,aiRestoreDraft,aiPreviewStatus,aiEditPanel,aiPreviewFrame);
  aiPreviewButton.addEventListener('click',async()=>{
    const endpoint=($('#auto-endpoint')?.value || getDefaultAiEndpoint()).trim();
    if (!endpoint) {aiPreviewStatus.textContent='Укажите адрес AI-сервера';return;}
+   const projectId=result.project.id;
    aiPreviewButton.disabled=true;
    aiPreviewFrame.hidden=true;
    aiEditPanel.hidden=true; aiDraft=null;
@@ -4727,10 +4758,11 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    try {
      const {generateAiPreview}=await import('../src/engine/index.js');
      const preview=await generateAiPreview(state.raw,{endpoint,signal:AbortSignal.timeout(180000)});
+     if(result.project.id!==projectId) return;
      if(preview.source!=='ai'){aiPreviewStatus.textContent='ИИ-композиция недоступна. Основной проект не изменён.';return;}
      aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+preview.css+'</style>'+preview.html+'</html>';
      aiPreviewFrame.hidden=false;
-     aiDraft={composition:preview.composition,content:preview.content};
+     aiDraft={projectId,composition:preview.composition,content:preview.content};
      refreshAiSectionSelect(); aiEditPanel.hidden=false;
      aiPreviewStatus.textContent='ИИ-композиция готова. Структурная оценка: '+preview.review.score+'/100. '+preview.review.issues.map(i=>i.message).join('; ');
    } catch {aiPreviewStatus.textContent='Не удалось создать ИИ-композицию.';}
