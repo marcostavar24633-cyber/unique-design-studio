@@ -5249,6 +5249,26 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiSaveDraft.type='button'; aiSaveDraft.textContent='Сохранить ИИ-композицию';
  const aiRestoreDraft=document.createElement('button');
  aiRestoreDraft.type='button'; aiRestoreDraft.textContent='Восстановить ИИ-композицию';
+ const aiVersionSelect=document.createElement('select');
+ aiVersionSelect.setAttribute('aria-label','Сохранённая ИИ-композиция');
+ aiVersionSelect.append(new Option('Последняя сохранённая',''));
+ const aiRefreshVersions=document.createElement('button');
+ aiRefreshVersions.type='button'; aiRefreshVersions.textContent='Показать версии ИИ';
+ let versionRequest=0;
+ async function refreshAiVersions(){
+   const projectId=result.project.id, request=++versionRequest;
+   aiVersionSelect.replaceChildren(new Option('Последняя сохранённая',''));
+   try {
+     const versions=await listProjectVersions(projectId);
+     if(request!==versionRequest || result.project.id!==projectId)return;
+     for(const version of versions.filter(v=>v.label==='ИИ-композиция')){
+       const option=new Option(new Date(version.createdAt).toLocaleString(),version.id);
+       option.dataset.projectId=projectId;
+       aiVersionSelect.append(option);
+     }
+   } catch {if(request===versionRequest && result.project.id===projectId)aiPreviewStatus.textContent='История версий недоступна.';}
+ }
+ aiRefreshVersions.addEventListener('click',refreshAiVersions);
  const aiExportDraft=document.createElement('button');
  aiExportDraft.type='button'; aiExportDraft.textContent='Скачать ИИ-сайт (HTML)';
  aiEditPanel.append(aiSaveDraft,aiExportDraft);
@@ -5290,32 +5310,37 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    aiSaveDraft.disabled=true;
    try {
      await saveProjectVersion({projectId,raw:result.exported,analysis:currentAnalysis(),label:'ИИ-композиция',aiDraft:draft});
-     if(result.project.id===projectId) aiPreviewStatus.textContent='ИИ-композиция сохранена в истории проекта.';
+     if(result.project.id===projectId) {aiPreviewStatus.textContent='ИИ-композиция сохранена в истории проекта.';void refreshAiVersions();}
    } catch {
      if(result.project.id===projectId) aiPreviewStatus.textContent='Не удалось сохранить композицию: хранилище недоступно или заполнено.';
    } finally {aiSaveDraft.disabled=false;}
  });
  aiRestoreDraft.addEventListener('click',async()=>{
    const projectId=result.project.id;
+   if(dirtyCopy && !applyContent())return;
    const legacyKey=aiDraftKey();
+   const selected=aiVersionSelect.selectedOptions[0];
+   const versionId=selected?.dataset.projectId===projectId?selected.value:'';
+   const originalDraft=aiDraft;
    try {
      let saved=null;
      try {
        const versions=await listProjectVersions(projectId);
        for(const version of versions){
-         if(version.label!=='ИИ-композиция') continue;
+         if(version.label!=='ИИ-композиция' || (versionId && version.id!==versionId)) continue;
          const snapshot=await getProjectVersion(version.id);
          if(snapshot?.aiDraft?.projectId===projectId){saved=snapshot.aiDraft;break;}
        }
      } catch { /* Legacy localStorage remains readable if IndexedDB is unavailable. */ }
      if(result.project.id!==projectId) return;
+     if(!saved && versionId){aiPreviewStatus.textContent='Выбранная версия недоступна. Обновите список.';return;}
      if(!saved) saved=JSON.parse(localStorage.getItem(legacyKey) || 'null');
      if(!saved || saved.projectId!==projectId){aiPreviewStatus.textContent='Нет сохранённой композиции для этого проекта.';return;}
      const {validateAiComposition}=await import('../src/engine/ai-composition.js');
      const checked=validateAiComposition(saved.composition);
      if(!checked.valid) throw new Error('Invalid composition');
      const rendered=renderDraft({...saved,composition:checked.composition});
-     if(result.project.id!==projectId || aiPreviewButton.disabled) return;
+     if(result.project.id!==projectId || aiPreviewButton.disabled || aiDraft!==originalDraft) return;
      draftHistory.clear(); updateHistory();
      setAiChoices([]);
      aiDraft={projectId,composition:checked.composition,content:saved.content,assets:saved.assets};
@@ -5351,7 +5376,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  }
  aiMoveUp.addEventListener('click',()=>moveAiSection(-1));
  aiMoveDown.addEventListener('click',()=>moveAiSection(1));
- $('#auto-endpoint')?.closest('.field')?.append(aiPipelineLabel,...aiAssetOptions.map(o=>o.wrapper),budgetLabel,budgetNote,aiPreviewButton,cancelDesign,designUsage,aiRestoreDraft,aiPreviewStatus,aiEditPanel,aiPreviewFrame);
+ $('#auto-endpoint')?.closest('.field')?.append(aiPipelineLabel,...aiAssetOptions.map(o=>o.wrapper),budgetLabel,budgetNote,aiPreviewButton,cancelDesign,designUsage,aiRefreshVersions,aiVersionSelect,aiRestoreDraft,aiPreviewStatus,aiEditPanel,aiPreviewFrame);
  aiPreviewButton.addEventListener('click',async()=>{
    const endpoint=($('#auto-endpoint')?.value || getDefaultAiEndpoint()).trim();
    if (!endpoint) {aiPreviewStatus.textContent='Укажите адрес AI-сервера';return;}
