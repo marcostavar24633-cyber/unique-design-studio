@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T12:10:17.372Z
+Время обновления: 2026-12-12T12:14:38.925Z
 Ветка: main
-Последний commit: ee781136f3cdb61d056afbc8af3b150256fd386c
-Дата коммита: 2026-12-12T16:10:05+04:00
-Сообщение: SVG transforms integrated with gradient direction (#370)
+Последний commit: 4a0b1f9b455bde1b787bcf43abdf3bcac0bd6ce8
+Дата коммита: 2026-12-12T16:14:26+04:00
+Сообщение: Integrate 3D resource lifecycle with expanded primitives (#371)
 
 Последние коммиты:
+- 4a0b1f9 · 2026-12-12 · Integrate 3D resource lifecycle with expanded primitives (#371)
+- cb78008 · 2026-12-12 · docs: refresh project handoff
 - ee78113 · 2026-12-12 · SVG transforms integrated with gradient direction (#370)
 - 8310868 · 2026-12-12 · docs: refresh project handoff
 - c3c4a1c · 2026-12-12 · 3D generator: cylinder geometry across editor and fallback (#369)
 - b6981af · 2026-12-12 · docs: refresh project handoff
 - cdcc407 · 2026-12-12 · SVG: controllable gradient direction and focal geometry (#367)
 - fcdb229 · 2026-12-12 · docs: refresh project handoff
-- c483313 · 2026-12-12 · SVG generator: safe polygon and polyline primitives (#365)
-- 85490f0 · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
