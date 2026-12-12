@@ -12,3 +12,8 @@ export function graphicsDirection(mode='professional',{mobile=false,reducedMotio
  if(result.quality==='economy')result.bloom=0;
  return result;
 }
+
+export function graphicsDirectionPrompt(mode,options){
+ const d=graphicsDirection(mode,options);
+ return 'Graphics direction: '+d.mode+'. Use at most '+d.maxObjects+' objects. Lighting: '+d.lighting+'. Keep composition relevant to the brief, preserve readable text and negative space. '+(d.motion?'Motion is optional and must support the content.':'Use a static composition without motion.');
+}
