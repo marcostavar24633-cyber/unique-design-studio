@@ -5282,18 +5282,34 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    } catch {aiPreviewStatus.textContent='Не удалось экспортировать ИИ-композицию.';}
  });
  function aiDraftKey(){return 'uds.ai-composition.v1:'+result.project.id;}
- aiSaveDraft.addEventListener('click',()=>{
+ aiSaveDraft.addEventListener('click',async()=>{
    if (dirtyCopy && !applyContent()) return;
    if(!aiDraft || aiDraft.projectId!==result.project.id){aiPreviewStatus.textContent='Сначала создайте композицию для текущего проекта.';return;}
+   const projectId=result.project.id;
+   const draft={...aiDraft,layoutReview:layoutReviews.get(aiDraft) || null};
+   aiSaveDraft.disabled=true;
    try {
-     localStorage.setItem(aiDraftKey(),JSON.stringify({...aiDraft,layoutReview:layoutReviews.get(aiDraft) || null}));
-     aiPreviewStatus.textContent='ИИ-композиция сохранена в этом браузере.';
-   } catch {aiPreviewStatus.textContent='Не удалось сохранить композицию: хранилище недоступно или заполнено.';}
+     await saveProjectVersion({projectId,raw:result.exported,analysis:currentAnalysis(),label:'ИИ-композиция',aiDraft:draft});
+     if(result.project.id===projectId) aiPreviewStatus.textContent='ИИ-композиция сохранена в истории проекта.';
+   } catch {
+     if(result.project.id===projectId) aiPreviewStatus.textContent='Не удалось сохранить композицию: хранилище недоступно или заполнено.';
+   } finally {aiSaveDraft.disabled=false;}
  });
  aiRestoreDraft.addEventListener('click',async()=>{
    const projectId=result.project.id;
+   const legacyKey=aiDraftKey();
    try {
-     const saved=JSON.parse(localStorage.getItem(aiDraftKey()) || 'null');
+     let saved=null;
+     try {
+       const versions=await listProjectVersions(projectId);
+       for(const version of versions){
+         if(version.label!=='ИИ-композиция') continue;
+         const snapshot=await getProjectVersion(version.id);
+         if(snapshot?.aiDraft?.projectId===projectId){saved=snapshot.aiDraft;break;}
+       }
+     } catch { /* Legacy localStorage remains readable if IndexedDB is unavailable. */ }
+     if(result.project.id!==projectId) return;
+     if(!saved) saved=JSON.parse(localStorage.getItem(legacyKey) || 'null');
      if(!saved || saved.projectId!==projectId){aiPreviewStatus.textContent='Нет сохранённой композиции для этого проекта.';return;}
      const {validateAiComposition}=await import('../src/engine/ai-composition.js');
      const checked=validateAiComposition(saved.composition);
@@ -5307,7 +5323,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      refreshAiSectionSelect(); aiEditPanel.hidden=false; aiPreviewFrame.hidden=false;
      void reviewDraft();
      aiPreviewStatus.textContent='Сохранённая ИИ-композиция восстановлена.';
-   } catch {aiPreviewStatus.textContent='Не удалось восстановить сохранённую композицию.';}
+   } catch {if(result.project.id===projectId) aiPreviewStatus.textContent='Не удалось восстановить сохранённую композицию.';}
  });
  function refreshAiSectionSelect(selected) {
    aiSectionSelect.replaceChildren(...aiDraft.composition.sections.map(s=>new Option(s.purpose,s.id)));
