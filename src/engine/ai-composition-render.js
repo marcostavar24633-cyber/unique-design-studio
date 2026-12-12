@@ -20,7 +20,9 @@ export function renderAiComposition(input, content) {
       }
       return '<div class="ai-element" style="--col:'+e.column+';--span:'+e.span+';--row:'+e.row+';--mobile:'+e.mobileOrder+'">'+html+'</div>';
     }).join('');
-    return '<section class="ai-section" id="ai-'+esc(section.id)+'" aria-label="'+esc(section.purpose)+'">'+elements+'</section>';
+    const s = section.style;
+    const style = [s.background && 'background:'+s.background,s.foreground && 'color:'+s.foreground,s.gap!==undefined && '--ai-gap:'+s.gap+'px',s.padding!==undefined && '--ai-padding:'+s.padding+'px',s.radius!==undefined && 'border-radius:'+s.radius+'px'].filter(Boolean).join(';');
+    return '<section style="'+esc(style)+'" class="ai-section" id="ai-'+esc(section.id)+'" aria-label="'+esc(section.purpose)+'">'+elements+'</section>';
   }).join('');
-  return {html:'<main class="ai-composition">'+sections+'</main>',css:'.ai-composition{max-width:1440px;margin:auto;padding:clamp(16px,4vw,64px)}.ai-section{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(12px,2vw,32px);padding-block:clamp(24px,6vw,96px)}.ai-element{grid-column:var(--col)/span var(--span);grid-row:var(--row);min-width:0;overflow-wrap:anywhere}.ai-element img{display:block;max-width:100%;height:auto}@media(max-width:700px){.ai-section{display:flex;flex-direction:column}.ai-element{order:var(--mobile)}}'};
+  return {html:'<main class="ai-composition">'+sections+'</main>',css:'.ai-composition{max-width:1440px;margin:auto;padding:clamp(16px,4vw,64px)}.ai-section{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--ai-gap,clamp(12px,2vw,32px));padding:var(--ai-padding,clamp(24px,6vw,96px))}.ai-element{grid-column:var(--col)/span var(--span);grid-row:var(--row);min-width:0;overflow-wrap:anywhere}.ai-element img{display:block;max-width:100%;height:auto}@media(max-width:700px){.ai-section{display:flex;flex-direction:column;padding:min(var(--ai-padding,24px),24px);gap:min(var(--ai-gap,16px),24px)}.ai-element{order:var(--mobile)}}'};
 }
