@@ -47,5 +47,9 @@ jobs:
           path: node_modules/.cache/pw-browsers
           key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npm run install:e2e-browser
+      - run: node --test tests/preview-motion-browser.test.mjs
+        env:
+          UDS_BROWSER_MOTION_TEST: '1'
+          PLAYWRIGHT_BROWSERS_PATH: node_modules/.cache/pw-browsers
       - run: npm run test:e2e
 
