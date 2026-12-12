@@ -56,11 +56,13 @@ export { ART_DIRECTION_PRESETS, ART_DIRECTION_PRESET_IDS, applyArtDirectionPrese
 export { validateAiComposition, buildAiCompositionPrompt, generateAiComposition } from './ai-composition.js';
 
 export { renderAiComposition } from './ai-composition-render.js';
+export { reviewAiComposition } from './ai-composition-review.js';
 
 /** Opt-in AI-first preview. Existing generate() remains the production fallback. */
 export async function generateAiPreview(input, options = {}) {
   const { generateAiComposition } = await import('./ai-composition.js');
   const { renderAiComposition } = await import('./ai-composition-render.js');
+  const { reviewAiComposition } = await import('./ai-composition-review.js');
   const project = normalizeProject(input);
   const content = Object.fromEntries(Object.entries({title:project.title,description:project.description,about:project.aboutText}).filter(([,v])=>typeof v==='string' && v.trim()));
   if (project.images?.hero) content.hero = {src:project.images.hero,alt:project.images.heroAlt || ''};
@@ -93,7 +95,7 @@ export async function generateAiPreview(input, options = {}) {
   const result = await generateAiComposition(modelBrief,{request});
   if (result.source === 'ai') {
     try {
-      return {...result,...renderAiComposition(result.composition,content),project};
+      return {...result,...renderAiComposition(result.composition,content),review:reviewAiComposition(result.composition,modelBrief),project};
     } catch {
       return {source:'library',fallbackReason:'AI rendering failed',generated:generate(input,options)};
     }
