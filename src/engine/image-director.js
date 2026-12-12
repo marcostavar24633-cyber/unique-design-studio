@@ -128,7 +128,7 @@ export function slotBrief(slot, project) {
 
 export function imageTaskPackage(project, concept) {
   const { slots, filled, total } = imageSlots(project, concept);
-  return [`ЗАДАНИЯ НА ИЗОБРАЖЕНИЯ — ${project.brand || project.niche || 'проект'}`, `Заполнено мест: ${filled} из ${total}. Студия не генерирует изображения: это задания для фотографа или внешнего генератора.`, ...slots.map((s, i) => `${i + 1}. ${slotBrief(s, project)}`)].join('\n\n');
+  return [`ЗАДАНИЯ НА ИЗОБРАЖЕНИЯ — ${project.brand || project.niche || 'проект'}`, `Заполнено мест: ${filled} из ${total}. Это задания для фотографа или AI-генератора. При доступном AI Worker изображения можно создать в студии.`, ...slots.map((s, i) => `${i + 1}. ${slotBrief(s, project)}`)].join('\n\n');
 }
 
 const FILE_LIKE = /\.(jpe?g|png|webp|gif|avif)$|^(img|image|photo|dsc|снимок)[_ -]?\d*/i;

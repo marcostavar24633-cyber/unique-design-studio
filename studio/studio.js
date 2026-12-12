@@ -2909,13 +2909,15 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
   parsedEndpoint.pathname = parsedEndpoint.pathname.replace(/\/api\/generate-landing\/?$/i, '/api/generate-image');
   const imageEndpoint = parsedEndpoint.toString();
   const slots = imageSlots(result.project, result.concept).slots;
+  const rowSnapshot = new Map(['services', 'cases', 'gallery'].map(key => [key, JSON.stringify(state.raw[key] || [])]));
+  const changedCollections = new Set();
   const hero = slots.find(slot => slot.id === 'hero');
   // Фото для всех карточек услуг (до 6): раньше только первые 2, и сетка карточек выглядела наполовину пустой.
   const products = slots.filter(slot => slot.role === 'service' && !slot.filled).slice(0, MAX_SERVICE_PHOTOS);
   // Все кадры галереи (8), максимум 3 case concepts, главное фото и до 6 карточек услуг — до 18 изображений.
   const gallery = slots.filter(slot => slot.role === 'gallery' && !slot.filled).slice(0, GALLERY_FRAMES);
   const cases = slots.filter(slot => slot.role === 'case' && !slot.filled).slice(0, CASE_IMAGE_LIMIT);
-  const targets = [...(hero ? [hero] : []), ...products, ...gallery, ...cases];
+  const targets = [...(hero && !hero.filled ? [hero] : []), ...products, ...gallery, ...cases];
   if (!targets.length) return { generated: 0, skipped: true };
   // Английские описания ниши и позиций для генератора фото. Без них незнакомые нише слова уходили
   // транслитом («kofeynya»), и FLUX рисовал кадры, не относящиеся к бизнесу. Ошибка не прерывает генерацию.
@@ -2968,8 +2970,10 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
   };
   const fetched = new Array(targets.length);
   let nextSlot = 0;
-  const worker = async () => { while (nextSlot < targets.length) { const index = nextSlot++; fetched[index] = await fetchSlotImage(targets[index]); } };
+  const worker = async () => { while (nextSlot < targets.length) { const index = nextSlot++; try { fetched[index] = await fetchSlotImage(targets[index]); } catch (error) { fetched[index] = { error: error.message || 'Ошибка обработки изображения' }; } } };
   await Promise.all(Array.from({ length: Math.min(IMAGE_CONCURRENCY, targets.length) }, worker));
+  const usedSources = new Set(collectImageAssets().map(asset => asset.src).filter(Boolean));
+  for (const [key, snapshot] of rowSnapshot) if (JSON.stringify(state.raw[key] || []) !== snapshot) changedCollections.add(key);
   for (let index = 0; index < targets.length; index++) {
     const slot = targets[index];
     const alt = generatedAlt(slot, result.project);
@@ -2978,6 +2982,15 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
     if (!outcome?.data) { failed++; lastImageError = outcome?.error || lastImageError; continue; }
     if (state.raw.id !== expectedProjectId) throw new Error('Проект изменён во время генерации. Фото не добавлены в другой проект.');
     const data = outcome.data;
+    const collection = { service: 'services', case: 'cases', gallery: 'gallery' }[slot.role];
+    if (changedCollections.has(collection)) { failed++; lastImageError = 'Список изменился во время генерации; кадр пропущен.'; continue; }
+    if (slot.id === 'hero' && state.raw.images?.hero) continue;
+    if (slot.role === 'gallery' && state.raw.gallery?.[Number(slot.id.split('-')[1])]?.src) continue;
+    if (slot.role === 'service' || slot.role === 'case') {
+      const row = state.raw[slot.role === 'service' ? 'services' : 'cases']?.[slot.sourceIndex];
+      if (!row || (Array.isArray(row) ? row[3] : row.image)) continue;
+    }
+    if (usedSources.has(data)) { failed++; lastImageError = 'AI вернул повторяющееся изображение; кадр пропущен.'; continue; }
     if (imageDataSize() + data.length > MAX_IMAGE_DATA) { if (generated) { lastImageError = 'Достигнут лимит хранилища изображений проекта (3,8 МБ).'; failed += targets.length - index; break; } throw new Error('Достигнут лимит хранилища изображений проекта (3,8 МБ). Остальные фото не добавлены.'); }
     if (slot.id === 'hero') {
       state.raw.images = { ...(state.raw.images || {}), hero: data, heroAlt: alt };
@@ -3007,6 +3020,7 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
       items[galleryIndex] = { ...existing, src: data, alt, caption: String(existing.caption || '').trim() || slot.label };
       state.raw.gallery = items;
     }
+    usedSources.add(data);
     generated++;
   }
   $('#auto-status').textContent = 'AI создал изображений: ' + generated + ' из ' + targets.length + '…';

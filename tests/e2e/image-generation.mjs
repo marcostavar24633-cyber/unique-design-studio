@@ -72,6 +72,11 @@ try {
     const stack = String(error.stack || error.message);
     if (/\/studio\/(?:studio|ai-diagnostics)\.js|\/studio\/index\.html/.test(stack)) appErrors.push(stack);
   });
+  const distinctImages = await page.evaluate(() => Array.from({ length: 20 }, (_, i) => {
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 32;
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = `hsl(${i * 17}, 85%, 45%)`; ctx.fillRect(0, 0, 32, 32);
+    return canvas.toDataURL('image/png').split(',')[1];
+  }));
   await page.route('https://example.test/**', async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -114,7 +119,7 @@ try {
         status: 200,
         headers: cors,
         contentType: 'application/json',
-        body: JSON.stringify(imageResponse)
+        body: JSON.stringify(imageRequests.length <= 2 ? imageResponse : { ...imageResponse, mimeType: 'image/png', image: distinctImages[imageRequests.length - 3] })
       });
     }
     return route.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: JSON.stringify({ error: 'unexpected mock route' }) });
@@ -167,6 +172,7 @@ try {
   check(imageRequests.length > 0 && imageRequests.length <= 15, 'неверное число запросов изображений: ' + imageRequests.length);
   check(imageRequests.every(item => typeof item.prompt === 'string' && item.prompt.length > 0 && item.aspect), 'запрос изображения не содержит prompt или aspect');
   check(snapshot.hero.startsWith('data:image/'), 'сгенерированное главное фото не сохранено в images.hero');
+  check(new Set([snapshot.hero, ...snapshot.gallerySources, ...snapshot.serviceSources]).size === 1 + snapshot.gallerySources.length + snapshot.serviceSources.length, 'повторяющиеся изображения сохранены');
   check(snapshot.gallery > 0, 'сгенерированные изображения не добавлены в галерею');
   check(snapshot.galleryCaptions.length >= snapshot.gallery && snapshot.galleryCaptions.every(title => !/галерея|кадр\s*\d/i.test(title)),
     'сгенерированные фото галереи не получили осмысленные названия');

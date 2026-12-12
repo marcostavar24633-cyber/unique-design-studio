@@ -88,10 +88,10 @@ test('замечания Image Director попадают в контроль к�
   assert.ok(!q.findings.some(f => f.id === 'director:hero-visual'), 'то же замечание Design Director не повторяется');
 });
 
-test('задание честно говорит, что изображения не генерируются, и содержит запреты', () => {
+test('задание описывает условную доступность AI Worker и содержит запреты', () => {
   const g = site({ niche: 'кофейня' });
   const text = imageTaskPackage(g.project, g.concept);
-  assert.match(text, /Студия не генерирует изображения/);
+  assert.match(text, /При доступном AI Worker изображения можно создать в студии/);
   const brief = slotBrief(imageSlots(g.project, g.concept).slots[0], g.project);
   assert.match(brief, /Без надписей, логотипов, водяных знаков/);
   assert.match(brief, /Без выдуманных деталей товара, наград и сертификатов/);
