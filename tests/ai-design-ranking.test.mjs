@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {rankAiDesigns} from '../src/engine/ai-design-ranking.js';
+const brief={content:{title:'Offer'},requiredKeys:['title']};
+const responses={creative:{concept:'Original',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']},ux:{sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]},ui:{sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]}};
+test('ranks bounded AI candidates and detects duplicate layouts',async()=>{
+ let calls=0;
+ const result=await rankAiDesigns(brief,{count:2,request:async(_, {stage})=>{calls++;return responses[stage];}});
+ assert.equal(calls,6);assert.equal(result.candidates.length,2);assert.equal(result.recommended.variant,1);assert.equal(result.candidates[1].duplicate,true);
+});
+test('failed candidates never become recommendations',async()=>{
+ const result=await rankAiDesigns(brief,{request:async()=>({})});
+ assert.equal(result.recommended,null);assert.equal(result.failures.length,2);
+});

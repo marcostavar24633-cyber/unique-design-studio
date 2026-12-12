@@ -4603,6 +4603,15 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  const aiPreviewButton=document.createElement('button');
  aiPreviewButton.type='button';
  aiPreviewButton.textContent='ИИ: индивидуальная композиция (предпросмотр)';
+ const aiPipelineToggle=document.createElement('input');
+ aiPipelineToggle.type='checkbox';
+ const aiPipelineLabel=document.createElement('label');
+ aiPipelineLabel.append(aiPipelineToggle,document.createTextNode(' ИИ-команда: креативный директор, UX и UI'));
+ const aiAssetOptions=['SVG-графика','Анимации','3D-композиция (статический предпросмотр)','Сравнить два ИИ-дизайна','Автоматическая коррекция'].map(label=>{
+   const input=document.createElement('input');input.type='checkbox';
+   const wrapper=document.createElement('label');wrapper.append(input,document.createTextNode(' '+label));
+   return {input,wrapper};
+ });
  const aiPreviewStatus=document.createElement('p');
  aiPreviewStatus.setAttribute('role','status');
  const aiPreviewFrame=document.createElement('iframe');
@@ -4610,7 +4619,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiPreviewFrame.setAttribute('sandbox','');
  aiPreviewFrame.style.cssText='width:100%;height:420px;border:1px solid #888';
  aiPreviewFrame.hidden=true;
- $('#auto-endpoint')?.closest('.field')?.append(aiPreviewButton,aiPreviewStatus,aiPreviewFrame);
+ $('#auto-endpoint')?.closest('.field')?.append(aiPipelineLabel,...aiAssetOptions.map(o=>o.wrapper),aiPreviewButton,aiPreviewStatus,aiPreviewFrame);
  aiPreviewButton.addEventListener('click',async()=>{
    const endpoint=($('#auto-endpoint')?.value || getDefaultAiEndpoint()).trim();
    if (!endpoint) {aiPreviewStatus.textContent='Укажите адрес AI-сервера';return;}
@@ -4619,11 +4628,11 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    aiPreviewStatus.textContent='ИИ проектирует композицию…';
    try {
      const {generateAiPreview}=await import('../src/engine/index.js');
-     const preview=await generateAiPreview(state.raw,{endpoint,signal:AbortSignal.timeout(180000)});
+     const preview=await generateAiPreview(state.raw,{endpoint,pipeline:aiPipelineToggle.checked,svg:aiAssetOptions[0].input.checked,motion:aiAssetOptions[1].input.checked,scene:aiAssetOptions[2].input.checked,compare:aiAssetOptions[3].input.checked,refine:aiAssetOptions[4].input.checked,signal:AbortSignal.timeout(180000)});
      if(preview.source!=='ai'){aiPreviewStatus.textContent='ИИ-композиция недоступна. Основной проект не изменён.';return;}
      aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+preview.css+'</style>'+preview.html+'</html>';
      aiPreviewFrame.hidden=false;
-     aiPreviewStatus.textContent='ИИ-композиция готова. Структурная оценка: '+preview.review.score+'/100. '+preview.review.issues.map(i=>i.message).join('; ');
+     aiPreviewStatus.textContent='ИИ-композиция готова. Структурная оценка: '+preview.review.score+'/100. '+preview.review.issues.map(i=>i.message).join('; ')+(preview.ranking?' Варианты: '+preview.ranking.map(c=>c.variant+': '+c.score+'/100').join(', '):'')+(preview.refinement?' Коррекция: '+preview.refinement.status:'');
    } catch {aiPreviewStatus.textContent='Не удалось создать ИИ-композицию.';}
    finally {aiPreviewButton.disabled=false;}
  });

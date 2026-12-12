@@ -1,0 +1,33 @@
+import {rankAiDesigns} from './ai-design-ranking.js';
+import {refineAiDesign} from './ai-design-refinement.js';
+import {generateAiDesign} from './ai-design-pipeline.js';
+import {generateDecorativeSvg} from './ai-svg.js';
+import {generateMotionPlan} from './ai-motion.js';
+import {generateScene} from './ai-scene.js';
+export async function generateEnrichedDesign(brief,{request,signal,svg=true,motion=true,scene=false,variants=1,refine=false}={}){
+ let design;
+ let ranking;
+ if(variants>1){
+  const ranked=await rankAiDesigns(brief,{request,signal,count:variants});
+  if(!ranked.recommended)return {source:'unavailable',stage:'ranking',composition:null};
+  design=ranked.recommended.design;
+  ranking=ranked.candidates.map(c=>({variant:c.variant,score:c.review.score,duplicate:c.duplicate}));
+ }else design=await generateAiDesign(brief,{request,signal});
+ if(design.source==='ai'&&refine===true)design=await refineAiDesign(design,brief,{request,signal});
+ if(design.source!=='ai'||signal?.aborted)return signal?.aborted?{source:'unavailable',stage:'cancelled',composition:null}:design;
+ const context={direction:design.direction,architecture:design.architecture};
+ const call=stage=>async prompt=>{
+  if(signal?.aborted)throw new Error('Cancelled');
+  const result=await request(prompt,{stage,signal});
+  if(signal?.aborted)throw new Error('Cancelled');
+  return result;
+ };
+ const ids=design.composition.sections.map(s=>s.id);
+ const [graphic,animation,spatial]=await Promise.all([
+  svg?generateDecorativeSvg(context,{request:call('svg')}):{source:'disabled',svg:null},
+  motion?generateMotionPlan(context,ids,{request:call('motion')}):{source:'disabled',effects:[]},
+  scene?generateScene(context,{request:call('scene')}):{source:'disabled',scene:null}
+ ]);
+ if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
+ return {...design,ranking,assets:{graphic,animation,spatial},warnings:Object.entries({graphic,animation,spatial}).filter(([,v])=>v.source==='unavailable').map(([key])=>key+' unavailable')};
+}

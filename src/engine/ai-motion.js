@@ -1,0 +1,22 @@
+const finite=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
+export function validateMotionPlan(plan,sectionIds){
+ const errors=[],effects=[],seen=new Set();
+ if(!Array.isArray(plan?.effects)||plan.effects.length>40)return {valid:false,errors:['Invalid effects'],effects:[]};
+ for(const e of plan.effects){
+  if(!e||!sectionIds.includes(e.sectionId)||seen.has(e.sectionId)||!['enter','hover'].includes(e.trigger)||!finite(e.duration,100,1200)||!finite(e.delay,0,500)||!finite(e.translateY,-40,40)||!finite(e.opacity,0,1)||!finite(e.scale,0.95,1.05)){errors.push('Invalid effect');continue;}
+  seen.add(e.sectionId);
+  effects.push({sectionId:e.sectionId,trigger:e.trigger,duration:e.duration,delay:e.delay,translateY:e.translateY,opacity:e.opacity,scale:e.scale});
+ }
+ return {valid:!errors.length,errors,effects:errors.length?[]:effects};
+}
+export function motionKeyframes(effect,{reducedMotion=false}={}){
+ if(reducedMotion)return null;
+ return [{opacity:effect.opacity,transform:'translateY('+effect.translateY+'px) scale('+effect.scale+')'},{opacity:1,transform:'translateY(0px) scale(1)'}];
+}
+export async function generateMotionPlan(brief,sectionIds,{request}={}){
+ try{
+  const raw=await request('Design restrained original motion. JSON only: effects array with sectionId, trigger enter or hover, duration 100–1200 ms, delay 0–500 ms, translateY -40–40 px, opacity 0–1, scale 0.95–1.05. One effect per section. Reduced motion disables effects. Data: '+JSON.stringify({brief,sectionIds}));
+  const checked=validateMotionPlan(typeof raw==='string'?JSON.parse(raw):raw,sectionIds);
+  return {...checked,source:checked.valid?'ai':'unavailable'};
+ }catch{return {source:'unavailable',effects:[],errors:['Motion generation failed']};}
+}
