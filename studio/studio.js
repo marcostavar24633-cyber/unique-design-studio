@@ -4623,7 +4623,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      if(preview.source!=='ai'){aiPreviewStatus.textContent='ИИ-композиция недоступна. Основной проект не изменён.';return;}
      aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+preview.css+'</style>'+preview.html+'</html>';
      aiPreviewFrame.hidden=false;
-     aiPreviewStatus.textContent='ИИ-композиция готова. Это отдельный экспериментальный предпросмотр.';
+     aiPreviewStatus.textContent='ИИ-композиция готова. Структурная оценка: '+preview.review.score+'/100. '+preview.review.issues.map(i=>i.message).join('; ');
    } catch {aiPreviewStatus.textContent='Не удалось создать ИИ-композицию.';}
    finally {aiPreviewButton.disabled=false;}
  });
