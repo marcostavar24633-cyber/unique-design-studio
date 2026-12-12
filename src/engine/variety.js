@@ -125,6 +125,11 @@ export function choosePhotoComposition(project = {}, options = {}) {
     layouts = layouts.filter(id => !['fan', 'overlap', 'filmstrip'].includes(id));
     if (!layouts.includes('grid')) layouts.push('grid');
   }
+  const measured = project.gallery.filter(photo => photo?.src && Number.isFinite(photo.width) && Number.isFinite(photo.height) && photo.width > 0 && photo.height > 0);
+  if (measured.length >= Math.ceil(count / 2) && measured.filter(photo => photo.width / photo.height >= 1.5).length >= Math.ceil(count / 2)) {
+    layouts = layouts.filter(id => !['fan', 'overlap', 'stagger', 'filmstrip'].includes(id));
+    if (!layouts.includes('masonry')) layouts.push('masonry');
+  }
   return pick(stream(seed, 'photo-composition'), layouts);
 }
 
