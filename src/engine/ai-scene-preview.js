@@ -1,0 +1,27 @@
+import {validateScene} from './ai-scene.js';
+export function renderSceneFallback(input){
+ const checked=validateScene(input);
+ if(!checked.valid)throw new Error('Invalid scene');
+ const {camera,background,objects}=checked.scene;
+ const norm=v=>{const n=Math.hypot(...v);return v.map(x=>x/n);};
+ const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+ const forward=norm(camera.map(x=>-x));
+ const right=norm(cross(forward,Math.abs(forward[1])>.99?[0,0,1]:[0,1,0]));
+ const up=cross(right,forward);
+ const projected=objects.map(o=>{
+ const delta=o.position.map((x,i)=>x-camera[i]);
+ const depth=dot(delta,forward);
+ if(depth<.5)return null;
+ const k=180/depth;
+ return {...o,depth,x:240+dot(delta,right)*k,y:160-dot(delta,up)*k,r:Math.min(180,o.scale*k)};
+ }).filter(Boolean).sort((a,b)=>b.depth-a.depth);
+ const body=projected.map(o=>{
+ const {x,y,r,color}=o;
+ if(o.geometry==='sphere')return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'"/>';
+ if(o.geometry==='torus')return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="none" stroke="'+color+'" stroke-width="'+r*.45+'"/>';
+ if(o.geometry==='cone')return '<path d="M '+x+' '+(y-r)+' L '+(x+r)+' '+(y+r)+' L '+(x-r)+' '+(y+r)+' Z" fill="'+color+'"/>';
+ return '<rect x="'+(x-r)+'" y="'+(y-r)+'" width="'+2*r+'" height="'+2*r+'" fill="'+color+'"/>';
+ }).join('');
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" aria-hidden="true"><rect width="480" height="320" fill="'+background+'"/>'+body+'</svg>';
+}
