@@ -8,7 +8,7 @@ function publicOrigin(value) {
 }
 function safePath(value) {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return null;
-  if (/[?#<>"]/u.test(value) || value.includes('\\\\') || /\\s/u.test(value)) return null;
+  if (/[?#<>"]/u.test(value) || value.includes('\\') || /\s/u.test(value)) return null;
   if (value.split('/').some(part => part === '.' || part === '..')) return null;
   return value;
 }
@@ -25,8 +25,8 @@ export function createSeoArtifacts({ origin, paths = ['/'], disallow = [], sitem
   const safeSitemapPath = safePath(sitemapPath);
   if (!safeSitemapPath) throw new TypeError('Некорректный путь sitemap');
   const mapUrl = base + safeSitemapPath;
-  const urls = normalized.map(path => `  <url><loc>${escapeXml(base + path)}</loc></url>`).join('\\n');
-  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\\n${urls}\\n</urlset>\\n`;
-  const robots = ['User-agent: *', ...blocked.map(path => `Disallow: ${path}`), `Sitemap: ${mapUrl}`].join('\\n') + '\\n';
+  const urls = normalized.map(path => `  <url><loc>${escapeXml(base + path)}</loc></url>`).join('\n');
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
+  const robots = ['User-agent: *', ...blocked.map(path => `Disallow: ${path}`), `Sitemap: ${mapUrl}`].join('\n') + '\n';
   return { files: { 'sitemap.xml': sitemap, 'robots.txt': robots }, urls: normalized.map(path => base + path) };
 }
