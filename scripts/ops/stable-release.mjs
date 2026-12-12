@@ -9,3 +9,13 @@ export function stableReleaseCandidates(runs, currentSha) {
     .filter(r => { if (seen.has(r.head_sha)) return false; seen.add(r.head_sha); return true; })
     .map(r => ({ sha: r.head_sha, deploymentRunId: r.id, requiresApproval: true }));
 }
+
+ // A published commit is not a verified release until its exact main CI succeeds.
+export function classifyPublishedRelease(commit, runs) {
+  if (typeof commit !== 'string' || !/^[a-f0-9]{40}$/i.test(commit) || !Array.isArray(runs)) return 'unverified';
+  const matching = runs.filter(r => r?.head_branch === 'main' && r.path === '.github/workflows/ci.yml' && r.head_sha === commit);
+  if (!matching.length) return 'unverified';
+  const latest = [...matching].sort((a,b) => String(b.created_at || '').localeCompare(String(a.created_at || '')) || Number(b.id || 0) - Number(a.id || 0))[0];
+  if (latest.status !== 'completed') return 'pending';
+  return latest.conclusion === 'success' ? 'verified' : 'not-passed';
+}
