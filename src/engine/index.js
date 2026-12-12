@@ -77,21 +77,20 @@ export async function generateAiPreview(input, options = {}) {
     });
   }
   const brief = {brand:project.brand,niche:project.niche,audience:project.targetAudience,content,requiredKeys:Object.keys(content).filter(k=>['title','description','cta'].includes(k)||k.startsWith('services.')&&!k.endsWith('.image'))};
+  const modelBrief = {...brief,content:Object.fromEntries(Object.entries(content).map(([key,value])=>[
+    key,value && typeof value==='object' && !Array.isArray(value)
+      ? {role:Object.hasOwn(value,'src')?'image':'action',label:value.label,alt:value.alt}:value
+  ]))};
   const request = options.request || (options.endpoint ? async () => {
     const response = await (options.fetch || globalThis.fetch)(options.endpoint, {
       method:'POST', headers:{'Content-Type':'application/json',Accept:'application/json'},
-      body:JSON.stringify({task:'ai-composition',brief:{
-        ...brief,content:Object.fromEntries(Object.entries(content).map(([key,value])=>[
-          key, value && typeof value === 'object' && !Array.isArray(value)
-            ? {role:Object.hasOwn(value,'src')?'image':'action',label:value.label,alt:value.alt} : value
-        ]))
-      }}),
+      body:JSON.stringify({task:'ai-composition',brief:modelBrief}),
       signal:options.signal,
     });
     if (!response.ok) throw new Error('AI composition HTTP '+response.status);
     return (await response.json()).composition;
   } : undefined);
-  const result = await generateAiComposition(brief,{request});
+  const result = await generateAiComposition(modelBrief,{request});
   if (result.source === 'ai') {
     try {
       return {...result,...renderAiComposition(result.composition,content),project};
