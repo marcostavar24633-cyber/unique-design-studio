@@ -93,7 +93,21 @@ export async function generateAiPreview(input, options = {}) {
     if (!response.ok) throw new Error('AI composition HTTP '+response.status);
     return (await response.json()).composition;
   } : undefined);
-  const result = await generateAiComposition(modelBrief,{request});
+  let result;
+  if(options.pipeline && options.endpoint){
+    try{
+      const response=await (options.fetch||globalThis.fetch)(options.endpoint,{
+        method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+        body:JSON.stringify({task:'ai-design-pipeline',brief:modelBrief,svg:options.svg===true,motion:options.motion===true,scene:options.scene===true}),signal:options.signal
+      });
+      if(!response.ok)throw new Error('AI pipeline HTTP '+response.status);
+      const payload=await response.json();
+      const design=payload.design;
+      if(design?.source!=='ai')throw new Error('AI pipeline unavailable');
+      const checked=await generateAiComposition(modelBrief,{request:async()=>design.composition});
+      result={...checked,direction:design.direction,architecture:design.architecture,warnings:design.warnings,usage:payload.usage};
+    }catch{result={source:'unavailable',fallbackReason:'AI pipeline failed'};}
+  }else result=await generateAiComposition(modelBrief,{request});
   if (result.source === 'ai') {
     try {
       return {...result,...renderAiComposition(result.composition,content),review:reviewAiComposition(result.composition,modelBrief),project};
