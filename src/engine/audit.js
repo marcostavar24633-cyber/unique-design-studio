@@ -133,6 +133,30 @@ export function auditSite(html, concept, input) {
   const skipped=headingLevels.some((level,i)=>i>0&&level>headingLevels[i-1]+1);
   test(!skipped,'heading-order','Иерархия заголовков не пропускает уровни','В иерархии заголовков пропущен один или несколько уровней','warn');
 
+  // Доступные имена ссылок и кнопок, безопасность внешних вкладок и порядок заголовков.
+  const textFor = tag => {
+    const tail = html.slice(tag.index);
+    const openEnd = tail.indexOf('>');
+    const closeAt = tail.toLowerCase().indexOf('</' + tag.name + '>', openEnd + 1);
+    if (openEnd < 0 || closeAt < 0) return '';
+    return tail.slice(openEnd + 1, closeAt).replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/\\s+/g, ' ').trim();
+  };
+  const idText = new Map(tags.filter(tag => tag.attrs.id).map(tag => [tag.attrs.id, textFor(tag)]));
+  const hasName = tag => {
+    const a = tag.attrs;
+    if (a['aria-label']?.trim() || a.title?.trim()) return true;
+    if (a['aria-labelledby']?.split(/\\s+/).some(id => idText.get(id)?.trim())) return true;
+    if (textFor(tag)) return true;
+    return /<img\\b[^>]*\\balt=(?:"[^"]+"|'[^']+')/i.test(html.slice(tag.index, html.indexOf('</' + tag.name + '>', tag.index) + tag.name.length + 3));
+  };
+  const unnamed = tags.filter(tag => ['a', 'button'].includes(tag.name) && !hasName(tag));
+  test(!unnamed.length, 'interactive-names', 'Все ссылки и кнопки имеют доступные имена', `Без доступного имени: ${unnamed.length} ссылок/кнопок`, 'warn');
+  const unsafeBlank = links.filter(link => link.attrs.target === '_blank' && !/\\bnoopener\\b/i.test(link.attrs.rel || ''));
+  test(!unsafeBlank.length, 'external-target-rel', 'Внешние вкладки защищены rel="noopener"', `У ${unsafeBlank.length} ссылок target="_blank" отсутствует rel="noopener"`, 'warn');
+  const headingLevels = tags.filter(tag => /^h[1-6]$/.test(tag.name)).map(tag => Number(tag.name[1]));
+  const skippedHeading = headingLevels.some((level, index) => index > 0 && level > headingLevels[index - 1] + 1);
+  test(!skippedHeading, 'heading-order', 'Иерархия заголовков не пропускает уровни', 'В иерархии заголовков пропущен один или несколько уровней', 'warn');
+
   // Доступность и движение
   test(/prefers-reduced-motion/.test(css), 'reduced-motion', 'Учитывается prefers-reduced-motion', 'В стилях нет правила prefers-reduced-motion');
   test(/:focus-visible/.test(css), 'focus', 'Есть видимый фокус для клавиатуры', 'В стилях нет :focus-visible');
