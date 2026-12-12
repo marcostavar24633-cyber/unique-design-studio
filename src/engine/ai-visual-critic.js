@@ -23,3 +23,14 @@ export async function reviewDesignScreenshots(brief,{desktop,mobile,request}={})
  return review?{source:'ai',...review,motionVerified:false}:{source:'unavailable'};
  }catch{return {source:'unavailable'};}
 }
+
+export function applyMotionAudit(review,audit){
+ if(!review||!Array.isArray(review.issues)||!review.scores||!audit||audit.method!=='computed-style')return review;
+ const violations=Array.isArray(audit.reducedMotionViolations)?audit.reducedMotionViolations:[];
+ const motionScore=violations.length?0:5;
+ const issues=[...review.issues];
+ if(violations.length)issues.push({severity:'high',message:'Reduced-motion preference is not respected by: '+violations.slice(0,8).join(', ')});
+ const scores={...review.scores,motion:motionScore};
+ const score=Object.values(scores).reduce((sum,value)=>sum+value,0);
+ return {...review,scores,issues,score,passed:score>=90&&!issues.some(i=>i.severity==='critical'||i.severity==='high'),motionVerified:true,motionAuditMethod:'computed-style'};
+}
