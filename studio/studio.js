@@ -3114,6 +3114,13 @@ function swapIndexedEntries(bucket, from, to) {
   if (b === undefined) delete bucket[from]; else bucket[from] = b;
   if (a === undefined) delete bucket[to]; else bucket[to] = a;
 }
+function removeIndexedEntry(bucket, index) {
+  if (!bucket || typeof bucket !== 'object' || !Number.isInteger(index) || index < 0) return;
+  if (Array.isArray(bucket)) { bucket.splice(index, 1); return; }
+  const entries = Object.entries(bucket).filter(([key]) => /^(0|[1-9]\d*)$/.test(key));
+  for (const [key] of entries) if (Number(key) >= index) delete bucket[key];
+  for (const [key, value] of entries) if (Number(key) > index) bucket[Number(key) - 1] = value;
+}
 function reorderIndexedEntries(bucket, from, to) {
   if (!bucket || typeof bucket !== 'object' || from === to) return;
   if (Array.isArray(bucket)) {
@@ -4140,14 +4147,10 @@ $('#form').addEventListener('click', e => {
   else if (kind === 'gallery-mobile' || kind === 'service-mobile') { const idx = Number(index); const key = kind === 'gallery-mobile' ? 'gallery' : 'services'; if (state.raw.imageArtDirection?.mobileSources?.[key]) delete state.raw.imageArtDirection.mobileSources[key][idx]; }
   if (kind === 'gallery') {
     const idx = Number(index);
+    if (!Array.isArray(state.raw.gallery) || !Number.isInteger(idx) || idx < 0 || idx >= state.raw.gallery.length) return;
     state.raw.gallery.splice(idx, 1);
-    const mobileGallery = state.raw.imageArtDirection?.mobileSources?.gallery;
-    if (Array.isArray(mobileGallery)) mobileGallery.splice(idx, 1);
-    else if (mobileGallery && typeof mobileGallery === 'object') {
-      const entries = Object.entries(mobileGallery).filter(([key]) => /^\\d+$/.test(key));
-      for (const [key] of entries) delete mobileGallery[key];
-      for (const [key, value] of entries) if (Number(key) > idx) mobileGallery[Number(key) - 1] = value;
-    }
+    removeIndexedEntry(state.raw.imageArtDirection?.gallery, idx);
+    removeIndexedEntry(state.raw.imageArtDirection?.mobileSources?.gallery, idx);
   }
   if (kind === 'service') {
     const idx = Number(index);
