@@ -114,6 +114,10 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 - 62fdb9a · 2026-12-12 · Installable studio with offline recovery and isolated shell caching (#338)
 <!-- HANDOFF:AUTO:END -->
 
+## Диагностика подключения PWA
+
+После офлайн-перезагрузки Chromium может вернуть navigator.onLine=true, даже если сеть недоступна. Управляемая вкладка дополнительно проверяет доступность манифеста запросом HEAD без credentials и кеша. При сбое проверка повторяется через 15 секунд в видимой вкладке. Для проверки используйте tests/e2e/pwa-offline.mjs с разрывом соединения на сервере.
+
 ## PWA — проверка перед релизом
 
 Запускайте `node tests/e2e/pwa-offline.mjs` с Chromium после npm ci и npm run install:e2e-browser. Проверка собирает dist, ждёт управления первой вкладкой, проверяет ключи Cache Storage, восстановление бренда без сети и возврат подключения. В кеш попадают только статические файлы сборки без credentials и редиректов. Проекты остаются в localStorage и IndexedDB. При изменении версии CSS синхронизируйте URL с обработчиком в studio/sw.js.
