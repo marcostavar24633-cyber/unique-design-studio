@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-11T23:54:49.878Z
+Время обновления: 2026-12-12T00:02:57.066Z
 Ветка: main
-Последний commit: dfe8e0250a06d01376c95658aa9238b7783e8359
-Дата коммита: 2026-12-12T03:54:36+04:00
-Сообщение: feat: read-only Repair Agent incident planning (#286)
+Последний commit: 5b6008f7ad6fc95b4327c960c253dc03353ae9f2
+Дата коммита: 2026-12-12T04:02:43+04:00
+Сообщение: feat: bounded recovery policy for health monitor (#288)
 
 Последние коммиты:
+- 5b6008f · 2026-12-12 · feat: bounded recovery policy for health monitor (#288)
+- 83b1a8c · 2026-12-11 · docs: refresh project handoff
 - dfe8e02 · 2026-12-12 · feat: read-only Repair Agent incident planning (#286)
 - ffd2847 · 2026-12-11 · docs: refresh project handoff
 - 7d1b8e8 · 2026-12-12 · Fix duplicate editor IDs after import (#279)
 - 85bfb20 · 2026-12-11 · docs: refresh project handoff
 - a32bd7d · 2026-12-12 · fix: skip AI probe when worker prerequisites fail (#285)
 - 4dc9cc7 · 2026-12-11 · docs: refresh project handoff
-- 2362841 · 2026-12-12 · fix: improve mobile inspector touch targets and viewport sizing (#284)
-- 7bc3b6e · 2026-12-11 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
