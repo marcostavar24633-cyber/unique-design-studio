@@ -14,3 +14,12 @@ test('mobile static direction constrains generated composition',()=>{
  const prompt=graphicsDirectionPrompt('experimental',{mobile:true,reducedMotion:true});
  assert.match(prompt,/at most 8 objects/);assert.match(prompt,/without motion/);
 });
+
+import {generateScene} from '../src/engine/ai-scene.js';
+test('AI scene generation enforces requested graphics budget',async()=>{
+ const object={geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#ffffff',roughness:.5,metalness:0};
+ const scene={background:'#ffffff',camera:[0,0,5],objects:Array.from({length:5},()=>object)};
+ const result=await generateScene({}, {graphicsMode:'minimal',request:async prompt=>{assert.match(prompt,/at most 4 objects/);return scene;}});
+ assert.equal(result.valid,false);
+ assert.equal((await generateScene({}, {request:async()=>scene})).valid,true);
+});
