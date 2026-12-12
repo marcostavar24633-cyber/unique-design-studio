@@ -57,14 +57,17 @@ export { ART_DIRECTION_PRESETS, ART_DIRECTION_PRESET_IDS, applyArtDirectionPrese
 /** Compare a bounded set of design alternatives without mutating the source or registry. */
 export function rankDesignVariants(input, options = {}) {
   const settings = options && typeof options === 'object' ? options : {};
-  const source = input && typeof input === 'object' ? input : {};
+  const source = exportProject(normalizeProject(input));
+  const baseVariant = Number(source.designVariant);
+  const start = Number.isFinite(baseVariant) ? Math.max(0, Math.min(999996, Math.trunc(baseVariant))) : 0;
   const count = Number.isInteger(settings.count) ? Math.max(1, Math.min(5, settings.count)) : 3;
   const variants = [];
-  for (let variant = 0; variant < count; variant++) {
-    const generated = generate(variant === 0 ? source : { ...source, designVariant: variant }, settings);
+  for (let offset = 0; offset < count; offset++) {
+    const variant = start + offset;
+    const generated = generate({ ...source, designVariant: variant }, settings);
     const quality = qualityReport(generated);
-    const compared = generated.concept.uniquenessCheck.comparedWith;
-    const similarity = Math.max(0, ...compared.map(entry => entry.similarity));
+    const compared = generated.concept.uniquenessCheck?.comparedWith;
+    const similarity = (Array.isArray(compared) ? compared : []).reduce((max, entry) => Number.isFinite(entry?.similarity) ? Math.max(max, entry.similarity) : max, 0);
     variants.push({ variant, generated, quality, similarity });
   }
   variants.sort((a, b) => a.quality.counts.critical - b.quality.counts.critical
