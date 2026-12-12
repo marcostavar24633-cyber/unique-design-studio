@@ -27,17 +27,29 @@ try{
  const base='http://127.0.0.1:'+server.address().port;
  await page.goto(base+'/studio/');
  await page.waitForFunction(()=>navigator.serviceWorker.getRegistration().then(r=>r?.active?.state==='activated'),null,{timeout:60000});
- await page.reload();
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
- await page.waitForSelector('#form [data-path="brand"]');
+ await page.waitForSelector('#form [data-path="brand"]', {state:"attached"});
  await page.fill('#qs-niche','Offline studio');
  await page.fill('#qs-brand','OFFLINE E2E');
  await page.click('#quick-start [type="submit"]');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('uds:studio:v1')||'null')?.raw?.brand==='OFFLINE E2E');
+ const cacheKeys = () => page.evaluate(async () => {
+   const [key] = (await caches.keys()).filter(name => name.startsWith('uds-shell-'));
+   return (await (await caches.open(key)).keys()).map(request => request.url).sort();
+ });
+ const before = await cacheKeys();
+ assert.ok(before.includes(base+'/studio/index.html'));
+ assert.ok(before.every(url => !/[?]|\/(api|projects|private)\//.test(url)));
+ await page.evaluate(() => Promise.all(['../api/user','./projects/test.json','./studio.js?private=1'].map(url => fetch(url))));
+ assert.deepEqual(await cacheKeys(), before);
  await context.setOffline(true);
+ await page.locator('#network-offline').waitFor({state:'visible'});
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelector('#form [data-path="brand"]')?.value==='OFFLINE E2E');
  assert.equal(await page.locator('#form [data-path="brand"]').inputValue(),'OFFLINE E2E');
+ assert.ok(await page.evaluate(() => document.styleSheets.length > 0));
+ await context.setOffline(false);
+ await page.locator('#network-offline').waitFor({state:'hidden'});
  await context.close();
  console.log('PWA offline reload and local project restoration passed');
 }finally{await browser?.close();server.close();}

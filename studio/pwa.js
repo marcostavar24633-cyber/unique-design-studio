@@ -34,3 +34,15 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     });
   }).catch(error => console.warn('PWA registration failed', error));
 }
+
+const networkNotice = document.createElement('p');
+networkNotice.id = 'network-offline';
+networkNotice.setAttribute('role', 'status');
+networkNotice.textContent = 'Нет сети. Можно редактировать локально. Для AI нужно подключение.';
+document.body.prepend(networkNotice);
+function updateNetworkNotice() {
+  networkNotice.hidden = navigator.onLine;
+}
+window.addEventListener('online', updateNetworkNotice);
+window.addEventListener('offline', updateNetworkNotice);
+updateNetworkNotice();

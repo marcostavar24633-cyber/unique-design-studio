@@ -113,3 +113,7 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 - 181cc49 · 2026-12-12 · Audit generated enter animations in isolated browser (#334)
 - 5decf89 · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
+
+## PWA — проверка перед релизом
+
+Запускайте `node tests/e2e/pwa-offline.mjs` с Chromium после npm ci и npm run install:e2e-browser. Проверка собирает dist, ждёт управления первой вкладкой, проверяет ключи Cache Storage, восстановление бренда без сети и возврат подключения. В кеш попадают только статические файлы сборки без credentials и редиректов. Проекты остаются в localStorage и IndexedDB. При изменении версии CSS синхронизируйте URL с обработчиком в studio/sw.js.
