@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T11:14:57.334Z
+Время обновления: 2026-12-12T11:17:11.820Z
 Ветка: main
-Последний commit: c620e223a3c0e714b25f8fccaa269a070e4441fb
-Дата коммита: 2026-12-12T15:14:44+04:00
-Сообщение: UDS-04: record unavailable visual refinement proposals (#358)
+Последний commit: a20a11ad73fc97c5f17acd37a77ef5e12e9f9581
+Дата коммита: 2026-12-12T15:16:54+04:00
+Сообщение: UDS-04: project version visual review storage foundation (#359)
 
 Последние коммиты:
+- a20a11a · 2026-12-12 · UDS-04: project version visual review storage foundation (#359)
+- 5eae165 · 2026-12-12 · docs: refresh project handoff
 - c620e22 · 2026-12-12 · UDS-04: record unavailable visual refinement proposals (#358)
 - 9d32138 · 2026-12-12 · docs: refresh project handoff
 - fcecf8c · 2026-12-12 · UDS-04: clarify visual critic evidence and untrusted screenshot content (#357)
 - 670decc · 2026-12-12 · docs: refresh project handoff
 - 16c3030 · 2026-12-12 · UDS-03: iOS PWA installation guidance (#355)
 - 60ea74b · 2026-12-12 · docs: refresh project handoff
-- c474aa2 · 2026-12-12 · UDS-03: preserve newest emergency backup before flush (#356)
-- 41d59dd · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
