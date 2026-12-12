@@ -751,3 +751,37 @@ test('/api/visual-hints возвращает до 8 сцен галереи ла
   const body = await res.json();
   assert.deepEqual(body.hints.gallery, ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
 });
+
+test('AI composition uses the existing model route and validates content references',async()=>{
+ const composition={sections:[{id:'intro',purpose:'Intro',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]};
+ const env=aiReturning(JSON.stringify(composition));
+ const res=await worker.fetch(request({task:'ai-composition',brief:{content:{title:'Example'}}}),env);
+ assert.equal(res.status,200);
+ assert.equal((await res.json()).composition.sections[0].id,'intro');
+ assert.equal(env.calls.length,1);
+ const invalid=await worker.fetch(request({task:'ai-composition',brief:{content:{other:'Example'}}}),aiReturning(JSON.stringify(composition)));
+ assert.equal(invalid.status,502);
+});
+test('AI composition rejects empty brief before model invocation',async()=>{
+ const env=aiReturning('{}');
+ const res=await worker.fetch(request({task:'ai-composition',brief:{content:{}}}),env);
+ assert.equal(res.status,400);
+ assert.equal(env.calls.length,0);
+});
+
+test('AI composition retries missing required content with validation feedback',async()=>{
+ const initial={sections:[{id:'intro',purpose:'Intro',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]};
+ const corrected=structuredClone(initial);
+ corrected.sections[0].elements.push({role:'text',contentKey:'description',column:1,span:12,row:2,mobileOrder:2});
+ const env=aiReturning(JSON.stringify(initial),JSON.stringify(corrected));
+ const res=await worker.fetch(request({task:'ai-composition',brief:{content:{title:'Example',description:'Offer'},requiredKeys:['title','description']}}),env);
+ assert.equal(res.status,200);
+ assert.equal((await res.json()).attempts,2);
+ assert.equal(env.calls.length,2);
+});
+test('AI composition rejects unknown required keys without spending model calls',async()=>{
+ const env=aiReturning('{}');
+ const res=await worker.fetch(request({task:'ai-composition',brief:{content:{title:'Example'},requiredKeys:['missing']}}),env);
+ assert.equal(res.status,400);
+ assert.equal(env.calls.length,0);
+});

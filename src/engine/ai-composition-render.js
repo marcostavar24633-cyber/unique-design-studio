@@ -1,0 +1,32 @@
+import { validateAiComposition } from './ai-composition.js';
+import { safeUrl } from './util.js';
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export function renderAiComposition(input, content) {
+  const result = validateAiComposition(input);
+  if (!result.valid) throw new Error(result.errors.join('; '));
+  const data = content || {};
+  let heading = false;
+  const sections = result.composition.sections.map(section => {
+    const elements = section.elements.map(e => {
+      if (!Object.hasOwn(data,e.contentKey)) throw new Error('Missing content: '+e.contentKey);
+      const value = data[e.contentKey];
+      if (['heading','text','metric'].includes(e.role) && typeof value !== 'string' && typeof value !== 'number') throw new Error('Expected scalar content');
+      let html;
+      switch(e.role) {
+        case 'heading': { const tag = heading ? 'h2' : 'h1'; heading=true; html='<'+tag+'>'+esc(value)+'</'+tag+'>'; break; }
+        case 'image': { const url=safeUrl(value?.src, {image:true}); if (!url) throw new Error('Invalid image URL'); html='<img src="'+esc(url)+'" alt="'+esc(value?.alt)+'" loading="lazy">'; break; }
+        case 'action': { const url=safeUrl(value?.href); if (!url) throw new Error('Invalid action URL'); html='<a href="'+esc(url)+'">'+esc(value?.label)+'</a>'; break; }
+        case 'list': { if (!Array.isArray(value)) throw new Error('Expected list'); html='<ul>'+value.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul>'; break; }
+        default: html='<p>'+esc(value)+'</p>';
+      }
+      const t=e.style;
+      const imageStyle=e.role==='image'?[t.imageRatio && '--ai-image-ratio:'+t.imageRatio,t.imageFit && '--ai-image-fit:'+t.imageFit,t.imageRadius!==undefined && '--ai-image-radius:'+t.imageRadius+'px','--ai-image-position:'+(t.focalX??50)+'% '+(t.focalY??50)+'%'].filter(Boolean).join(';'):'';
+      const typography=[t.mobileFontSize!==undefined && '--ai-mobile-size:'+t.mobileFontSize+'px',t.fontSize!==undefined && '--ai-font:'+t.fontSize+'px',t.fontWeight!==undefined && 'font-weight:'+t.fontWeight,t.lineHeight!==undefined && 'line-height:'+t.lineHeight+'%',t.letterSpacing!==undefined && 'letter-spacing:'+t.letterSpacing+'px',t.align && 'text-align:'+t.align].filter(Boolean).join(';');
+      return '<div class="ai-element" style="--col:'+e.column+';--span:'+e.span+';--row:'+e.row+';--mobile:'+e.mobileOrder+';'+typography+';'+imageStyle+'">'+html+'</div>';
+    }).join('');
+    const s = section.style;
+    const style = [s.background && 'background:'+s.background,s.foreground && 'color:'+s.foreground,s.gap!==undefined && '--ai-gap:'+s.gap+'px',s.padding!==undefined && '--ai-padding:'+s.padding+'px',s.radius!==undefined && 'border-radius:'+s.radius+'px'].filter(Boolean).join(';');
+    return '<section style="'+esc(style)+'" class="ai-section" id="ai-'+esc(section.id)+'" aria-label="'+esc(section.purpose)+'">'+elements+'</section>';
+  }).join('');
+  return {html:'<main class="ai-composition">'+sections+'</main>',css:'.ai-composition{max-width:1440px;margin:auto;padding:clamp(16px,4vw,64px)}.ai-section{background:#ffffff;color:#111111;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--ai-gap,clamp(12px,2vw,32px));padding:var(--ai-padding,clamp(24px,6vw,96px))}.ai-element{grid-column:var(--col)/span var(--span);grid-row:var(--row);min-width:0;overflow-wrap:anywhere}.ai-element h1,.ai-element h2,.ai-element p,.ai-element a,.ai-element ul{font-size:var(--ai-font,revert);font-weight:inherit;line-height:inherit;letter-spacing:inherit}.ai-element a{color:inherit;text-decoration:underline}.ai-element img{display:block;max-width:100%;width:100%;height:auto;aspect-ratio:var(--ai-image-ratio,auto);object-fit:var(--ai-image-fit,cover);object-position:var(--ai-image-position,50% 50%);border-radius:var(--ai-image-radius,0px)}@media(max-width:700px){.ai-section{display:flex;flex-direction:column;padding:min(var(--ai-padding,24px),24px);gap:min(var(--ai-gap,16px),24px)}.ai-element{order:var(--mobile);--ai-mobile-font:var(--ai-mobile-size,min(var(--ai-font,48px),48px))}.ai-element:is([style*="--ai-font:"],[style*="--ai-mobile-size:"]) :is(h1,h2,p,a,ul){font-size:var(--ai-mobile-font)}}'};
+}
