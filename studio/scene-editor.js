@@ -56,11 +56,11 @@ async function startViewport(){
  hint.textContent='Загружаем 3D. Пока доступен упрощённый просмотр.';
  syncRenderer();
  try{
-  const [THREE,{OrbitControls},environmentModule]=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('three/addons/environments/RoomEnvironment.js').catch(()=>null)]);
+  const [THREE,{OrbitControls},environmentModule,postprocessing]=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('three/addons/environments/RoomEnvironment.js').catch(()=>null),Promise.all([import('three/addons/postprocessing/EffectComposer.js'),import('three/addons/postprocessing/RenderPass.js'),import('three/addons/postprocessing/UnrealBloomPass.js'),import('three/addons/postprocessing/OutputPass.js')]).then(parts=>Object.assign({},...parts)).catch(()=>null)]);
   if(closed)return;
   viewport.replaceChildren();
   renderer=mountInteractiveScene(viewport,session.snapshot().scene,{
-   THREE,OrbitControls,RoomEnvironment:environmentModule?.RoomEnvironment,lightingProfile:$('lighting-profile').value,quality:$('render-quality').value,
+   THREE,OrbitControls,postprocessing,RoomEnvironment:environmentModule?.RoomEnvironment,lightingProfile:$('lighting-profile').value,quality:$('render-quality').value,
    onSelect:index=>{if(index!==null)choose(index);},
    onSceneChange:change=>{if(change.index!==undefined){session.select(change.index);session.update({position:change.position});}}
   });
@@ -69,6 +69,7 @@ async function startViewport(){
   hint.textContent=interactiveHint;
  }catch{if(!closed)showFallback();}
 }
+$('bloom').addEventListener('change',e=>{const value=Number(e.target.value);$('bloom-value').textContent=value.toFixed(2);renderer?.setBloom(value);});
 $('exposure').addEventListener('input',e=>{const value=Number(e.target.value);$('exposure-value').textContent=value.toFixed(2);renderer?.setExposure(value);});
 $('render-quality').addEventListener('change',e=>renderer?.setQuality(e.target.value));
 $('lighting-profile').addEventListener('change',e=>renderer?.setLightingProfile(e.target.value));
