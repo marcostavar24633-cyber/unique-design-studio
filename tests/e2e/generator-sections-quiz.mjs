@@ -60,6 +60,19 @@ try {
   assert.match(html, /15 000 ₽/, 'демо-тариф показан в сгенерированной странице');
   assert.doesNotMatch(html, /class="uds-testimonial"/, 'пример не создаёт фиктивные отзывы');
 
+  // A second business in the same session must not inherit the interior demo.
+  await page.locator('#file').setInputFiles({name:'cafe.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({id:'cafe-demo',niche:'кофейня',brand:'Маяк',title:'Кофе на набережной',
+      contacts:{email:'cafe@example.org'},fieldStates:{process:'hidden'}}))});
+  await page.waitForFunction(()=>document.querySelector('#form [data-path="brand"]')?.value==='Маяк');
+  await page.click('#ptab-editor');
+  await page.locator('[data-demo-fill]').click();
+  await page.waitForFunction(()=>document.querySelector('#frame')?.srcdoc.includes('Кофе и напитки'));
+  const cafe = await page.locator('#frame').getAttribute('srcdoc');
+  assert.match(cafe,/Кофе на набережной/);
+  assert.match(cafe,/cafe@example.org/);
+  assert.doesNotMatch(cafe,/Планировка|ремонт квартир|Дизайн-проект|м² · пример|15 000 ₽|id="process"/i);
+
   const frame = page.frameLocator('#frame');
   const publishedPreview = await browser.newPage();
   const standalone = generate({ ...full, quiz: { enabled: true } }).html;
