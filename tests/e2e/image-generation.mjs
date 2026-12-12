@@ -119,7 +119,7 @@ try {
         status: 200,
         headers: cors,
         contentType: 'application/json',
-        body: JSON.stringify(imageRequests.length === 1 ? imageResponse : { ...imageResponse, mimeType: 'image/png', image: distinctImages[imageRequests.length - 2] })
+        body: JSON.stringify(imageRequests.length <= 2 ? imageResponse : { ...imageResponse, mimeType: 'image/png', image: distinctImages[imageRequests.length - 3] })
       });
     }
     return route.fulfill({ status: 404, headers: cors, contentType: 'application/json', body: JSON.stringify({ error: 'unexpected mock route' }) });
