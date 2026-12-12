@@ -13,3 +13,10 @@ test('invalid edits and missing selection do not pollute history',()=>{
 test('selection clears when resetting a valid scene',()=>{
  const s=createSceneEditorSession(scene);s.select(0);assert.equal(s.reset(scene),true);assert.equal(s.snapshot().selectedIndex,null);
 });
+
+test('session transform and property edits publish immutable snapshots',()=>{
+ const snapshots=[];const s=createSceneEditorSession(scene,{onChange:v=>snapshots.push(v)});s.select(0);
+ assert.equal(s.update({roughness:.7}),true);assert.equal(s.transform({mode:'rotate',axis:'z',delta:.25}),true);
+ assert.equal(s.snapshot().scene.objects[0].rotation[2],.25);assert.equal(s.undo(),true);assert.equal(s.snapshot().scene.objects[0].rotation[2],0);
+ assert.equal(s.snapshot().scene.objects[0].roughness,.7);assert.equal(snapshots.length,3);
+});
