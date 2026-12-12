@@ -696,6 +696,7 @@ $('#quick-start')?.addEventListener('submit', e => {
   const niche = $('#qs-niche').value.trim();
   if (!niche) { $('#qs-niche').focus(); return; }
   userStartedProject = true;
+  resetDesignSource();
   $('#auto-niche').value = niche;
   $('#auto-brand').value = $('#qs-brand').value.trim();
   $('#auto-tier').value = $('#qs-tier').value;
@@ -1798,7 +1799,7 @@ function readTemplateLibrary() {
 function renderLibraryHint() {
   const hint = $('#auto-library-h'); if (!hint) return;
   const mode = $('#auto-library').value;
-  const library = readTemplateLibrary();
+  const library = mode === 'off' ? [] : readTemplateLibrary();
   const filled = library.filter(t => t.status !== 'source-saved');
   const select = $('#auto-library-profile');
   const field = $('#auto-library-profile-field');
@@ -1809,23 +1810,24 @@ function renderLibraryHint() {
   field.hidden = mode !== 'specific';
   select.disabled = !filled.length;
   const link = '<a href="templates.html">Открыть библиотеку</a>';
-  if (mode === 'off') hint.innerHTML = 'Концепция строится только по нише и контенту. ' + link;
+  if (mode === 'off') hint.innerHTML = 'Студия создаст дизайн по вашему брифу без профилей библиотеки. ' + link;
   else if (mode === 'specific') {
     const selected = filled.find(t => t.id === select.value);
     hint.innerHTML = selected ? 'Будут переосмыслены структурные и UX-принципы профиля «' + esc(selected.name) + '»; композиция страницы останется самостоятельной. ' + link
       : filled.length ? 'Выберите заполненный профиль для генерации. ' + link : 'Сначала добавьте и заполните профиль в библиотеке. ' + link;
-  } else hint.innerHTML = filled.length ? 'Заполненных профилей: ' + filled.length + '. Движок выберет подходящие и переосмыслит их принципы. ' + link
+  } else hint.innerHTML = filled.length ? 'Профили используются один раз. Заполненных профилей: ' + filled.length + '. Движок выберет подходящие и переосмыслит их принципы. ' + link
     : 'В библиотеке пока нет заполненных профилей. ' + link;
 }
-try {
-  const mode = localStorage.getItem('uds:use-library');
-  $('#auto-library').value = ['off', 'specific'].includes(mode) ? mode : 'auto';
-} catch {}
-$('#auto-library').addEventListener('change', () => { try { localStorage.setItem('uds:use-library', $('#auto-library').value); } catch {} renderLibraryHint(); });
+// Library consent applies to one generation, never to the next project.
+function resetDesignSource() {
+  $('#auto-library').value = 'off';
+  renderLibraryHint();
+}
+$('#auto-library').addEventListener('change', renderLibraryHint);
 $('#auto-library-profile').addEventListener('change', () => { try { localStorage.setItem('uds:selected-template-profile', $('#auto-library-profile').value); } catch {} renderLibraryHint(); });
 window.addEventListener('storage', e => { if (e.key === LIBRARY_KEY) renderLibraryHint(); });
-window.addEventListener('pageshow', renderLibraryHint);
-renderLibraryHint();
+window.addEventListener('pageshow', resetDesignSource);
+resetDesignSource();
 
 // ---------- Автопилот ----------
 try {
@@ -1844,8 +1846,9 @@ $('#auto').addEventListener('submit', async e => {
     customPrompt: $('#auto-prompt').value.trim().slice(0, 8000), customPromptMode: $('#auto-prompt-mode').value,
   };
   if (!input.niche) return $('#auto-niche').focus();
-  const libraryMode = $('#auto-library').value;
-  const library = readTemplateLibrary();
+  const mode = $('#auto-library').value;
+  const libraryMode = ['specific','auto'].includes(mode) ? mode : 'off';
+  const library = libraryMode === 'off' ? [] : readTemplateLibrary();
   const profileId = $('#auto-library-profile').value;
   if (libraryMode === 'specific' && !profileId) {
     $('#auto-status').textContent = 'Выберите конкретный заполненный профиль или добавьте его в библиотеку.';
@@ -1860,6 +1863,7 @@ $('#auto').addEventListener('submit', async e => {
     return;
   }
   if (references.length) input.designReferences = references;
+  resetDesignSource();
   const endpoint = $('#auto-endpoint').value.trim();
   try {
     localStorage.setItem('uds:ai-endpoint', endpoint);
@@ -1887,7 +1891,8 @@ $('#auto').addEventListener('submit', async e => {
   setAutoProgress(3, 'Подготовка проекта', 'Проверяем бриф и параметры генерации');
   renderContentQaReview(null); // Не показываем результаты предыдущей генерации во время новой.
   let draft = null, note = '';
-  if (endpoint) {
+  const onlineGeneration = endpoint && navigator.onLine !== false;
+  if (onlineGeneration) {
     setAutoStatus('AI формирует тексты и структуру проекта по вашему брифу — ход генерации отображается ниже…');
     setAutoProgress(12, 'AI формирует тексты и структуру', 'Отправляем бриф в Cloudflare Workers AI');
     try {
@@ -1977,11 +1982,11 @@ $('#auto').addEventListener('submit', async e => {
     }));
     if (!note) note = 'Готово: сайт собран локальным автопилотом. Тексты — стартовая гипотеза, проверьте вкладку «ТЗ и анализ».';
   }
-  note += references.length ? ' Учтены профили библиотеки: ' + references.map(r => '«' + r.name + '»').join(', ') + '.' : '';
+  note += references.length ? ' Учтены профили библиотеки: ' + references.map(r => '«' + r.name + '»').join(', ') + '.' : ' Собственная генерация без профилей библиотеки.';
   setAutoProgress(58, 'Сборка сайта', 'Подготавливаем предпросмотр, SEO и проверку качества');
   state.analysis = { projectId: draft.project.id, data: draft.analysis };
   load(draft.project);
-  if (endpoint) {
+  if (onlineGeneration) {
     setAutoStatus(note + ' Подготавливаю фотографии для сайта…');
     setAutoProgress(65, 'Генерация изображений', 'Подготавливаем визуальные материалы');
     try {
