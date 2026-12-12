@@ -16,3 +16,7 @@ window.addEventListener('appinstalled', () => {
   promptEvent = null;
   if (install) install.hidden = true;
 });
+
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  navigator.serviceWorker.register('./sw.js', {scope:'./'}).catch(error => console.warn('PWA registration failed', error));
+}
