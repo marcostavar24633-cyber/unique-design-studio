@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T00:23:22.247Z
+Время обновления: 2026-12-12T00:24:08.207Z
 Ветка: main
-Последний commit: 935b53382a21a0a148673713968f79986f94d81e
-Дата коммита: 2026-12-12T04:23:08+04:00
-Сообщение: feat: publish static build release provenance (#295)
+Последний commit: 4ef84445d32e9437c5283b4e94885953a36f0d59
+Дата коммита: 2026-12-12T04:23:55+04:00
+Сообщение: feat: observe published release in health monitor (#296)
 
 Последние коммиты:
+- 4ef8444 · 2026-12-12 · feat: observe published release in health monitor (#296)
+- 9ca80aa · 2026-12-12 · docs: refresh project handoff
 - 935b533 · 2026-12-12 · feat: publish static build release provenance (#295)
 - 22f2c08 · 2026-12-12 · docs: refresh project handoff
 - 726ab33 · 2026-12-12 · fix: normalize nonfinite design variants (#294)
 - 87642e4 · 2026-12-12 · docs: refresh project handoff
 - 4b889af · 2026-12-12 · fix: detect same-length collection changes in version history (#293)
 - f63fbd2 · 2026-12-12 · docs: refresh project handoff
-- 524c5f4 · 2026-12-12 · fix: preserve sparse gallery metadata on reorder (#292)
-- 0fe040d · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
