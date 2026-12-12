@@ -4642,9 +4642,25 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    input.type='number'; input.min=min; input.max=max; input.step=1;
    field.append(input); aiEditPanel.append(field); aiTypeFields[key]=input;
  }
+ const aiPlacementFields={};
+ for(const [key,label,max] of [['column','Колонка',12],['span','Ширина',12],['row','Строка',16],['mobileOrder','Порядок на телефоне',16]]) {
+   const field=document.createElement('label');
+   field.textContent=label+' ';
+   const input=document.createElement('input');
+   input.type='number'; input.min=1; input.max=max; input.step=1;
+   field.append(input); aiEditPanel.append(field); aiPlacementFields[key]=input;
+ }
+ const aiApplyPlacement=document.createElement('button');
+ aiApplyPlacement.type='button'; aiApplyPlacement.textContent='Применить расположение';
+ aiApplyPlacement.addEventListener('click',()=>{
+   const placement=Object.fromEntries(Object.entries(aiPlacementFields).map(([key,input])=>[key,input.valueAsNumber]));
+   applyAiEdit({type:'element-placement',sectionId:aiSectionSelect.value,elementIndex:Number(aiElementSelect.value),...placement});
+ });
+ aiEditPanel.append(aiApplyPlacement);
  function syncAiElementFields(){
    const element=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.elements[Number(aiElementSelect.value)];
    for(const [key,input] of Object.entries(aiTypeFields)) input.value=element?.style[key]??'';
+   for(const [key,input] of Object.entries(aiPlacementFields)) input.value=element?.[key]??'';
  }
  function refreshAiElements(){
    const elements=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.elements || [];
@@ -4694,6 +4710,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      aiDraft={...draft,composition:edited.composition};
      aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+rendered.css+'</style>'+rendered.html+'</html>';
      refreshAiSectionSelect(id);
+     if(Number.isInteger(operation.elementIndex)){aiElementSelect.value=String(operation.elementIndex);syncAiElementFields();}
      aiPreviewStatus.textContent='Композиция обновлена. Основной проект не изменён.';
    } catch { aiPreviewStatus.textContent='Не удалось обновить композицию.'; }
  }
