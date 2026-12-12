@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T02:41:09.389Z
+Время обновления: 2026-12-12T02:56:31.926Z
 Ветка: main
-Последний commit: 17c23690dbd8ba327754773cbddbf0a60ed16657
-Дата коммита: 2026-12-12T06:40:50+04:00
-Сообщение: Integrate ranking without overwriting AI-first generation (#319)
+Последний commit: a55525dbc53799a8edeaedfebdbf7d7e5fa6c255
+Дата коммита: 2026-12-12T06:56:17+04:00
+Сообщение: AI First: creative director and UX architecture foundations (#323)
 
 Последние коммиты:
+- a55525d · 2026-12-12 · AI First: creative director and UX architecture foundations (#323)
+- 3024930 · 2026-12-12 · feat: content-aware section composition selection (#305)
+- 460fb66 · 2026-12-12 · docs: refresh project handoff
 - 17c2369 · 2026-12-12 · Integrate ranking without overwriting AI-first generation (#319)
 - 87f20f5 · 2026-12-12 · docs: refresh project handoff
 - eb6ab9d · 2026-12-12 · Integrate AI-first original composition generation (#318)
 - cacb379 · 2026-12-12 · docs: refresh project handoff
 - 09f4fa0 · 2026-12-12 · fix: reliable generator quality findings (#313)
-- e4fc08f · 2026-12-12 · feat: measure partial section order similarity (#312)
-- 1595494 · 2026-12-12 · docs: refresh project handoff
-- 99faa58 · 2026-12-12 · fix: validate imported calculator numbers (#303)
 <!-- HANDOFF:AUTO:END -->
