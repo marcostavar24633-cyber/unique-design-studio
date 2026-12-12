@@ -13,3 +13,9 @@ export function createSceneProjectStore(storage){
   list(){const ids=[];try{for(let i=0;i<storage.length;i++){const key=storage.key(i);if(typeof key==='string'&&key.startsWith(PREFIX)){const id=key.slice(PREFIX.length);if(validId(id)){const item=this.load(id);if(item.valid)ids.push({id,name:item.name,version:item.version});}}}}catch{return [];}return ids.sort((a,b)=>a.name.localeCompare(b.name));}
  };
 }
+
+export function createBrowserSceneProjectStore(storage){
+ let target=storage;
+ if(!target){try{target=globalThis.localStorage;}catch{return null;}}
+ try{return createSceneProjectStore(target);}catch{return null;}
+}
