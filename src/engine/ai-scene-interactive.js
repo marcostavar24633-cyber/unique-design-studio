@@ -19,6 +19,8 @@ export function mountInteractiveScene(container,input,{THREE,OrbitControls,RoomE
  renderer=new THREE.WebGLRenderer({antialias:true});
  environment=mountSceneEnvironment(THREE,renderer,scene,RoomEnvironment);
  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,2));
+ if(THREE.ACESFilmicToneMapping!==undefined)renderer.toneMapping=THREE.ACESFilmicToneMapping;
+ renderer.toneMappingExposure=1;
  const factories={box:()=>new THREE.BoxGeometry(1,1,1),sphere:()=>new THREE.SphereGeometry(.5,32,24),torus:()=>new THREE.TorusGeometry(.4,.15,16,32),cone:()=>new THREE.ConeGeometry(.5,1,32),cylinder:()=>new THREE.CylinderGeometry(.5,.5,1,32),octahedron:()=>new THREE.OctahedronGeometry(.65)};
  for(const o of data.objects){
   const g=factories[o.geometry]();geometries.push(g);
