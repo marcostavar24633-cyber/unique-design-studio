@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { pathToFileURL } from 'node:url';
+import { recheckHealth } from './recovery-policy.mjs';
 import { buildRepairPlan, reconcileObservation, readObservation } from './repair-plan.mjs';
 
 const DEFAULT_SITE_URL = 'https://marcostavar24633-cyber.github.io/unique-design-studio/';
@@ -87,7 +88,7 @@ async function checkUrl(label, url, options = {}) {
   return { label, status: response.status, data, text };
 }
 
-async function reportFailure(failures, { aiProbe = false } = {}) {
+async function reportFailure(failures, { aiProbe = false, retries = [] } = {}) {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY || 'marcostavar24633-cyber/unique-design-studio';
   if (!token) throw new Error('GITHUB_TOKEN отсутствует: не удалось создать Issue');
@@ -114,6 +115,8 @@ async function reportFailure(failures, { aiProbe = false } = {}) {
     failures.length ? 'Автоматический монитор обнаружил сбой.' : 'Текущие выполненные проверки успешны; непроверенные компоненты не считаются восстановленными.',
     `<!-- uds-observation: ${JSON.stringify(observation)} -->`,
     ...recurrence.map(item => `- ${item.label}: ${item.status}`),
+    ...retries.map(item => `- Повторная проверка ${item.label}: попытка ${item.attempt}`),
+    ...[...new Set(retries.map(item => item.label))].filter(label => !failures.some(item => item.label === label)).map(label => `- ${label}: восстановлен после повторной проверки`),
     '',
     `Время UTC: ${new Date().toISOString()}`,
     ...(runUrl ? [`Запуск Health Monitor: ${runUrl}`] : []),
@@ -142,17 +145,23 @@ async function reportFailure(failures, { aiProbe = false } = {}) {
 export async function runHealthChecks({ siteUrl = process.env.SITE_URL || DEFAULT_SITE_URL, workerUrl = process.env.WORKER_URL || DEFAULT_WORKER_URL, aiProbe = false, workerOnly = false } = {}) {
   const failures = [];
   const results = [];
+  const retries = [];
+  const retryOptions = { onRetry: ({ label, attempt }) => { retries.push({ label, attempt }); results.push(`${label}: retry ${attempt}`); } };
   if (!workerOnly) {
     try {
-      const site = await checkUrl('Studio Pages', siteUrl, { headers: { Accept: 'text/html' } });
-      if (!/<!doctype html|<html/i.test(site.text)) throw new Error('ответ не похож на HTML-страницу');
+      await recheckHealth('Studio Pages', async () => {
+        const site = await checkUrl('Studio Pages', siteUrl, { headers: { Accept: 'text/html' } });
+        if (!/<!doctype html|<html/i.test(site.text)) throw new Error('ответ не похож на HTML-страницу');
+      }, retryOptions);
       results.push('Studio Pages: OK');
     } catch (error) { failures.push({ label: 'Studio Pages', message: error.message }); }
   }
 
   try {
-    const health = await checkUrl('AI Worker /health', new URL('/health', workerUrl));
-    if (!isWorkerHealthPayload(health.data)) throw new Error('неожиданный JSON health-ответ');
+    await recheckHealth('AI Worker /health', async () => {
+      const health = await checkUrl('AI Worker /health', new URL('/health', workerUrl));
+      if (!isWorkerHealthPayload(health.data)) throw new Error('неожиданный JSON health-ответ');
+    }, retryOptions);
     results.push('AI Worker /health: OK');
   } catch (error) { failures.push({ label: 'AI Worker /health', message: error.message }); }
 
@@ -198,16 +207,18 @@ export async function runHealthChecks({ siteUrl = process.env.SITE_URL || DEFAUL
 
   for (const item of results) console.log(item);
   if (failures.length) {
-    try { await reportFailure(failures, { aiProbe }); }
+    try { await reportFailure(failures, { aiProbe, retries }); }
     catch (error) { console.error(`Не удалось создать Issue: ${error.message}`); }
     for (const item of failures) console.error(`FAIL ${item.label}: ${redactDiagnostic(item.message)}`);
     process.exitCode = 1;
   }
   if (!failures.length && (process.env.GITHUB_TOKEN || process.env.GH_TOKEN)) {
-    try { await reportFailure([], { aiProbe }); }
+    try { await reportFailure([], { aiProbe, retries }); }
     catch (error) { console.error('Не удалось обновить историю восстановления:', redactDiagnostic(error.message)); }
   }
-  return { ok: failures.length === 0, results, failures };
+  const recovered = [...new Set(retries.map(item => item.label))].filter(label => !failures.some(item => item.label === label));
+  for (const label of recovered) console.log(`${label}: recovered after retry`);
+  return { ok: failures.length === 0, results, failures, retries, recovered };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
