@@ -1,3 +1,4 @@
+import { setupWorkspace } from './workspace.js';
 // Веб-студия: редактор проекта, живой предпросмотр, концепция, проверка и реестр проектов.
 import { inspectLayout, correctTypography, improvesLayout, renderDraft, widths } from './ai-layout-review.js';
 import { listProjectVersions, saveProjectVersion, getProjectVersion, deleteProjectVersion, compareProjectSnapshots } from './project-history.js';
@@ -501,10 +502,10 @@ function renderConnections() {
   const mode = $('#qs-mode');
   if (!ai) {
     setDashStatus('ai', 'off', 'Сервер не задан — работает локальный автопилот');
-    if (mode) mode.textContent = 'AI-сервер не подключён: сайт соберёт локальный автопилот — анализ, стартовые тексты, концепция и проверка.';
+    if (mode) mode.textContent = 'Опишите бизнес. Локальный автопилот соберёт сайт без подключения к AI.';
   } else pingHealth(ai).then(ok => {
     setDashStatus('ai', ok ? 'ok' : 'warn', ok ? 'Cloudflare Workers AI подключён' : 'Сервер не ответил — будет локальный автопилот');
-    if (mode) mode.textContent = ok ? 'Тексты и структуру пишет AI по вашему брифу, затем студия собирает и проверяет сайт.' : 'AI-сервер сейчас не отвечает: сайт соберёт локальный автопилот.';
+    if (mode) mode.textContent = ok ? 'Опишите бизнес. AI подготовит структуру, тексты и дизайн.' : 'AI-сервер сейчас не отвечает: сайт соберёт локальный автопилот.';
   });
   refreshGatewayStatus(ai);
   if (!analyzer) setDashStatus('analyzer', 'off', 'Не подключён — настройка в «Анализ сайтов и шаблоны»');
@@ -521,7 +522,7 @@ function renderDashboard() {
   });
   $('#dash-project-count').textContent = String(saved.length);
   const empty = q ? '<b>Ничего не найдено</b><p>Измените поисковый запрос.</p>'
-    : '<b>Здесь появятся ваши сайты</b><p>Соберите сайт выше и нажмите «В реестр» в рабочей области. Проект сохранится в этом браузере, а новые сайты будут сверяться с ним на непохожесть.</p>';
+    : '<b>Пока нет сохранённых проектов</b><p>Нажмите «В реестр» в редакторе, чтобы сайт появился здесь.</p>';
   root.innerHTML = shown.length ? shown.map(projectCard).join('') : '<div class="dash-empty">' + empty + '</div>';
   renderContinue();
   renderStorage();
@@ -579,11 +580,38 @@ function openWorkspace(section = 'create') {
   if (section === 'projects') selectTab($('#tab-registry'));
 
 }
+function showDashboardSection(section) {
+  const projects = section === 'projects';
+  dashboardQuery = '';
+  $('#dash-search').value = '';
+  $('#dashboard').classList.toggle('ws-library', projects);
+  $('#workspace-title').textContent = projects ? 'Проекты' : 'Главная';
+  document.querySelectorAll('.dash-nav [data-dash]').forEach(button => button.classList.toggle('is-active',button.dataset.dash === section));
+  $('.dash-main').scrollTop = 0;
+  window.scrollTo(0,0);
+  renderDashboard();
+}
+function openSavedProject(index) {
+  const item = state.library[index];
+  if (!item) return;
+  state.analysis = item.analysis ? { projectId: item.raw.id, data: item.analysis } : null;
+  load(item.raw, 'Проект открыт из главной панели');
+  openWorkspace('editor');
+}
+setupWorkspace({
+  projects: () => state.library,
+  openProject: openSavedProject,
+  section: () => {
+    $('.dash-sidebar').classList.remove('is-menu-open');
+    $('#dash-menu-toggle').setAttribute('aria-expanded','false');
+  },
+  importFile: () => $('#file').click()
+});
 $('#dashboard-back')?.addEventListener('click', () => {
   document.body.classList.add('dashboard-mode');
-  renderDashboard();
+  showDashboardSection('home');
   renderConnections();
-  $('#dash-search')?.focus({ preventScroll: true });
+  $('#ws-find').focus({preventScroll:true});
 });
 $('#dashboard')?.addEventListener('click', async e => {
   const menuToggle = e.target.closest('#dash-menu-toggle');
@@ -594,14 +622,13 @@ $('#dashboard')?.addEventListener('click', async e => {
     return;
   }
   const project = e.target.closest('[data-open-project]');
-  if (project) { const item = state.library[Number(project.dataset.openProject)]; if (item) { state.analysis = item.analysis ? { projectId: item.raw.id, data: item.analysis } : null; load(item.raw, 'Проект открыт из главной панели'); openWorkspace('editor'); } return; }
+  if (project) { openSavedProject(Number(project.dataset.openProject)); return; }
   if (e.target.closest('[data-journal-clear]')) { try { localStorage.removeItem(AI_JOURNAL_KEY); } catch { /* нет хранилища */ } renderAiJournal(); return; }
   if (e.target.closest('[data-continue="download"]')) { $('#download').click(); return; }
   const action = e.target.closest('[data-dash]')?.dataset.dash;
-  if (action === 'projects') {
-    renderDashboard();
-    $('#dash-projects-head')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    document.querySelectorAll('.dash-nav [data-dash]').forEach(button => button.classList.toggle('is-active', button.dataset.dash === 'projects'));
+  if (action === 'home' || action === 'projects') {
+    e.preventDefault();
+    showDashboardSection(action);
     return;
   }
   if (action && action !== 'home') openWorkspace(action);
@@ -4412,6 +4439,20 @@ $('#view-audit').addEventListener('click', async e => {
 });
 
 const tabs = [...document.querySelectorAll('.tabs [role=tab]')]; // только вкладки результата, не вкладки панели
+$('.ws-dock').addEventListener('click', event => {
+  const jump = event.target.closest('[data-jump]')?.dataset.jump;
+  if (!jump) return;
+  const editing = jump === 'editor';
+  if (editing) {
+    if (document.body.classList.contains('workspace-settings-collapsed')) $('#toggle-settings').click();
+    showPanelBlock('editor');
+  } else {
+    selectTab($('#tab-' + jump));
+  }
+  const target = editing ? $('.panel-tabs') : $('#view-' + jump);
+  const top = window.scrollY + target.getBoundingClientRect().top - $('.top').offsetHeight - 8;
+  window.scrollTo({top, behavior: 'instant'});
+});
 function selectTab(tab) {
   for (const t of tabs) { const on = t === tab; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; $('#' + t.getAttribute('aria-controls')).hidden = !on; }
 }
@@ -4548,6 +4589,7 @@ $('#file').addEventListener('change', async e => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('ожидался объект проекта');
     if (!looksLikeProject(raw)) throw new Error('в файле нет проекта студии: нет бренда, ниши, заголовка и позиций. Текущий проект не изменён');
     load(raw, `Импортирован проект: ${file.name}`);
+    if (document.body.classList.contains('dashboard-mode')) openWorkspace('editor');
   } catch (err) { toast(`Не удалось импортировать: ${err.message}`); }
 });
 $('#export').addEventListener('click', () => {

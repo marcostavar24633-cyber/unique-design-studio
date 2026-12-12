@@ -4,12 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unique Design Studio</title>
+<link rel="icon" href="pwa-icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="pwa-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#111827">
+<meta name="theme-color" content="#15151e">
 <meta name="description" content="Студия уникальных главных страниц: Design Brief, Design DNA, генерация HTML и антишаблонная проверка.">
 <link rel="stylesheet" href="studio.css?v=effects-preview-20261123">
 <link rel="stylesheet" href="redesign.css">
+<link rel="stylesheet" href="workspace.css">
 </head>
 <body class="dashboard-mode">
 <header class="top">
@@ -17,8 +19,8 @@
   <div class="top__actions">
     <span class="ai-usage" id="ai-usage" role="status" aria-live="polite" title="Фактическая статистика Cloudflare Workers AI"><span aria-hidden="true">✦</span> AI Neurons: <b id="ai-usage-count">—</b><small id="ai-usage-details">Ожидание статистики</small><select id="ai-usage-range" aria-label="Период статистики AI"><option value="24h">24 часа</option><option value="7d">7 дней</option><option value="30d">30 дней</option></select></span>
 
-    <button type="button" id="dashboard-back" aria-label="Вернуться на главную панель">← Главная</button>
-    <button type="button" id="new">Новый</button>
+    <button type="button" id="dashboard-back" aria-label="Вернуться на главную панель">←<span class="ws-wide"> Главная</span></button>
+    <button type="button" id="new" aria-label="Новый проект"><span class="ws-wide">Новый</span><span class="ws-narrow">＋</span></button>
     <button type="button" id="save">В реестр</button>
     <input type="file" id="file" accept="application/json,.json" hidden>
     <details class="top-more">
@@ -31,45 +33,69 @@
         <button type="button" id="change-preview" disabled>Сравнить до / после</button>
       </div>
     </details>
-    <button type="button" id="download" class="primary">Скачать HTML</button>
+    <button type="button" id="download" class="primary" aria-label="Скачать HTML"><span class="ws-wide">Скачать </span>HTML<span class="ws-narrow"> ↓</span></button>
   </div>
 </header>
+<nav class="ws-dock" aria-label="Быстрые переходы редактора">
+  <button type="button" data-jump="editor">Правки</button>
+  <button type="button" data-jump="preview">Просмотр</button>
+  <button type="button" data-jump="audit">Проверка</button>
+  <button type="button" data-jump="publish">Выпуск</button>
+</nav>
 <section class="dashboard" id="dashboard" aria-label="Главная панель студии">
   <aside class="dash-sidebar">
-    <a class="dash-brand" href="#dashboard"><span class="dash-mark">✦</span><span><b>UNIQUE<br>DESIGN STUDIO</b><small>AI Web Design Studio</small></span></a>
-    <button type="button" class="dash-menu-toggle" id="dash-menu-toggle" aria-expanded="false" aria-controls="dash-nav">☰ <span>Разделы студии</span><span class="dash-menu-chevron" aria-hidden="true">⌄</span></button>
+    <a class="dash-brand" href="#dashboard" data-dash="home"><svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><path fill="#b5a2ff" d="M2 4H13V21A7 7 0 0 0 27 21V15L38 4V21A18 18 0 0 1 2 21Z"/><path fill="#f3edff" d="M21 0Q21 9 30 9Q21 9 21 18Q21 9 12 9Q21 9 21 0"/></svg><span><b>UNIQUE</b><small>AI DESIGN STUDIO</small></span></a>
+    <button type="button" class="dash-menu-toggle" id="dash-menu-toggle" aria-expanded="false" aria-controls="dash-nav" aria-label="Разделы студии">☰</button>
     <nav class="dash-nav" id="dash-nav" aria-label="Навигация студии">
-      <button class="is-active" data-dash="home">⌂ <span>Главная</span></button>
-      <button data-dash="create">＋ <span>Новый сайт</span></button>
-      <button data-dash="projects">▱ <span>Мои проекты</span></button>
-      <div class="dash-nav-sep"></div>
-      <button data-dash="editor">✎ <span>Редактор</span></button>
-      <a class="dash-nav-link" href="scene-editor.html">◇ <span>3D-редактор</span></a>
-      <button data-dash="visual">◐ <span>Дизайн и визуал</span></button>
-      <button data-dash="qa">✓ <span>Проверка и выпуск</span></button>
-      <a class="dash-nav-link" href="templates.html">▤ <span>Анализ сайтов и шаблоны</span></a>
-      <div class="dash-nav-sep"></div>
-      <button data-dash="settings">⚙ <span>Настройки проекта</span></button>
+<div class="ws-section">Студия</div>
+<button class="is-active" data-dash="home"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z"/></svg><span>Главная</span></button>
+<button data-dash="projects"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5H10L12 8H21V20H3Z"/></svg><span>Мои проекты</span></button>
+<button data-dash="create"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4V20M4 12H20"/></svg><span>Новый сайт</span></button>
+<div class="ws-section">Инструменты</div>
+<button data-dash="editor"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20 5 15 17 3 21 7 9 19ZM14 6 18 10"/></svg><span>Редактор</span></button>
+<button data-dash="visual"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 22 8 12 13 2 8ZM3 12 12 17 21 12M3 16 12 21 21 16"/></svg><span>Дизайн и визуал</span></button>
+<a class="dash-nav-link" href="scene-editor.html"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 21 7V17L12 22 3 17V7ZM3 7 12 12 21 7M12 12V22"/></svg><span>3D-редактор</span></a>
+<a class="dash-nav-link" href="templates.html"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4H21V20H3ZM3 9H21M10 9V20"/></svg><span>Анализ и шаблоны</span></a>
+<div class="ws-section">Проект</div>
+<button data-dash="qa"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12A9 9 0 1 1 15 3.5M8 11 12 15 21 5"/></svg><span>Проверка и выпуск</span></button>
+<button data-dash="settings"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7H7M11 7H21M3 17H13M17 17H21M7 5H11V9H7ZM13 15H17V19H13Z"/></svg><span>Настройки проекта</span></button>
     </nav>
-    <a class="dash-dev-link" href="prompt-manager.html">✎ Менеджер промтов <small>версии и история AI-инструкций</small></a>
-    <a class="dash-dev-link" href="merge.html">⇄ Merge Control Center <small>для разработчика</small></a>
+    <div class="ws-more"><a href="prompt-manager.html">Менеджер промтов </a><a href="merge.html">Для разработчика </a></div>
   </aside>
   <main class="dash-main">
-    <header class="dash-top"><div><small>UNIQUE DESIGN STUDIO</small><h1>Главная</h1><p>Уникальный коммерческий сайт для любой ниши — от брифа до готового HTML</p></div><div class="dash-search"><span aria-hidden="true">⌕</span><label class="vh" for="dash-search">Поиск по проектам</label><input id="dash-search" type="search" placeholder="Поиск по проектам…"></div></header>
+    <header class="dash-top">
+      <h1 id="workspace-title">Главная</h1>
+      <button id="ws-find" type="button" aria-label="Поиск по разделам и проектам"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10A7 7 0 1 1 3 10 7 7 0 1 1 17 10M15 15 21 21"/></svg><span>Быстрый поиск</span><kbd>Ctrl K</kbd></button>
+      <button id="ws-health" type="button" aria-haspopup="dialog"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12H7L10 4 14 20 17 12H22"/></svg><span>Состояние<span class="ws-long"> студии</span></span></button>
+    </header>
+    <button id="ws-install" type="button" hidden>Установить UNIQUE на устройство ↓</button>
+    <section class="dash-continue" id="dash-continue" aria-label="Текущий проект" hidden></section>
     <section class="dash-quickstart" aria-labelledby="qs-h">
-      <div class="qs-copy"><small>Новый сайт</small><h2 id="qs-h">Опишите бизнес — студия соберёт сайт</h2><p id="qs-mode">Анализ ниши, тексты, концепция, сборка страницы и проверка качества.</p></div>
+      <div class="qs-copy"><small><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2Q12 12 22 12Q12 12 12 22Q12 12 2 12Q12 12 12 2Z"/></svg> AI-КОНСТРУКТОР</small><h2 id="qs-h">Какой сайт создадим?</h2><p id="qs-mode">Опишите бизнес, чтобы получить первую версию сайта.</p></div>
       <form id="quick-start" class="qs-form" autocomplete="off">
-        <div class="qs-field qs-field--wide"><label for="qs-niche">Ниша</label><input id="qs-niche" required placeholder="Кофейня, магазин мебели, стоматология…"></div>
-        <div class="qs-field"><label for="qs-brand">Бренд</label><input id="qs-brand" placeholder="необязательно"></div>
-        <div class="qs-field"><label for="qs-tier">Класс</label><select id="qs-tier"><option value="standard">Стандарт</option><option value="premium">Премиум</option><option value="luxury">Люкс</option></select></div>
+        <div class="qs-field qs-field--wide"><label for="qs-niche">Чем вы занимаетесь?</label><input id="qs-niche" required placeholder="Например, студия интерьеров"></div>
+        <div class="qs-field"><label for="qs-brand">Название бренда</label><input id="qs-brand" placeholder="Необязательно"></div>
+        <div class="qs-field"><label for="qs-tier">Стиль</label><select id="qs-tier"><option value="standard">Стандарт</option><option value="premium">Премиум</option><option value="luxury">Люкс</option></select></div>
         <button class="dash-primary qs-submit" type="submit">Собрать сайт →</button>
       </form>
     </section>
-    <section class="dash-continue" id="dash-continue" aria-label="Текущий проект" hidden></section>
-    <section class="dash-project-head" id="dash-projects-head"><div><h2>Мои проекты <span id="dash-project-count">0</span></h2><small>Сохранены кнопкой «В реестр» в этом браузере</small></div></section>
+    <section class="ws-tools" aria-labelledby="tools-title">
+      <h2 id="tools-title">Быстрый старт</h2>
+      <div class="ws-actions">
+        <button type="button" id="ws-import"><i class="art-stack"></i><span>Импорт проекта<small>Открыть файл JSON</small></span></button>
+        <a href="templates.html"><i class="art-orbit"></i><span>Анализ сайта<small>Создать стиль по ссылке</small></span></a>
+        <a href="scene-editor.html"><i class="art-cube"></i><span>3D-редактор<small>Собрать сцену</small></span></a>
+      </div>
+    </section>
+    <section class="dash-project-head" id="dash-projects-head"><h2>Мои проекты <span id="dash-project-count">0</span></h2><div class="dash-search"><span aria-hidden="true"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10A7 7 0 1 1 3 10 7 7 0 1 1 17 10M15 15 21 21"/></svg></span><label class="vh" for="dash-search">Поиск по проектам</label><input id="dash-search" type="search" placeholder="Поиск по проектам…"></div>
+    <button id="ws-list" type="button" aria-pressed="false" aria-label="Показывать списком" title="Показывать списком"><svg class="ws-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5H4M8 5H21M3 12H4M8 12H21M3 19H4M8 19H21"/></svg></button></section>
     <section class="dash-projects" id="dash-projects"></section>
   </main>
-  <aside class="dash-right">
+  <dialog id="ws-dialog" aria-label="Быстрый поиск"><form method="dialog"><button aria-label="Закрыть поиск">×</button></form>
+    <input id="ws-query" type="search" aria-label="Найти раздел или проект" placeholder="Найти раздел или проект…" autocomplete="off">
+    <div id="ws-results"></div>
+  </dialog>
+  <dialog class="dash-right" aria-labelledby="sys-h"><form method="dialog"><button aria-label="Закрыть панель">×</button></form>
     <section class="dash-widget" aria-labelledby="sys-h"><h3 id="sys-h">Состояние студии</h3>
       <ul class="dash-status" id="dash-status">
         <li data-status="ai"><i></i><div><b>AI-генерация</b><small>Проверяем…</small></div></li>
@@ -85,9 +111,9 @@
       <p class="dash-meter-note" id="dash-storage-note">—</p>
     </section>
     <section class="dash-widget dash-tips" aria-labelledby="tips-h"><h3 id="tips-h">Как работать</h3>
-      <ol><li><b>Соберите</b> сайт по нише или откройте пример.</li><li><b>Поправьте</b> тексты, фото и дизайн в редакторе.</li><li><b>Проверьте</b> во вкладке «Производство» и скачайте HTML.</li><li><b>Сохраните</b> в реестр — так новые сайты не будут похожи на прошлые.</li></ol>
+      <ol><li><b>Соберите</b> сайт по описанию бизнеса.</li><li><b>Поправьте</b> тексты, фото и дизайн в редакторе.</li><li><b>Проверьте</b> во вкладке «Производство» и скачайте HTML.</li><li><b>Сохраните</b> в реестр — так новые сайты не будут похожи на прошлые.</li></ol>
     </section>
-  </aside>
+  </dialog>
 </section>
 <div class="layout">
   <aside class="panel" aria-label="Настройки проекта">
@@ -101,11 +127,11 @@
       <div class="panel-block" id="pblock-ai" role="tabpanel" aria-labelledby="ptab-ai">
         <h2 id="auto-h">AI-генерация по брифу</h2>
         <p class="note">Впишите любую нишу — студия сама составит анализ аудитории, ТЗ, тексты, промт и соберёт сайт. Свой промт, контакты и AI-сервер — во вкладке «Свои настройки».</p>
-        <div class="field"><label for="auto-niche">Ниша</label><input id="auto-niche" required placeholder="Например: ювелирная мастерская, школа сёрфинга, доставка устриц"></div>
-        <div class="field"><label for="auto-tier">Класс</label><select id="auto-tier"><option value="standard">Стандарт</option><option value="premium">Премиум</option><option value="luxury">Люкс</option></select></div>
+        <div class="field"><label for="auto-niche">Чем вы занимаетесь?</label><input id="auto-niche" required placeholder="Например: ювелирная мастерская, школа сёрфинга, доставка устриц"></div>
+        <div class="field"><label for="auto-tier">Стиль</label><select id="auto-tier"><option value="standard">Стандарт</option><option value="premium">Премиум</option><option value="luxury">Люкс</option></select></div>
         <div class="row2">
-          <div class="field"><label for="auto-brand">Бренд</label><input id="auto-brand" placeholder="необязательно"></div>
-          <div class="field"><label for="auto-city">Город</label><input id="auto-city" placeholder="необязательно"></div>
+          <div class="field"><label for="auto-brand">Название бренда</label><input id="auto-brand" placeholder="Необязательно"></div>
+          <div class="field"><label for="auto-city">Город</label><input id="auto-city" placeholder="Необязательно"></div>
         </div>
         <div class="field"><label for="auto-details">Что важно знать</label><textarea id="auto-details" placeholder="Необязательно: чем отличаетесь, для кого, что продаёте"></textarea></div>
         <details class="auto-brief-extra"><summary>Уточнить содержание сайта</summary>
@@ -140,8 +166,8 @@
         <section class="own-block" aria-labelledby="own-contacts-h">
           <h3 id="own-contacts-h">Контакты для заявок</h3>
           <div class="row2">
-            <div class="field"><label for="auto-email">E-mail для заявок</label><input id="auto-email" type="email" placeholder="необязательно"></div>
-            <div class="field"><label for="auto-phone">Телефон</label><input id="auto-phone" type="tel" placeholder="необязательно"></div>
+            <div class="field"><label for="auto-email">E-mail для заявок</label><input id="auto-email" type="email" placeholder="Необязательно"></div>
+            <div class="field"><label for="auto-phone">Телефон</label><input id="auto-phone" type="tel" placeholder="Необязательно"></div>
           </div>
         </section>
         <section class="own-block" aria-labelledby="own-server-h">
