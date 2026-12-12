@@ -4610,12 +4610,46 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiPreviewFrame.setAttribute('sandbox','');
  aiPreviewFrame.style.cssText='width:100%;height:420px;border:1px solid #888';
  aiPreviewFrame.hidden=true;
- $('#auto-endpoint')?.closest('.field')?.append(aiPreviewButton,aiPreviewStatus,aiPreviewFrame);
+ const aiEditPanel=document.createElement('div');
+ aiEditPanel.hidden=true;
+ const aiSectionSelect=document.createElement('select');
+ aiSectionSelect.setAttribute('aria-label','Секция ИИ-композиции');
+ const aiMoveUp=document.createElement('button');
+ aiMoveUp.type='button'; aiMoveUp.textContent='Секция выше';
+ const aiMoveDown=document.createElement('button');
+ aiMoveDown.type='button'; aiMoveDown.textContent='Секция ниже';
+ aiEditPanel.append(aiSectionSelect,aiMoveUp,aiMoveDown);
+ let aiDraft=null;
+ function refreshAiSectionSelect(selected) {
+   aiSectionSelect.replaceChildren(...aiDraft.composition.sections.map(s=>new Option(s.purpose,s.id)));
+   aiSectionSelect.value=selected || aiDraft.composition.sections[0].id;
+ }
+ async function moveAiSection(delta) {
+   if(!aiDraft) return;
+   const draft=aiDraft, id=aiSectionSelect.value;
+   const index=draft.composition.sections.findIndex(s=>s.id===id)+delta;
+   const {editAiComposition}=await import('../src/engine/ai-composition-edit.js');
+   const {renderAiComposition}=await import('../src/engine/ai-composition-render.js');
+   if(aiDraft!==draft) return;
+   const edited=editAiComposition(draft.composition,{type:'move-section',sectionId:id,index});
+   if(!edited.valid) return;
+   try {
+     const rendered=renderAiComposition(edited.composition,draft.content);
+     aiDraft={...draft,composition:edited.composition};
+     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+rendered.css+'</style>'+rendered.html+'</html>';
+     refreshAiSectionSelect(id);
+     aiPreviewStatus.textContent='Порядок секций изменён. Основной проект не изменён.';
+   } catch { aiPreviewStatus.textContent='Не удалось обновить композицию.'; }
+ }
+ aiMoveUp.addEventListener('click',()=>moveAiSection(-1));
+ aiMoveDown.addEventListener('click',()=>moveAiSection(1));
+ $('#auto-endpoint')?.closest('.field')?.append(aiPreviewButton,aiPreviewStatus,aiEditPanel,aiPreviewFrame);
  aiPreviewButton.addEventListener('click',async()=>{
    const endpoint=($('#auto-endpoint')?.value || getDefaultAiEndpoint()).trim();
    if (!endpoint) {aiPreviewStatus.textContent='Укажите адрес AI-сервера';return;}
    aiPreviewButton.disabled=true;
    aiPreviewFrame.hidden=true;
+   aiEditPanel.hidden=true; aiDraft=null;
    aiPreviewStatus.textContent='ИИ проектирует композицию…';
    try {
      const {generateAiPreview}=await import('../src/engine/index.js');
@@ -4623,6 +4657,8 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      if(preview.source!=='ai'){aiPreviewStatus.textContent='ИИ-композиция недоступна. Основной проект не изменён.';return;}
      aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+preview.css+'</style>'+preview.html+'</html>';
      aiPreviewFrame.hidden=false;
+     aiDraft={composition:preview.composition,content:preview.content};
+     refreshAiSectionSelect(); aiEditPanel.hidden=false;
      aiPreviewStatus.textContent='ИИ-композиция готова. Структурная оценка: '+preview.review.score+'/100. '+preview.review.issues.map(i=>i.message).join('; ');
    } catch {aiPreviewStatus.textContent='Не удалось создать ИИ-композицию.';}
    finally {aiPreviewButton.disabled=false;}
