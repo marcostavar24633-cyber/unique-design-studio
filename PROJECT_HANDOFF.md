@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T12:44:42.321Z
+Время обновления: 2026-12-12T12:57:41.220Z
 Ветка: main
-Последний commit: fed0785742360e7bde389288be5bd9b9b681dfe2
-Дата коммита: 2026-12-12T16:44:29+04:00
-Сообщение: Optional bounded bloom postprocessing foundation (#380)
+Последний commit: c5dc80c214ce05758bfa9e62a098c1195ca420ea
+Дата коммита: 2026-12-12T16:57:25+04:00
+Сообщение: Connect optional bloom to interactive renderer (#383)
 
 Последние коммиты:
+- c5dc80c · 2026-12-12 · Connect optional bloom to interactive renderer (#383)
+- 9ecd674 · 2026-12-12 · Integrate graphics director on cinematic engine main (#382)
+- e962620 · 2026-12-12 · docs: refresh project handoff
 - fed0785 · 2026-12-12 · Optional bounded bloom postprocessing foundation (#380)
 - 64dc935 · 2026-12-12 · docs: refresh project handoff
 - 4cb3282 · 2026-12-12 · Consolidate physical materials and reflection environment (#379)
 - 1cde43e · 2026-12-12 · docs: refresh project handoff
 - b743e54 · 2026-12-12 · 3D lighting engine: cinematic three-point profiles (#375)
-- f0bac40 · 2026-12-12 · docs: refresh project handoff
-- 206193c · 2026-12-12 · 3D material engine: bounded PBR preset foundation (#374)
-- 8fd5b2a · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
