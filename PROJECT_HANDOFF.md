@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T03:08:47.397Z
+Время обновления: 2026-12-12T03:16:38.787Z
 Ветка: main
-Последний commit: 6380f378be0027b25880b8223db1e6f80863e1c0
-Дата коммита: 2026-12-12T07:08:33+04:00
-Сообщение: Integrate visual critic on current main (#326)
+Последний commit: a446f54394138ee09141a8b73008b6179a0c9f3d
+Дата коммита: 2026-12-12T07:16:22+04:00
+Сообщение: Integrate interactive AI scene on current main (#329)
 
 Последние коммиты:
+- a446f54 · 2026-12-12 · Integrate interactive AI scene on current main (#329)
+- dec4c97 · 2026-12-12 · docs: refresh project handoff
 - 6380f37 · 2026-12-12 · Integrate visual critic on current main (#326)
 - 6886dfd · 2026-12-12 · docs: refresh project handoff
 - a55525d · 2026-12-12 · AI First: creative director and UX architecture foundations (#323)
 - 3024930 · 2026-12-12 · feat: content-aware section composition selection (#305)
 - 460fb66 · 2026-12-12 · docs: refresh project handoff
 - 17c2369 · 2026-12-12 · Integrate ranking without overwriting AI-first generation (#319)
-- 87f20f5 · 2026-12-12 · docs: refresh project handoff
-- eb6ab9d · 2026-12-12 · Integrate AI-first original composition generation (#318)
 <!-- HANDOFF:AUTO:END -->
