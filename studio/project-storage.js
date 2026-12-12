@@ -76,7 +76,8 @@ export function scheduleEmergencyBackup(state, savedAt = Date.now()) {
   } catch (error) {
     return Promise.reject(error);
   }
-  pendingSnapshot = snapshot;
+  // A delayed caller must not replace a newer snapshot before the timer fires.
+  if (!pendingSnapshot || snapshot.savedAt >= pendingSnapshot.savedAt) pendingSnapshot = snapshot;
   const promise = new Promise((resolve, reject) => pendingWaiters.push({ resolve, reject }));
   if (pendingTimer !== null) clearTimeout(pendingTimer);
   pendingTimer = setTimeout(flushPending, 350);
