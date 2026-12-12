@@ -3117,6 +3117,8 @@ function swapIndexedEntries(bucket, from, to) {
 function reorderIndexedEntries(bucket, from, to) {
   if (!bucket || typeof bucket !== 'object' || from === to) return;
   if (Array.isArray(bucket)) {
+    // Sparse metadata must follow the full gallery indices, not the current array length.
+    if (bucket.length <= Math.max(from, to)) bucket.length = Math.max(from, to) + 1;
     const value = bucket.splice(from, 1)[0];
     bucket.splice(to, 0, value);
     return;
