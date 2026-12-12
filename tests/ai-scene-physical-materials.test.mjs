@@ -14,3 +14,13 @@ test('physical material factory retains standard fallback',()=>{
  assert.equal(createPhysicalSceneMaterial({MeshStandardMaterial:Standard},object).options.transmission,undefined);
  assert.ok(createPhysicalSceneMaterial({MeshStandardMaterial:Standard},{color:'#ffffff'}) instanceof Standard);
 });
+
+import {validateScene} from '../src/engine/ai-scene.js';
+import {editSceneObject} from '../src/engine/ai-scene-editor.js';
+test('physical properties survive validation and editing and can be removed',()=>{
+ const scene={background:'#ffffff',camera:[0,0,5],objects:[{geometry:'sphere',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#ffffff',roughness:.2,metalness:0,physical:{transmission:1,ior:1.5}}]};
+ assert.deepEqual(validateScene(scene).scene.objects[0].physical,scene.objects[0].physical);
+ assert.deepEqual(editSceneObject(scene,0,{scale:2}).scene.objects[0].physical,scene.objects[0].physical);
+ assert.equal(editSceneObject(scene,0,{physical:undefined}).scene.objects[0].physical,undefined);
+ assert.equal(editSceneObject(scene,0,{physical:{ior:9}}).valid,false);
+});
