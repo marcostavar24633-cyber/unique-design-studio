@@ -605,3 +605,19 @@ body.canvas-resizing .canvas-inspector{pointer-events:none}
   .canvas-inspector input:not([type=color]):not([type=range]):not([type=checkbox]),.canvas-inspector textarea,.canvas-inspector select{font-size:16px}
   .canvas-inspector__primary-actions button,.canvas-actions button{white-space:normal;overflow-wrap:anywhere}
 }
+
+#network-offline, #pwa-update {
+  position: fixed;
+  inset: auto 12px max(12px, env(safe-area-inset-bottom)) auto;
+  z-index: 9999;
+  width: min(360px, calc(100vw - 24px));
+  padding: 10px 14px;
+  margin: 0;
+  box-sizing: border-box;
+  background: #242331;
+  color: #fff1ca;
+  border-radius: 12px;
+  font: 14px/1.4 system-ui, sans-serif;
+  pointer-events: none;
+}
+body:has(#network-offline:not([hidden])) #pwa-update { display: none; }
