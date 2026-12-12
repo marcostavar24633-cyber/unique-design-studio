@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createSeoArtifacts} from '../src/engine/seo-artifacts.js';
+import {createSeoArtifacts} from '../src/engine/index.js';
 
 test('creates escaped sitemap and robots.txt from canonical HTTPS origin',()=>{
  const result=createSeoArtifacts({origin:'https://example.com/',paths:['/','/services','/services'],disallow:['/admin']});
