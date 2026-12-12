@@ -55,7 +55,9 @@ async function writeSnapshot(snapshot) {
   }
 }
 
-function flushPending() {
+export function flushPending() {
+  if (!pendingSnapshot) return;
+  clearTimeout(pendingTimer);
   const snapshot = pendingSnapshot;
   const waiters = pendingWaiters;
   pendingSnapshot = null;

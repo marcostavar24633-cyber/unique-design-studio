@@ -116,6 +116,13 @@ try {
   // Регрессия мобильной рабочей области: панель действий прокручивается по горизонтали,
   // вкладки не обрезаются, а полноэкранная кнопка находится внизу предпросмотра.
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('.sizes button[data-w="1280"]');
+  const fitted = await page.locator("#frame").evaluate(frame => [frame.offsetWidth, frame.getBoundingClientRect().width, frame.parentElement.clientWidth]);
+  check(fitted[0] === 1280 && fitted[1] <= fitted[2]+1, "desktop preview should fit the phone without changing its layout width: " + fitted);
+  await page.uncheck("#preview-scale");
+  check(await page.locator("#frame").evaluate(frame => frame.getBoundingClientRect().width === 1280), "actual size preview");
+  await page.check("#preview-scale");
+  await page.click('.sizes button[data-w=""]');
   const mobileToolbar = await page.locator('body:not(.dashboard-mode) > .top .top__actions').evaluate(node => ({
     overflowX: getComputedStyle(node).overflowX,
     scrollWidth: node.scrollWidth,
@@ -296,7 +303,7 @@ try {
   check(exported.brand === 'LUMEN E2E' || exported.niche === 'Тестовая студия интерьерного света', 'экспорт JSON не содержит текущий проект');
   check(exported.__udsAnalysis?.data?.segments?.[0]?.name === 'Дизайнеры', 'экспорт JSON потерял AI-анализ аудитории');
   // Импортируем тот же файл и проверяем, что анализ не теряется при повторном экспорте.
-  await page.locator('#file').setInputFiles({ name: 'analysis-roundtrip.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(exported)) });
+  await page.locator('#file').setInputFiles({ name: 'analysis-roundtrip.json', mimeType: 'application/json', buffer: Buffer.from('\uFEFF' + JSON.stringify(exported)) });
   await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Импортирован проект'));
   const [roundtripDownload] = await Promise.all([page.waitForEvent('download'), page.click('.top-more summary').then(() => page.click('#export'))]);
   const roundtripPath = await roundtripDownload.path();
@@ -318,6 +325,18 @@ try {
     await page.waitForFunction(text => document.querySelector('#toast').textContent.includes(text), expected);
     check(await storedBrand() === brandBeforeImports, `импорт ${name} изменил текущий проект`);
   }
+
+  const [instant] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => {
+    const brand = document.querySelector('#form [data-path="brand"]');
+    brand.value = 'Instant edit';
+    brand.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('#export').click();
+    brand.value = 'Background edit';
+    brand.dispatchEvent(new Event('input', { bubbles: true }));
+    window.dispatchEvent(new Event('pagehide'));
+  })]);
+  check(JSON.parse(readDownloaded(await instant.path(), 'utf8')).brand === 'Instant edit', 'Экспорт потерял последнее изменение');
+  check(await storedBrand() === 'Background edit', 'Сворачивание потеряло последнее изменение');
 
   // Переполнение хранилища: «сохранён в реестр» нельзя показывать, если запись не удалась.
   await page.evaluate(() => {

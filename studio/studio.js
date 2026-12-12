@@ -1,6 +1,6 @@
 // Веб-студия: редактор проекта, живой предпросмотр, концепция, проверка и реестр проектов.
 import { listProjectVersions, saveProjectVersion, getProjectVersion, deleteProjectVersion, compareProjectSnapshots } from './project-history.js';
-import { scheduleEmergencyBackup, loadEmergencyBackup } from './project-storage.js';
+import { flushPending as flushEmergencyBackup, scheduleEmergencyBackup, loadEmergencyBackup } from './project-storage.js';
 import { STYLE_PRESETS } from '../src/style-presets.js';
 import { ARCHETYPES, LEGACY_LABELS, LIBRARY_KEY, TIERS, MECHANICS, MASKS, TEXT_EFFECTS, WEB_FONT_PAIRS, GRAPHIC_DIRECTIONS, ART_DIRECTION_PRESETS, NAV_LABELS, autopilot, buildConcept, buildSpec, fromAiLanding, buildPrompt, exportProject, generate, normalizeLibrary, normalizeProject, referencesFor, similarity, qualityReport, qualityStageStatus, fixAndRecheck, QUALITY_CATEGORIES, SEVERITY_LABELS, imageSlots, GALLERY_FRAMES, CASE_IMAGE_LIMIT, slotBrief, imageTaskPackage, applyApprovedDesignPatch, photoPrompt, loadPromptRegistry, activePrompt, reviewGeneratedContent, listVisualIdentityOptions, CINEMATIC_PRESETS, describeCinematicLayers, TRANSITION_LIMITS, describeTransition, CARD_SHAPES, REVEALS, BUTTONS, CARD_EFFECTS, HERO_EFFECTS, describeEffects, TYPE_STYLES, SECTION_LAYOUTS, TEXT_ANIMATIONS, BUTTON_ANIMATIONS, canvasFanPlacements } from '../src/engine/index.js';
 
@@ -236,7 +236,11 @@ function schedulePersist() {
   if ('requestIdleCallback' in window) persistIdleRequest = requestIdleCallback(() => { persistIdleRequest = 0; persist(); }, { timeout: 1200 });
   else persistTimeout = setTimeout(() => { persistTimeout = 0; persist(); }, 350);
 }
-function flushScheduledPersist() { if (persistIdleRequest || persistTimeout) persist(); }
+function flushScheduledPersist() {
+  // The form already updated state.raw, even if rendering is still debounced.
+  if (timer || persistIdleRequest || persistTimeout) persist();
+  flushEmergencyBackup();
+}
 window.addEventListener('pagehide', flushScheduledPersist);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushScheduledPersist(); });
 let emergencyRestorePromise;
@@ -1912,7 +1916,13 @@ $('#auto').addEventListener('submit', async e => {
   toast(note);
 });
 let timer;
-const schedule = () => { clearTimeout(timer); timer = setTimeout(run, 220); };
+function renderPendingChanges() {
+  if (!timer) return;
+  clearTimeout(timer);
+  timer = null;
+  run();
+}
+const schedule = () => { clearTimeout(timer); timer = setTimeout(renderPendingChanges, 220); };
 
 const ul = arr => (arr.length ? `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<span class="note">—</span>');
 const kv = rows => `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
@@ -3674,7 +3684,7 @@ $('#canvas-breakpoint').addEventListener('change', e => {
   $('#frame').style.width = width ? width + 'px' : '100%';
   $('#view-preview').classList.toggle('sized', Boolean(width));
   $('#preview-custom-width').value = '';
-  document.querySelectorAll('.sizes button').forEach(button => button.setAttribute('aria-pressed', button.dataset.w === width));
+  document.querySelectorAll('.sizes button[data-w]').forEach(button => button.setAttribute('aria-pressed', button.dataset.w === width));
   selectTab($('#tab-preview'));
   if (selectedCanvasKey) setTimeout(() => $('#frame').contentWindow?.postMessage({ type: 'uds-canvas-select-key', key: selectedCanvasKey }, '*'), 80);
 });
@@ -4416,8 +4426,8 @@ $('#toggle-settings')?.addEventListener('click', () => {
   $('#toggle-settings').setAttribute('aria-expanded', String(!collapsed));
   $('#toggle-settings').textContent = collapsed ? 'Показать настройки' : 'Скрыть настройки';
 });
-document.querySelectorAll('.sizes button').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.sizes button').forEach(x => x.setAttribute('aria-pressed', x === b));
+document.querySelectorAll('.sizes button[data-w]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.sizes button[data-w]').forEach(x => x.setAttribute('aria-pressed', x === b));
   const w = b.dataset.w; $('#frame').style.width = w ? w + 'px' : '100%'; $('#view-preview').classList.toggle('sized', Boolean(w));
   $('#preview-custom-width').value = '';
   activeCanvasBreakpoint = w === '390' ? 'mobile' : w === '768' ? 'tablet' : w === '1280' ? 'desktop' : 'all';
@@ -4432,10 +4442,32 @@ $('#preview-custom-width')?.addEventListener('change', e => {
   $('#view-preview').classList.add('sized');
   activeCanvasBreakpoint = width <= 600 ? 'mobile' : width <= 900 ? 'tablet' : 'desktop';
   $('#canvas-breakpoint').value = activeCanvasBreakpoint;
-  document.querySelectorAll('.sizes button').forEach(button => button.setAttribute('aria-pressed', 'false'));
+  document.querySelectorAll('.sizes button[data-w]').forEach(button => button.setAttribute('aria-pressed', 'false'));
   selectTab($('#tab-preview'));
   if (selectedCanvasKey) setTimeout(() => $('#frame').contentWindow?.postMessage({ type: 'uds-canvas-select-key', key: selectedCanvasKey }, '*'), 80);
 });
+
+// Preserve the selected CSS viewport on narrow screens.
+const previewScale = $('#preview-scale');
+function fitPreview() {
+  const view = $('#view-preview');
+  const frame = $('#frame');
+  const width = parseFloat(frame.style.width);
+  const css = getComputedStyle(view);
+  const available = view.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+  if (available <= 0) return;
+  const sized = view.classList.contains('sized') && width > 0;
+  previewScale.disabled = !sized;
+  const scale = sized ? Math.min(1, available / width) : 1;
+  frame.style.zoom = sized && previewScale.checked ? String(scale) : '';
+  view.classList.toggle('actual-size', sized && !previewScale.checked && scale < 1);
+}
+previewScale.addEventListener('change', fitPreview);
+document.getElementById("canvas-breakpoint").addEventListener('change', fitPreview);
+new ResizeObserver(fitPreview).observe($('#view-preview'));
+new MutationObserver(fitPreview).observe($('#view-preview'), { attributes: true, attributeFilter: ['class'] });
+document.querySelector('.sizes').addEventListener('click', fitPreview);
+$('#preview-custom-width').addEventListener('change', fitPreview);
 
 const previewFullscreenButton = $('#preview-fullscreen');
 const previewView = $('#view-preview');
@@ -4511,17 +4543,19 @@ $('#file').addEventListener('change', async e => {
   if (!file) return;
   try {
     let raw;
-    try { raw = JSON.parse(await file.text()); } catch { throw new Error('файл повреждён или не является JSON'); }
+    try { raw = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); } catch { throw new Error('файл повреждён или не является JSON'); }
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('ожидался объект проекта');
     if (!looksLikeProject(raw)) throw new Error('в файле нет проекта студии: нет бренда, ниши, заголовка и позиций. Текущий проект не изменён');
     load(raw, `Импортирован проект: ${file.name}`);
   } catch (err) { toast(`Не удалось импортировать: ${err.message}`); }
 });
 $('#export').addEventListener('click', () => {
+  renderPendingChanges();
   const exported = { ...result.exported, __udsAnalysis: currentAnalysis() ? { data: currentAnalysis() } : null };
   download(`${result.project.id}.json`, JSON.stringify(exported, null, 2) + '\n', 'application/json');
 });
 $('#download').addEventListener('click', () => {
+  renderPendingChanges();
   download(`${result.project.id}.html`, result.html, 'text/html');
   if (!result.audit.ok) toast(`HTML скачан, но проверка не пройдена: ошибок — ${result.audit.errors.length}. См. вкладку «Проверка».`);
 });
@@ -4531,6 +4565,7 @@ $('#prompt').addEventListener('click', async () => {
   catch { download(`${result.project.id}-prompt.txt`, text, 'text/plain'); }
 });
 $('#save').addEventListener('click', () => {
+  renderPendingChanges();
   if (!result.project.brand && !result.project.niche) return toast('Укажите бренд или нишу, чтобы сохранить проект');
   state.library = [...state.library.filter(l => l.entry.id !== result.entry.id), { raw: result.exported, entry: result.entry, analysis: currentAnalysis() }];
   run();
