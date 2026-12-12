@@ -588,6 +588,15 @@ try {
   await aiFrame.waitFor({state:'visible',timeout:15000});
   check((await aiFrame.getAttribute('srcdoc')).includes('Версия после изменений E2E'),'AI preview lost project title');
   check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'AI preview modified main project');
+  await page.getByRole('button',{name:'Сохранить ИИ-композицию',exact:true}).click();
+  await page.getByRole('button',{name:'Восстановить ИИ-композицию',exact:true}).click();
+  await page.getByText('Сохранённая ИИ-композиция восстановлена.',{exact:true}).waitFor();
+  check((await aiFrame.getAttribute('srcdoc')).includes('Версия после изменений E2E'),'Restored AI preview lost content');
+  await page.getByLabel('Фон секции',{exact:true}).fill('#eeeeee');
+  await page.getByRole('button',{name:'Применить оформление секции',exact:true}).click();
+  await page.getByText('Композиция обновлена. Основной проект не изменён.',{exact:true}).waitFor();
+  check((await aiFrame.getAttribute('srcdoc')).includes('#eeeeee'),'AI editor did not apply background');
+  check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'AI editor modified main project');
   await page.unroute('https://example.test/api/generate-landing');
   await page.click('#ptab-editor');
 
