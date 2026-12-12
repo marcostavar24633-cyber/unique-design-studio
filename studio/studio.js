@@ -2909,6 +2909,8 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
   parsedEndpoint.pathname = parsedEndpoint.pathname.replace(/\/api\/generate-landing\/?$/i, '/api/generate-image');
   const imageEndpoint = parsedEndpoint.toString();
   const slots = imageSlots(result.project, result.concept).slots;
+  const rowSnapshot = new Map(['services', 'cases', 'gallery'].map(key => [key, JSON.stringify(state.raw[key] || [])]));
+  const changedCollections = new Set();
   const hero = slots.find(slot => slot.id === 'hero');
   // Фото для всех карточек услуг (до 6): раньше только первые 2, и сетка карточек выглядела наполовину пустой.
   const products = slots.filter(slot => slot.role === 'service' && !slot.filled).slice(0, MAX_SERVICE_PHOTOS);
@@ -2970,6 +2972,7 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
   let nextSlot = 0;
   const worker = async () => { while (nextSlot < targets.length) { const index = nextSlot++; try { fetched[index] = await fetchSlotImage(targets[index]); } catch (error) { fetched[index] = { error: error.message || 'Ошибка обработки изображения' }; } } };
   await Promise.all(Array.from({ length: Math.min(IMAGE_CONCURRENCY, targets.length) }, worker));
+  for (const [key, snapshot] of rowSnapshot) if (JSON.stringify(state.raw[key] || []) !== snapshot) changedCollections.add(key);
   for (let index = 0; index < targets.length; index++) {
     const slot = targets[index];
     const alt = generatedAlt(slot, result.project);
@@ -2978,6 +2981,8 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
     if (!outcome?.data) { failed++; lastImageError = outcome?.error || lastImageError; continue; }
     if (state.raw.id !== expectedProjectId) throw new Error('Проект изменён во время генерации. Фото не добавлены в другой проект.');
     const data = outcome.data;
+    const collection = { service: 'services', case: 'cases', gallery: 'gallery' }[slot.role];
+    if (changedCollections.has(collection)) { failed++; lastImageError = 'Список изменился во время генерации; кадр пропущен.'; continue; }
     if (slot.id === 'hero' && state.raw.images?.hero) continue;
     if (slot.role === 'gallery' && state.raw.gallery?.[Number(slot.id.split('-')[1])]?.src) continue;
     if (slot.role === 'service' || slot.role === 'case') {
