@@ -1,3 +1,4 @@
+import { demoFields } from './demo-fields.js';
 import { compareDirections } from './ai-ranking.js';
 import { directions } from './ai-directions.js';
 import { changeContent, createDraftHistory } from './ai-draft.js';
@@ -1138,7 +1139,7 @@ function buildForm() {
   const p = normalizeProject(state.raw);
   const effectMode = state.raw.effectMode || (state.raw.cardEffect || state.raw.heroEffect ? 'mixed' : 'auto');
   const autoEffectsAvailable = effectMode === 'auto' || (effectMode === 'mixed' && (!state.raw.cardEffect || !state.raw.heroEffect));
-  const quickActions = `<section class="editor-quick-actions" aria-label="Быстрые действия"><strong>Быстрые действия</strong><small>Автозаполнение добавляет примеры только в пустые поля и сохраняет уже созданные фото и кейсы.</small><button type="button" data-demo-fill title="Заполнит только пустые поля явно помеченными примерами">Дополнить пустые поля примерами</button>${state.raw.demoContent ? '<button type="button" data-demo-ack>Я заменил примеры на проверенные данные</button>' : ''}<button type="button" data-refresh-design>Новый вариант дизайна</button><button type="button" data-refresh-effects${autoEffectsAvailable ? '' : ' disabled'} title="${autoEffectsAvailable ? 'Обновить автоматически подобранные эффекты' : 'Переключите режим эффектов на «Авто» или «Смешанный»'}">Новый вариант эффектов</button></section>`;
+  const quickActions = `<section class="editor-quick-actions" aria-label="Быстрые действия"><strong>Быстрые действия</strong><small>Примеры подбираются по нише проекта. Заполненные поля, фотографии и кейсы сохраняются.</small><button type="button" data-demo-fill title="Заполнит только пустые поля явно помеченными примерами">Дополнить пустые поля примерами</button>${state.raw.demoContent ? '<button type="button" data-demo-ack>Я заменил примеры на проверенные данные</button>' : ''}<button type="button" data-refresh-design>Новый вариант дизайна</button><button type="button" data-refresh-effects${autoEffectsAvailable ? '' : ' disabled'} title="${autoEffectsAvailable ? 'Обновить автоматически подобранные эффекты' : 'Переключите режим эффектов на «Авто» или «Смешанный»'}">Новый вариант эффектов</button></section>`;
   const editorNavigation = `<div class="editor-navigation"><label for="editor-section-select">Раздел редактора</label><div class="editor-navigation__controls"><select id="editor-section-select" data-editor-category aria-label="Раздел редактора"><option value="all"${editorSectionFilter === 'all' ? ' selected' : ''}>Все разделы</option>${GROUPS.map(([title]) => `<option value="${esc(title)}"${editorSectionFilter === title ? ' selected' : ''}>${esc(title)}</option>`).join('')}</select><input type="search" data-editor-search value="${esc(editorFieldQuery)}" placeholder="Найти настройку…" aria-label="Найти настройку"></div><small data-editor-nav-status aria-live="polite"></small></div>`;
   const html = editorNavigation + quickActions + GROUPS.map(([title, open, fields]) => `<details class="group"${open ? ' open' : ''}><summary>${title}</summary><div class="fields">${fields.map(([path, label, type = 'text', hint = '']) => {
     const id = 'f-' + path.replace(/[^a-z]/gi, '-');
@@ -4325,36 +4326,8 @@ $('#form').addEventListener('submit', e => e.preventDefault());
 $('#form').addEventListener('click', e => {
   const demoFill = e.target.closest('[data-demo-fill]');
   if (demoFill) {
-    const demoImage = (label, tone) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${tone}"/><stop offset="1" stop-color="#171a1e"/></linearGradient></defs><rect width="800" height="600" fill="url(#g)"/><rect x="120" y="110" width="560" height="380" rx="26" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="4"/><text x="400" y="315" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="42">${label}</text><text x="400" y="370" text-anchor="middle" fill="#fff" fill-opacity=".8" font-family="Arial,sans-serif" font-size="22">ИЛЛЮСТРАТИВНЫЙ ПРИМЕР</text></svg>`)}`;
-    const sample = {
-      brand: 'Демо: студия «Линия»', niche: 'дизайн интерьера', title: 'Интерьеры, в которых удобно жить',
-      description: 'Заполненный пример сайта студии интерьера. Все контакты, цены, отзывы и кейсы ниже — демонстрационные данные.',
-      mainOffer: 'Проектируем спокойные и функциональные пространства под образ жизни владельцев.', cta: 'Обсудить проект',
-      targetAudience: 'Демонстрационный пример: владельцы квартир и домов', servicesTitle: 'Услуги студии',
-      services: [['Планировка', 'Функциональная схема и сценарии жизни. Пример содержания — замените деталями своей услуги.', 'от 15 000 ₽'], ['Дизайн-проект', 'Планировочные и визуальные решения. Пример содержания — замените фактическим составом.', 'от 45 000 ₽'], ['Комплектация', 'Подбор материалов и предметов интерьера. Пример содержания — укажите реальные условия.', 'от 20 000 ₽']],
-      advantages: [['Внимание к деталям', 'Пример преимущества — подтвердите его особенностями своей работы.'], ['Прозрачные этапы', 'Пример описания процесса — замените фактическим регламентом.'], ['Цельная концепция', 'Пример подачи — укажите реальный подход студии.']],
-      process: [['Знакомство', 'Демонстрационный этап: обсуждение задачи и пожеланий.'], ['Планировка', 'Демонстрационный этап: подготовка и согласование вариантов.'], ['Дизайн', 'Демонстрационный этап: визуальная концепция и материалы.'], ['Реализация', 'Укажите фактический состав сопровождения.']],
-      pricingTitle: 'Пакеты услуг — демонстрационные цены',
-      pricing: [['Планировка', 'Пример наполнения — уточните реальные условия.', '15 000 ₽ · пример'], ['Полный проект', 'Пример расширенного пакета — замените составом своей услуги.', '45 000 ₽ · пример']],
-      casesTitle: 'AI-концепты — не реальные выполненные проекты',
-      cases: [['AI-концепт: квартира в спокойной палитре', 'Иллюстративная визуализация для макета сайта. Это не реальный объект и не результат выполненного заказа.', '', '', ''], ['AI-концепт: функциональная кухня', 'Иллюстративная визуализация для макета сайта. Замените описанием реального проекта перед публикацией.', '', '', '']],
-      comparisonTitle: 'Сравнение пакетов — демонстрационные условия',
-      comparisonPrimaryLabel: 'Планировка · пример', comparisonAlternativeLabel: 'Полный проект · пример',
-      comparisons: [['Состав работ', 'Планировка и схема · пример', 'Планировка, визуализация и подбор · пример'], ['Сроки', 'Согласовать с исполнителем · пример', 'Согласовать с исполнителем · пример'], ['Сопровождение', 'Отдельная опция · пример', 'Включено по условиям договора · пример']],
-      chartTitle: 'Показатели — заменить подтверждёнными данными',
-      metrics: [['3 · пример', 'Этапа в демонстрационном сценарии'], ['2 · пример', 'Примера пакетов в макете'], ['1 · пример', 'Проектная команда в примере']],
-      beforeAfterTitle: 'Схема «до и после» — заменить реальными фото',
-      beforeAfter: [[demoImage('ДО', '#74675b'), demoImage('ПОСЛЕ', '#9b8061'), 'Иллюстративная схема, не фотография выполненной работы', 'Демо-схема до и после']],
-      calculatorTitle: 'Предварительный расчёт — демонстрационные ставки',
-      calculator: { base: 15000, perUnit: 2500, unitLabel: 'м² · пример', currency: 'RUB', max: 500 },
-      testimonialsTitle: 'Отзывы клиентов',
-      teamTitle: 'Команда — заменить на реальных специалистов', team: [['Имя специалиста — заменить', 'Укажите подтверждённую должность, опыт и специализацию.']],
-      statsTitle: 'Факты о студии — заполнить подтверждёнными значениями', stats: [['Опыт работы — заполнить', 'Добавьте только проверенное значение.'], ['Выполненные проекты — заполнить', 'Укажите число подтверждённых завершённых проектов.']],
-      quiz: { enabled: true }, quizTitle: 'Подберём формат проекта', aboutTitle: 'О студии — демонстрационный текст',
-      aboutText: 'Это заполненный пример для просмотра структуры сайта. Замените контактные данные, цены, тексты, отзывы и AI-концепты информацией, которую можно подтвердить.',
-      faqTitle: 'Частые вопросы', faqs: [['Сколько стоит проект?', 'Демонстрационная цена указана выше. Перед публикацией внесите актуальную стоимость или опишите порядок расчёта.'], ['С чего начать?', 'Пример ответа: опишите задачу и удобный способ связи. Уточните фактический порядок работы.']],
-      ctaUrl: '#contact',
-    };
+    const sample = demoFields(state.raw);
+    if (!sample) return toast('Укажите нишу проекта, чтобы подобрать подходящие примеры.');
     let added = 0;
     for (const [key, value] of Object.entries(sample)) {
       if (key === 'quiz') {
