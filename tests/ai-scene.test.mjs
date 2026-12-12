@@ -7,3 +7,11 @@ test('accepts original bounded scene',async()=>assert.equal((await generateScene
 test('rejects unsafe and oversized scenes',()=>{
  for(const s of [{...scene,camera:[0,0,0]},{...scene,objects:Array(25).fill(object)},{...scene,objects:[{...object,geometry:'script'}]},{...scene,objects:[{...object,scale:Infinity}]}])assert.equal(validateScene(s).valid,false);
 });
+
+test('cylinder survives AI generation and renders an offline fallback',async()=>{
+ const input={...scene,objects:[{...object,geometry:'cylinder'}]};
+ const result=await generateScene({}, {request:async()=>input});
+ assert.equal(result.source,'ai');assert.equal(result.scene.objects[0].geometry,'cylinder');
+ const {renderSceneFallback}=await import('../src/engine/ai-scene-preview.js');
+ assert.match(renderSceneFallback(result.scene),/<ellipse/);
+});
