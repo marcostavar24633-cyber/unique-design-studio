@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T11:02:51.012Z
+Время обновления: 2026-12-12T11:07:53.434Z
 Ветка: main
-Последний commit: 9d874799d35934976254a1ed7507bf12d8927560
-Дата коммита: 2026-12-12T15:02:37+04:00
-Сообщение: UDS-03: keep PWA shell revisions coherent during updates (#354)
+Последний commit: c474aa2993ecc3f1e384964c91f81df50a028b17
+Дата коммита: 2026-12-12T15:07:40+04:00
+Сообщение: UDS-03: preserve newest emergency backup before flush (#356)
 
 Последние коммиты:
+- c474aa2 · 2026-12-12 · UDS-03: preserve newest emergency backup before flush (#356)
+- 41d59dd · 2026-12-12 · docs: refresh project handoff
 - 9d87479 · 2026-12-12 · UDS-03: keep PWA shell revisions coherent during updates (#354)
 - 5eb3497 · 2026-12-12 · docs: refresh project handoff
 - 735be25 · 2026-12-12 · Merge pull request #353 from marcostavar24633-cyber/codex/uds-02-design
 - 3374405 · 2026-12-12 · Stop injecting demo sections and ship budgeted AI layout choices, visual review and per-slot images
 - c87face · 2026-12-12 · docs: refresh project handoff
 - 4f6b1c8 · 2026-12-12 · Merge pull request #352 from marcostavar24633-cyber/codex/uds-integration-audit
-- 6a8cc21 · 2026-12-12 · Integrate contextual design, image safeguards and verified motion scoring; restore offline 3D editing
-- e199452 · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
