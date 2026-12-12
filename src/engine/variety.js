@@ -96,11 +96,11 @@ export function chooseSectionCompositions(project = {}, options = {}) {
   const pickSection = (id, available, automatic) => Object.hasOwn(available, requested[id]) ? requested[id] : pick(stream(seed, `section-composition:${id}`), automatic);
   const compositions = {};
   if (project.aboutText) compositions.about = pickSection('about', SECTION_COMPOSITIONS.about,
-    archetype === 'editorial' || archetype === 'storytelling' ? ['columns', 'reading', 'centered'] : ['reading', 'columns', 'centered']);
+    project.aboutText.length > 650 ? ['reading', 'columns'] : project.aboutText.length < 180 ? ['centered', 'reading'] : archetype === 'editorial' || archetype === 'storytelling' ? ['columns', 'reading', 'centered'] : ['reading', 'columns', 'centered']);
   if (Array.isArray(project.faqs) && project.faqs.length) compositions.faq = pickSection('faq', SECTION_COMPOSITIONS.faq,
-    project.faqs.length >= 5 ? ['columns', 'cards', 'list'] : ['list', 'cards', 'columns']);
+    project.faqs.length >= 5 ? ['columns', 'cards', 'list'] : project.faqs.length <= 2 ? ['list', 'cards'] : ['list', 'cards', 'columns']);
   compositions.contact = pickSection('contact', SECTION_COMPOSITIONS.contact,
-    project.formAction ? ['split', 'stacked', 'panel'] : ['panel', 'stacked', 'split']);
+    project.formAction ? ['split', 'stacked', 'panel'] : ['panel', 'stacked']);
   return Object.freeze(compositions);
 }
 
@@ -113,11 +113,21 @@ export function choosePhotoComposition(project = {}, options = {}) {
   if (Object.hasOwn(PHOTO_COMPOSITIONS, requested) && count >= 3) return requested;
   if (count < 3) return 'grid';
   const seed = options && typeof options === 'object' ? options.seed ?? project.id : project.id;
-  const layouts = count <= 5
+  let layouts = count <= 5
     ? ['fan', 'overlap', 'stagger', 'feature']
     : count <= 8
       ? ['overlap', 'stagger', 'masonry', 'filmstrip', 'feature']
       : ['masonry', 'filmstrip', 'stagger', 'grid'];
+  const captions = project.gallery.filter(photo => typeof photo?.caption === 'string' && photo.caption.trim().length > 60).length;
+  if (captions >= Math.ceil(count / 2)) {
+    layouts = layouts.filter(id => !['fan', 'overlap', 'filmstrip'].includes(id));
+    if (!layouts.includes('grid')) layouts.push('grid');
+  }
+  const measured = project.gallery.filter(photo => photo?.src && Number.isFinite(photo.width) && Number.isFinite(photo.height) && photo.width > 0 && photo.height > 0);
+  if (measured.length >= Math.ceil(count / 2) && measured.filter(photo => photo.width / photo.height >= 1.5).length >= Math.ceil(count / 2)) {
+    layouts = layouts.filter(id => !['fan', 'overlap', 'stagger', 'filmstrip'].includes(id));
+    if (!layouts.includes('masonry')) layouts.push('masonry');
+  }
   return pick(stream(seed, 'photo-composition'), layouts);
 }
 

@@ -183,9 +183,13 @@ function compose(project, profile, ranked, seed, avoid) {
   const presetPlacement = artDirection?.placements?.[primary];
   const preferredPlacement = Object.hasOwn(arch.placements, requestedPlacement) ? requestedPlacement
     : Object.hasOwn(arch.placements, presetPlacement) ? presetPlacement : '';
+  const placements = Object.keys(arch.placements);
+  const wideText = new Set(['headline-over-figure','type-wall','center-stack','chapter-index','proof-band','picker-under','roadmap-row','address-strip','form-under','timeline-under','compare-table','manifesto-center','campaign-center','faq-under','feature-band','service-columns','price-three','contact-strip','form-inline','type-center']);
+  const suitable = project.title.length > 85 ? placements.filter(id => wideText.has(id)) : [];
+  const automatic = suitable.some(id => !avoid.placements.includes(id)) ? suitable : placements;
   const placement = preferredPlacement && !avoid.placements.includes(preferredPlacement)
     ? preferredPlacement
-    : pick(stream(seed, 'placement'), Object.keys(arch.placements), avoid.placements);
+    : pick(stream(seed, 'placement'), automatic, avoid.placements);
   // Премиум и люкс: контрастная дидона и старостильная антиква впереди нишевых характеров.
   const tierTypes = { premium: ['serif-editorial', 'didone-contrast', 'geometric-clean'], luxury: ['didone-contrast', 'serif-editorial'] }[project.tier];
   const tierPool = tierTypes ? tierTypes.filter(t => arch.types.includes(t)) : [];
@@ -250,6 +254,21 @@ export function similarity(a, b) {
     if (a[k] == null || b[k] == null || a[k] === '' || b[k] === '') continue;
     total += v;
     if (a[k] === b[k]) same += v;
+    else if (k === 'sectionOrder' && typeof a[k] === 'string' && typeof b[k] === 'string') {
+      // Compare relative order of shared sections, not only exact serialized equality.
+      const left = [...new Set(a[k].split('>').filter(Boolean))];
+      const right = [...new Set(b[k].split('>').filter(Boolean))];
+      const shared = left.filter(id => right.includes(id));
+      let pairs = 0, aligned = 0;
+      for (let i = 0; i < shared.length; i++) {
+        for (let j = i + 1; j < shared.length; j++) {
+          pairs++;
+          if (right.indexOf(shared[i]) < right.indexOf(shared[j])) aligned++;
+        }
+      }
+      const coverage = shared.length / Math.max(left.length, right.length, 1);
+      if (pairs) same += v * coverage * aligned / pairs;
+    }
   }
   return total ? Math.round((same / total) * 100) / 100 : 0;
 }
