@@ -3,7 +3,7 @@ const limits={position:[-10,10],rotation:[-7,7],scale:[.1,5],roughness:[0,1],met
 export function editSceneObject(input,index,patch){
  const checked=validateScene(input);
  if(!checked.valid||!Number.isInteger(index)||index<0||index>=checked.scene.objects.length||!patch||typeof patch!=='object')return {valid:false,scene:null};
- const allowed=new Set(['position','rotation','scale','color','roughness','metalness','geometry']);
+ const allowed=new Set(['position','rotation','scale','color','roughness','metalness','geometry','physical']);
  if(Object.keys(patch).some(k=>!allowed.has(k)))return {valid:false,scene:null};
  const objects=checked.scene.objects.map((object,i)=>{
   if(i!==index)return object;
