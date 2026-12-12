@@ -18,5 +18,19 @@ window.addEventListener('appinstalled', () => {
 });
 
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('./sw.js', {scope:'./'}).catch(error => console.warn('PWA registration failed', error));
+  navigator.serviceWorker.register('./sw.js', {scope:'./'}).then(registration => {
+    const showUpdate = () => {
+      if (!registration.waiting || !navigator.serviceWorker.controller || document.getElementById('pwa-update')) return;
+      const notice = document.createElement('p');
+      notice.id = 'pwa-update';
+      notice.setAttribute('role', 'status');
+      notice.textContent = 'Доступна новая версия. Сохраните проект и закройте все окна студии, затем откройте её снова.';
+      document.body.prepend(notice);
+    };
+    showUpdate();
+    registration.addEventListener('updatefound', () => {
+      const worker = registration.installing;
+      worker?.addEventListener('statechange', showUpdate);
+    });
+  }).catch(error => console.warn('PWA registration failed', error));
 }
