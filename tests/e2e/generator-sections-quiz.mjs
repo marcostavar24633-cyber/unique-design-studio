@@ -2,23 +2,36 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize } from 'node:path';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { extname, isAbsolute, relative, resolve } from 'node:path';
 import { generate } from '../../src/engine/index.js';
 import { full, root } from '../helpers.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
+const servingRoot = realpathSync(root);
+const outside = file => {
+  const rel = relative(servingRoot, file);
+  return rel === '..' || rel.startsWith('..' + (process.platform === 'win32' ? '\\' : '/')) || isAbsolute(rel);
+};
 const server = createServer((req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, 'http://localhost').pathname)).replace(/^[/\\]+/, '');
-  const file = join(root, path);
-  if (!file.startsWith(root) || !existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
+  let file;
+  try {
+    const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    const candidate = resolve(servingRoot, '.' + pathname);
+    if (outside(candidate)) throw new Error('outside root');
+    file = realpathSync(candidate);
+    if (outside(file) || !statSync(file).isFile()) throw new Error('not a served file');
+  } catch {
+    res.writeHead(404); res.end('not found'); return;
+  }
   res.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream' });
   res.end(readFileSync(file));
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const browser = await chromium.launch({ headless: true });
+let browser;
 try {
+  browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -52,6 +65,6 @@ try {
   assert.deepEqual(errors, [], 'в редакторе не должно быть ошибок JavaScript');
   console.log('Generator sections and optional quiz E2E passed.');
 } finally {
-  await browser.close();
-  await new Promise(resolve => server.close(resolve));
+  try { await browser?.close(); }
+  finally { await new Promise(resolve => server.close(resolve)); }
 }
