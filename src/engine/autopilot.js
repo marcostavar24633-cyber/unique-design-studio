@@ -46,10 +46,10 @@ function parseProvidedItems(value) {
 const removeDraftPlaceholders = value => String(value || '').replace(/\s*\[[^\]]*\]\s*/g, ' ').replace(/\s+/g, ' ').trim();
 const publishableDraftText = value => {
   const text = removeDraftPlaceholders(value);
-  return /\b(?:укажите|добавьте|опишите|подтвердите|расскажите|уточните)\b/i.test(text) ? '' : text;
+  return /(?<![\p{L}\p{N}_])(?:укажите|добавьте|опишите|подтвердите|расскажите|уточните)(?![\p{L}\p{N}_])/iu.test(text) ? '' : text;
 };
 const publishableDraftPairs = rows => (rows || []).filter(row =>
-  Array.isArray(row) && !row.some(value => /\[[^\]]*\]|\b(?:укажите|добавьте|опишите|подтвердите|расскажите|уточните)\b/i.test(String(value || '')))
+  Array.isArray(row) && !row.some(value => /\[[^\]]*\]|(?<![\p{L}\p{N}_])(?:укажите|добавьте|опишите|подтвердите|расскажите|уточните)(?![\p{L}\p{N}_])/iu.test(String(value || '')))
 );
 
 // Наборы контента по нишам. {n} — ниша словами пользователя, {c} — « в городе» или пусто.
@@ -456,7 +456,7 @@ export function draftFromNiche(input = {}) {
     keywords: pack.keywords.map(k => fill(k, ctx).replace(/\s+/g, ' ').trim()),
     seo: {
       title: `${cap(niche)}${inCity(city)} — ${brand || pack.cta.toLowerCase()}`.slice(0, 70),
-      description: conciseInput(details || mainOffer || fill(pack.sub, ctx), 160),
+      description: conciseInput(details || mainOffer || fallbackDescription, 160),
     },
     imageDirection: profile.image,
     imagePrompts: photoPlan(niche, profile.image, tier),
