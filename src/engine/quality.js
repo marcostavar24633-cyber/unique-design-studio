@@ -85,11 +85,16 @@ function seoFix(raw, kind) {
   let text = '';
   for (const s of [...new Set(sentences)]) {
     const next = text ? `${text} ${s}` : s;
-    if (next.length > SEO_DESC.max) break;
+    if (next.length > SEO_DESC.max) continue;
     text = next;
     if (text.length >= SEO_DESC.min) break;
   }
-  if (!text) text = clipWords(pageDescOf(p), SEO_DESC.max);
+  if (text.length < SEO_DESC.min) {
+    const candidates = [pageDescOf(p), ...sentences]
+      .filter(value => value && !/\[[^\]]*\]/.test(value))
+      .map(value => clipWords(value, SEO_DESC.max));
+    text = candidates.find(value => value.length >= SEO_DESC.min && value.length <= SEO_DESC.max) || text;
+  }
   // Предлагаем исправление, только если оно действительно укладывается в норму; иначе — ручная правка.
   const fits = text.length >= SEO_DESC.min && text.length <= SEO_DESC.max;
   return fits && text !== pageDescOf(p) ? { seoDescription: text } : null;
