@@ -1,5 +1,5 @@
 /* Библиотека шаблонов: графитовая тема студии. */
-:root{color-scheme:dark;--bg:#0d1416;--panel:#101b1e;--card:#162326;--field:#0e1013;--ink:#f3fbf9;--muted:#a1b9b9;--gold:#60e5cc;--gold-soft:#adf7e5;--line:rgba(96,229,204,.25);--ok:#8fcf9f;--err:#f0958a;--warn:#e8c26a}
+:root{color-scheme:dark;--bg:#10172b;--panel:#152042;--card:#192746;--field:#0e1013;--ink:#f4f6ff;--muted:#b6c3df;--gold:#93b6ff;--gold-soft:#d4e2ff;--line:rgba(147,182,255,.25);--ok:#8fcf9f;--err:#f0958a;--warn:#e8c26a}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:radial-gradient(ellipse at 70% 0%,#282116 0,transparent 38%),var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -9,7 +9,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:9px 14px;cursor:pointer}
 button:hover:not(:disabled){border-color:var(--gold)}
 button:disabled{opacity:.5;cursor:not-allowed}
-button.primary{background:linear-gradient(135deg,#82eed8,#47ceb9);color:#111;border-color:var(--gold);font-weight:700}
+button.primary{background:linear-gradient(135deg,#abc8ff,#739dff);color:#111;border-color:var(--gold);font-weight:700}
 button.danger{color:var(--err);border-color:rgba(240,149,138,.35)}
 button.icon{min-width:42px;padding:0;font-size:16px}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
@@ -40,9 +40,9 @@ main{max-width:1120px;margin:30px auto 80px;padding:0 18px}
 .mode input{margin-top:4px;accent-color:var(--gold)}
 .mode b{display:block}.mode small{color:var(--muted);font-size:12px}
 .mode-body{margin-top:14px}
-.chip,.tag{display:inline-block;padding:2px 8px;border-radius:20px;background:#17433e;color:var(--gold-soft);font-size:11px;white-space:nowrap}
+.chip,.tag{display:inline-block;padding:2px 8px;border-radius:20px;background:#253f82;color:var(--gold-soft);font-size:11px;white-space:nowrap}
 .chip--on{background:#17301f;color:var(--ok)}.chip--off{background:#2a2422;color:var(--muted)}
-.chip--auto{background:#17301f;color:var(--ok)}.chip--manual{background:#17433e;color:var(--gold-soft)}.chip--empty{background:#22252a;color:var(--muted)}
+.chip--auto{background:#17301f;color:var(--ok)}.chip--manual{background:#253f82;color:var(--gold-soft)}.chip--empty{background:#22252a;color:var(--muted)}
 .notice{margin:0 0 12px;padding:12px;border-left:3px solid var(--gold);background:#201b13;color:#d7c7a6;font-size:13px;border-radius:0 8px 8px 0}
 .notice--err{border-color:var(--err);background:#2a1917;color:#f3c4bd}
 details{border:1px solid var(--line);border-radius:12px;background:#111317;padding:0 14px;margin:10px 0}
@@ -55,7 +55,7 @@ details[open]{padding-bottom:12px}
 .progress__head{display:flex;justify-content:space-between;gap:10px;margin-bottom:8px}
 .progress__controls{display:flex;align-items:center;gap:10px}.progress__controls button{min-height:34px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-size:12px;cursor:pointer}.progress__controls button:hover{border-color:var(--gold)}
 .bar{height:8px;border-radius:8px;background:#22252a;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#47ceb9,#82eed8);transition:width .25s}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#739dff,#abc8ff);transition:width .25s}
 .progress__list{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
 .progress__list li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:13px;align-items:start}
 .progress__list b{overflow-wrap:anywhere;font-weight:600}.progress__list small{display:block;color:var(--muted)}
@@ -77,7 +77,7 @@ details[open]{padding-bottom:12px}
 .swatches i{width:22px;height:22px;border-radius:6px;border:1px solid rgba(255,255,255,.18)}
 .empty{grid-column:1/-1;padding:30px 20px;border:1px dashed var(--line);border-radius:13px;color:var(--muted);text-align:center}
 .empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
-dialog{width:min(100% - 24px,920px);max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line);border-radius:17px;background:#101b1e;color:var(--ink);overflow:hidden}
+dialog{width:min(100% - 24px,920px);max-height:calc(100dvh - 24px);padding:0;border:1px solid var(--line);border-radius:17px;background:#152042;color:var(--ink);overflow:hidden}
 dialog[open]{display:flex;flex-direction:column}
 dialog>form{display:flex;flex-direction:column;min-height:0;flex:1}
 dialog::backdrop{background:rgba(0,0,0,.68)}

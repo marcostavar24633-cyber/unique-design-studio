@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" fill="none">
 <defs>
  <linearGradient id="silk" x1="0%" y1="50%" x2="100%" y2="0%">
- <stop stop-color="#07798b" stop-opacity="0"/><stop offset=".35" stop-color="#31d7c3"/><stop offset=".6" stop-color="#a2ffe4"/><stop offset=".78" stop-color="#ffbb90"/><stop offset="1" stop-color="#ff705d"/></linearGradient>
+ <stop stop-color="#2642b0" stop-opacity="0"/><stop offset=".35" stop-color="#597aff"/><stop offset=".6" stop-color="#bbd6ff"/><stop offset=".78" stop-color="#ffda70"/><stop offset="1" stop-color="#ff9426"/></linearGradient>
  <path id="spark" fill="white" d="M0-12Q0 0 10 0Q0 0 0 12Q0 0-10 0Q0 0 0-12"/>
 </defs>
 <g stroke="url(#silk)" stroke-width=".92" opacity=".8">

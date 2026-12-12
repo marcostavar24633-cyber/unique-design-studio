@@ -18,7 +18,7 @@ export function makeIcon(size){
    const mark=v>=21 ? radius>=49 && radius<=324
      : (u>=2 && u<=13 && v>=4) || (u>=27 && u<=38 && v>=42-u);
    const star=Math.sqrt(Math.abs(u-21))+Math.sqrt(Math.abs(v-9))<=3;
-   const color=star?[255,175,134]:mark?[96,229,204]:[16,27,30];
+   const color=star?[255,180,56]:mark?[147,182,255]:[21,32,66];
    for(let i=0;i<3;i++)rgb[i]+=color[i]/4;
   }
   pixels.set(rgb,y*(size*3+1)+1+x*3);
