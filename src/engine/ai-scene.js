@@ -1,3 +1,4 @@
+import {graphicsDirection,graphicsDirectionPrompt} from './ai-graphics-director.js';
 import {validatePhysicalMaterial} from './ai-scene-physical-materials.js';
 import {sceneMaterialPreset,sceneMaterialNames} from './ai-scene-materials.js';
 const finite=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
@@ -18,10 +19,12 @@ export function validateScene(input){
  }
  return {valid:true,scene:{background:input.background,camera:[...input.camera],objects}};
 }
-export async function generateScene(brief,{request}={}){
+export async function generateScene(brief,{request,graphicsMode,deviceOptions}={}){
  try{
- const raw=await request('Design an original decorative 3D scene. Return JSON only: background hex, camera [x,y,z] within -20..20 and distance >=2, objects 1–24 with geometry box/sphere/torus/cone/cylinder/octahedron, position triple -10..10, rotation triple -7..7 radians, scale 0.1..5, color hex, roughness and metalness 0..1, or materialPreset one of '+sceneMaterialNames.join('/')+' (overrides roughness and metalness). Optional physical object: transmission, clearcoat, clearcoatRoughness, opacity 0..1, ior 1..2.5, thickness 0..2. No code, URLs or external assets. Data: '+JSON.stringify(brief));
+ const direction=graphicsMode===undefined?null:graphicsDirection(graphicsMode,deviceOptions);
+ const raw=await request('Design an original decorative 3D scene. Return JSON only: background hex, camera [x,y,z] within -20..20 and distance >=2, objects 1–24 with geometry box/sphere/torus/cone/cylinder/octahedron, position triple -10..10, rotation triple -7..7 radians, scale 0.1..5, color hex, roughness and metalness 0..1, or materialPreset one of '+sceneMaterialNames.join('/')+' (overrides roughness and metalness). Optional physical object: transmission, clearcoat, clearcoatRoughness, opacity 0..1, ior 1..2.5, thickness 0..2. No code, URLs or external assets. Data: '+JSON.stringify(brief)+(direction?'\n'+graphicsDirectionPrompt(graphicsMode,deviceOptions):''));
  const result=validateScene(typeof raw==='string'?JSON.parse(raw):raw);
+ if(direction&&result.valid&&result.scene.objects.length>direction.maxObjects)return {valid:false,scene:null,source:'unavailable'};
  return {...result,source:result.valid?'ai':'unavailable'};
  }catch{return {valid:false,scene:null,source:'unavailable'};}
 }
