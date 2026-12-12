@@ -47,9 +47,9 @@ function classify(node, info) {
   if (node.tag === 'header') return 'header';
   if (node.tag === 'footer') return 'footer';
   if (node.tag === 'nav') return 'header';
+  if (info.hasH1) return 'hero';
   const key = `${node.attrs.id || ''} ${classOf(node)}`.toLowerCase();
   for (const [type, re] of BLOCK_RULES) if (re.test(key)) return type;
-  if (info.hasH1) return 'hero';
   const heading = info.headingFull.toLowerCase();
   for (const [type, re] of BLOCK_RULES) if (type !== 'hero' && heading && re.test(heading)) return type;
   if (info.details >= 2) return 'faq';
@@ -187,8 +187,8 @@ function blockInfo(node, root) {
     headingFull: first ? textOf(first) : '',
     heading: first ? cut(textOf(first), 48) : '',
     textLength: textOf(node).length,
-    images: findAll(node, n => n.tag === 'img' || n.tag === 'picture').length,
-    video: Boolean(find(node, n => n.tag === 'video' || (n.tag === 'iframe' && /youtube|vimeo|rutube|vk\.com\/video/i.test(n.attrs.src || '')))),
+    images: (node.tag === 'img' ? 1 : 0) + findAll(node, n => n.tag === 'img').length,
+    video: node.tag === 'video' || Boolean(find(node, n => n.tag === 'video' || (n.tag === 'iframe' && /youtube|vimeo|rutube|vk\.com\/video/i.test(n.attrs.src || '')))),
     bgImage: /background(-image)?:[^;]*url\(/i.test(node.attrs.style || '') || Boolean(find(node, n => /background(-image)?:[^;]*url\(/i.test(n.attrs.style || ''))),
     details: findAll(node, 'details').length,
     forms: findAll(node, 'form').concat(node.tag === 'form' ? [node] : []).map(f => formInfo(f, root)),
@@ -233,7 +233,7 @@ function resolveVars(value, vars, depth = 0) {
   return resolveVars(value.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*(?:\([^()]*\))?[^()]*))?\)/g, (m, name, fallback) => vars[name] ?? fallback ?? ''), vars, depth + 1);
 }
 /** Все непрозрачные цвета из значения CSS → #rrggbb. */
-function colorsIn(value, vars) {
+export function colorsIn(value, vars = {}) {
   const v = resolveVars(String(value), vars).toLowerCase();
   const out = [];
   for (const m of v.matchAll(/#([0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/g)) {
@@ -250,9 +250,11 @@ function colorsIn(value, vars) {
     out.push('#' + p.slice(0, 3).map(hex2).join(''));
   }
   for (const m of v.matchAll(/hsla?\(([^)]+)\)/g)) {
-    const p = m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat);
+    const tokens = m[1].split(/[\s,/]+/).filter(Boolean);
+    const p = tokens.map(parseFloat);
     if (p.length < 3 || p.slice(0, 3).some(Number.isNaN)) continue;
-    if (p[3] != null && p[3] < 0.5) continue;
+    const alpha = tokens[3]?.endsWith('%') ? p[3] / 100 : (p[3] ?? 1);
+    if (!Number.isFinite(alpha) || alpha < 0.5) continue;
     out.push(hslToHex(p[0], p[1], p[2]));
   }
   for (const [name, hex] of Object.entries(NAMED)) if (new RegExp(`(^|[\\s,(])${name}($|[\\s,;)])`).test(v)) out.push(hex);
@@ -271,9 +273,9 @@ function toPx(value) {
 }
 
 const ICON_FONT = /icon|awesome|glyph|material symbols|material icons|swiper|slick|fancybox|bootstrap-icons|remixicon/i;
-function fontKind(stack) {
+export function fontKind(stack) {
   const s = stack.toLowerCase();
-  const name = s.split(',')[0];
+  const name = s.split(',')[0].trim().replace(/^['"]|['"]$/g, '');
   if (/mono|courier|consolas|menlo|code/.test(name)) return 'моноширинный';
   if (/condensed|narrow|oswald|bebas|din\b|impact|anton|league gothic/.test(name)) return 'узкий гротеск';
   if (/rounded|nunito|quicksand|comfortaa|varela|fredoka/.test(name)) return 'округлый гротеск';
@@ -500,7 +502,7 @@ export function analyzePage(input = {}) {
   if (rawHtml.length > MAX_HTML) warnings.push(`HTML обрезан до безопасного лимита ${MAX_HTML.toLocaleString('ru-RU')} символов.`);
 
   const resolve = href => { try { return new URL(href, url || undefined).href; } catch { return ''; } };
-  const stylesheets = findAll(root, n => n.tag === 'link' && /stylesheet/i.test(n.attrs.rel || '') && n.attrs.href).map(n => resolve(n.attrs.href)).filter(u => /^https?:/i.test(u) && !FONT_HOST.test(u));
+  const stylesheets = findAll(root, n => n.tag === 'link' && /(?:^|\s)stylesheet(?:\s|$)/i.test(n.attrs.rel || '') && n.attrs.href).map(n => resolve(n.attrs.href)).filter(u => /^https?:/i.test(u) && !FONT_HOST.test(u));
   cssLoaded = Math.min(cssLoaded, stylesheets.length);
   const inlineCss = findAll(root, 'style').map(s => (s.children[0] || {}).text || '').join('\n');
   const inlineStyles = all.map(n => n.attrs.style).filter(Boolean);
@@ -823,7 +825,7 @@ export function buildProfile(pages) {
 export function stylesheetLinks(html, url) {
   const root = parseHtml(html);
   const out = [];
-  for (const n of findAll(root, n => n.tag === 'link' && /stylesheet/i.test(n.attrs.rel || '') && n.attrs.href)) {
+  for (const n of findAll(root, n => n.tag === 'link' && /(?:^|\s)stylesheet(?:\s|$)/i.test(n.attrs.rel || '') && n.attrs.href)) {
     try { const u = new URL(n.attrs.href, url).href; if (/^https?:/i.test(u) && !FONT_HOST.test(u) && !out.includes(u)) out.push(u); } catch { /* некорректная ссылка */ }
   }
   return out;
