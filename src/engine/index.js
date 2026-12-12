@@ -150,3 +150,5 @@ export { createSceneHistory } from './ai-scene-history.js';
 export { selectSceneObject, nudgeSelectedObject, sceneEditorKeyAction, createScenePointerController } from './ai-scene-interaction.js';
 export { getSelectedObjectProperties, updateSelectedObjectProperty, createPropertyControlModel } from './ai-scene-properties.js';
 export { mountInteractiveScene } from './ai-scene-interactive.js';
+
+export { applySceneGizmo, sceneGizmoModel } from './ai-scene-gizmos.js';
