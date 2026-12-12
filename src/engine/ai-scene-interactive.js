@@ -2,9 +2,10 @@ import {validateScene} from './ai-scene.js';
 export function mountInteractiveScene(container,input,{THREE,OrbitControls}={}){
  const checked=validateScene(input);
  if(!checked.valid||!container||!THREE||!OrbitControls)return null;
- let renderer,controls,observer;
+ let renderer,controls,observer,disposed=false;
  const geometries=[],materials=[];
- const dispose=()=>{observer?.disconnect();renderer?.setAnimationLoop(null);controls?.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());renderer?.dispose();renderer?.domElement.remove();};
+ const dispose=()=>{if(disposed)return;disposed=true;observer?.disconnect();renderer?.setAnimationLoop(null);controls?.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());renderer?.dispose();renderer?.domElement.removeEventListener('webglcontextlost',onLost);renderer?.domElement.remove();};
+ const onLost=event=>{event.preventDefault();dispose();};
  try{
  const data=checked.scene,scene=new THREE.Scene();
  scene.background=new THREE.Color(data.background);
@@ -21,9 +22,11 @@ export function mountInteractiveScene(container,input,{THREE,OrbitControls}={}){
  scene.add(new THREE.HemisphereLight(0xffffff,0x444444,2));
  const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(5,8,6);scene.add(light);
  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=false;controls.enablePan=false;controls.minDistance=2;controls.maxDistance=40;
- const render=()=>renderer.render(scene,camera);
- const resize=()=>{const w=Math.max(1,container.clientWidth),h=Math.max(1,container.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);render();};
+ const render=()=>{if(!disposed)renderer.render(scene,camera);};
+ const resize=()=>{if(disposed)return;const w=Math.max(1,container.clientWidth),h=Math.max(1,container.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);render();};
  controls.addEventListener('change',render);
+ renderer.domElement.addEventListener('webglcontextlost',onLost);
+ renderer.domElement.setAttribute('aria-label','Interactive decorative 3D scene');
  container.appendChild(renderer.domElement);
  observer=new ResizeObserver(resize);observer.observe(container);resize();
  return {dispose};
