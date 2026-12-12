@@ -2904,11 +2904,17 @@ function generatedAlt(slot, project) {
   return place;
 }
 async function generateProjectImages(endpoint, expectedProjectId, onProgress = () => {}) {
+  const assertCurrentProject = () => {
+    if (state.raw.id !== expectedProjectId) throw new Error('Проект изменён во время генерации. Фото не добавлены в другой проект.');
+  };
+  assertCurrentProject();
+  const generationProject = result.project;
+  const generationConcept = result.concept;
   const parsedEndpoint = new URL(endpoint, location.href);
   if (!/\/api\/generate-landing\/?$/i.test(parsedEndpoint.pathname)) throw new Error('В адресе AI-сервера должен быть путь /api/generate-landing.');
   parsedEndpoint.pathname = parsedEndpoint.pathname.replace(/\/api\/generate-landing\/?$/i, '/api/generate-image');
   const imageEndpoint = parsedEndpoint.toString();
-  const slots = imageSlots(result.project, result.concept).slots;
+  const slots = imageSlots(generationProject, generationConcept).slots;
   const rowSnapshot = new Map(['services', 'cases', 'gallery'].map(key => [key, JSON.stringify(state.raw[key] || [])]));
   const changedCollections = new Set();
   const hero = slots.find(slot => slot.id === 'hero');
@@ -2927,26 +2933,28 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
     const photoAnalysis = currentAnalysis() || {};
     const photoPrompts = Array.isArray(photoAnalysis.imagePrompts) ? photoAnalysis.imagePrompts.slice(0, 5) : [];
     const caseDetails = targets.filter(slot => slot.role === 'case').map(slot => `${slot.label}: ${slot.subject}`);
-    const photoDetails = [result.project.mainOffer || result.project.description, ...photoPrompts, ...caseDetails]
+    const photoDetails = [generationProject.mainOffer || generationProject.description, ...photoPrompts, ...caseDetails]
       .filter(Boolean).join('\n').slice(0, 600);
     const hintsResponse = await fetch(hintsEndpoint.toString(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      niche: result.project.niche || '', details: photoDetails,
+      niche: generationProject.niche || '', details: photoDetails,
       items: targets.filter(slot => slot.role === 'service' || slot.role === 'case').map(slot => slot.label),
     }) });
     const hintsPayload = await hintsResponse.json().catch(() => ({}));
     if (hintsResponse.ok && hintsPayload.hints) visualHints = hintsPayload.hints;
   } catch { /* остаются словарь ниш и транслит */ }
-  const photoProject = visualHints ? { ...result.project, visualHints } : result.project;
+  assertCurrentProject();
+  const photoProject = visualHints ? { ...generationProject, visualHints } : generationProject;
   let generated = 0, failed = 0, lastImageError = '', done = 0;
   // FLUX.2 klein реалистичнее, но тратит 10–15 с на кадр: 15 кадров подряд шли бы ~3 минуты.
   // Кадры запрашиваются по IMAGE_CONCURRENCY одновременно и сжимаются сразу; в проект записываются по порядку.
   const fetchSlotImage = async slot => {
     // Генератор (FLUX) понимает только английский: сюжет, обстановка и блюда переводятся по профилю ниши.
-    const prompt = photoPrompt(slot, photoProject, result.concept.visualSystem.graphicDirection); // photoPrompt preserves managed instructions within the Worker 2,000-character limit.
+    const prompt = photoPrompt(slot, photoProject, generationConcept.visualSystem.graphicDirection); // photoPrompt preserves managed instructions within the Worker 2,000-character limit.
     const imageStarted = Date.now();
     let response, payload;
     // Вторая попытка: Workers AI иногда отвечает временной ошибкой за секунду (живой прогон 20.11.2026).
     for (let attempt = 0; attempt < 2; attempt++) {
+      assertCurrentProject();
       try {
         response = await fetch(imageEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, aspect: slot.aspect }) });
         payload = await response.json().catch(() => ({}));
@@ -2970,13 +2978,14 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
   };
   const fetched = new Array(targets.length);
   let nextSlot = 0;
-  const worker = async () => { while (nextSlot < targets.length) { const index = nextSlot++; try { fetched[index] = await fetchSlotImage(targets[index]); } catch (error) { fetched[index] = { error: error.message || 'Ошибка обработки изображения' }; } } };
+  const worker = async () => { while (nextSlot < targets.length && state.raw.id === expectedProjectId) { const index = nextSlot++; try { fetched[index] = await fetchSlotImage(targets[index]); } catch (error) { fetched[index] = { error: error.message || 'Ошибка обработки изображения' }; } } };
   await Promise.all(Array.from({ length: Math.min(IMAGE_CONCURRENCY, targets.length) }, worker));
+  assertCurrentProject();
   const usedSources = new Set(collectImageAssets().map(asset => asset.src).filter(Boolean));
   for (const [key, snapshot] of rowSnapshot) if (JSON.stringify(state.raw[key] || []) !== snapshot) changedCollections.add(key);
   for (let index = 0; index < targets.length; index++) {
     const slot = targets[index];
-    const alt = generatedAlt(slot, result.project);
+    const alt = generatedAlt(slot, generationProject);
     const outcome = fetched[index];
     // Один неудачный кадр не обрывает остальные: его можно перегенерировать или загрузить своё фото.
     if (!outcome?.data) { failed++; lastImageError = outcome?.error || lastImageError; continue; }
