@@ -470,3 +470,17 @@ test('явно заданный heroAlt сохраняет приоритет н
   assert.ok(result.html.includes('alt="Стол из натурального дуба" fetchpriority="high"'));
 });
 
+
+
+test('аудит выявляет недоступные имена, небезопасные внешние вкладки и скачки заголовков',()=>{
+ const base=generate(full);
+ const broken=base.html
+  .replace(/<a([^>]*)>([\\s\\S]*?)<\\/a>/i,'<a$1><svg aria-hidden="true"></svg></a>')
+  .replace(/<button([^>]*)>/i,'<button$1 aria-label="">')
+  .replace(/target="_blank"/g,'target="_blank" rel="noreferrer"')
+  .replace('<h2','<h3');
+ const ids=auditSite(broken,base.concept,full).warnings.map(x=>x.id);
+ assert.ok(ids.includes('interactive-names'));
+ assert.ok(ids.includes('external-target-rel'));
+ assert.ok(ids.includes('heading-order'));
+});
