@@ -35,3 +35,22 @@ test('unsafe image URL is rejected',()=>{
  input.sections[0].elements[0].role='image';
  assert.throws(()=>renderAiComposition(input,{title:{src:'javascript:alert(1)'}}),/Invalid image URL/);
 });
+
+test('AI section contrast rejects unreadable colors and accepts dark sections',()=>{
+ const input=structuredClone(composition);
+ input.sections[0].style={background:'#ffffff',foreground:'#eeeeee'};
+ assert.equal(validateAiComposition(input).valid,false);
+ input.sections[0].style={background:'#111111',foreground:'#ffffff'};
+ assert.equal(validateAiComposition(input).valid,true);
+});
+test('AI layout rejects grid overlap and duplicate mobile order',()=>{
+ const input=structuredClone(composition);
+ const second={...input.sections[0].elements[0],mobileOrder:2};
+ input.sections[0].elements.push(second);
+ assert.equal(validateAiComposition(input).valid,false);
+ second.row=2;
+ second.mobileOrder=1;
+ assert.equal(validateAiComposition(input).valid,false);
+ second.mobileOrder=2;
+ assert.equal(validateAiComposition(input).valid,true);
+});
