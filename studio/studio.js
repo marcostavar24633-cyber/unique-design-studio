@@ -3007,11 +3007,17 @@ function generatedAlt(slot, project) {
   return place;
 }
 async function generateProjectImages(endpoint, expectedProjectId, onProgress = () => {}) {
+  const assertCurrentProject = () => {
+    if (state.raw.id !== expectedProjectId) throw new Error('Проект изменён во время генерации. Фото не добавлены в другой проект.');
+  };
+  assertCurrentProject();
+  const generationProject = result.project;
+  const generationConcept = result.concept;
   const parsedEndpoint = new URL(endpoint, location.href);
   if (!/\/api\/generate-landing\/?$/i.test(parsedEndpoint.pathname)) throw new Error('В адресе AI-сервера должен быть путь /api/generate-landing.');
   parsedEndpoint.pathname = parsedEndpoint.pathname.replace(/\/api\/generate-landing\/?$/i, '/api/generate-image');
   const imageEndpoint = parsedEndpoint.toString();
-  const slots = imageSlots(result.project, result.concept).slots;
+  const slots = imageSlots(generationProject, generationConcept).slots;
   const rowSnapshot = new Map(['services', 'cases', 'gallery'].map(key => [key, JSON.stringify(state.raw[key] || [])]));
   const changedCollections = new Set();
   const hero = slots.find(slot => slot.id === 'hero');
@@ -3030,30 +3036,33 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
     const photoAnalysis = currentAnalysis() || {};
     const photoPrompts = Array.isArray(photoAnalysis.imagePrompts) ? photoAnalysis.imagePrompts.slice(0, 5) : [];
     const caseDetails = targets.filter(slot => slot.role === 'case').map(slot => `${slot.label}: ${slot.subject}`);
-    const photoDetails = [result.project.mainOffer || result.project.description, ...photoPrompts, ...caseDetails]
+    const photoDetails = [generationProject.mainOffer || generationProject.description, ...photoPrompts, ...caseDetails]
       .filter(Boolean).join('\n').slice(0, 600);
     const hintsResponse = await fetch(hintsEndpoint.toString(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      niche: result.project.niche || '', details: photoDetails,
+      niche: generationProject.niche || '', details: photoDetails,
       items: targets.filter(slot => slot.role === 'service' || slot.role === 'case').map(slot => slot.label),
     }) });
     const hintsPayload = await hintsResponse.json().catch(() => ({}));
     if (hintsResponse.ok && hintsPayload.hints) visualHints = hintsPayload.hints;
   } catch { /* остаются словарь ниш и транслит */ }
-  const photoProject = visualHints ? { ...result.project, visualHints } : result.project;
+  assertCurrentProject();
+  const photoProject = visualHints ? { ...generationProject, visualHints } : generationProject;
   let generated = 0, failed = 0, lastImageError = '', done = 0;
   // FLUX.2 klein реалистичнее, но тратит 10–15 с на кадр: 15 кадров подряд шли бы ~3 минуты.
   // Кадры запрашиваются по IMAGE_CONCURRENCY одновременно и сжимаются сразу; в проект записываются по порядку.
   const fetchSlotImage = async slot => {
     // Генератор (FLUX) понимает только английский: сюжет, обстановка и блюда переводятся по профилю ниши.
-    const prompt = photoPrompt(slot, photoProject, result.concept.visualSystem.graphicDirection); // photoPrompt preserves managed instructions within the Worker 2,000-character limit.
+    const prompt = photoPrompt(slot, photoProject, generationConcept.visualSystem.graphicDirection); // photoPrompt preserves managed instructions within the Worker 2,000-character limit.
     const imageStarted = Date.now();
     let response, payload;
     // Вторая попытка: Workers AI иногда отвечает временной ошибкой за секунду (живой прогон 20.11.2026).
     for (let attempt = 0; attempt < 2; attempt++) {
+      assertCurrentProject();
       try {
         response = await fetch(imageEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, aspect: slot.aspect }) });
         payload = await response.json().catch(() => ({}));
       } catch (error) { response = null; payload = { error: 'сеть: ' + error.message }; }
+      assertCurrentProject();
       if (response?.ok && payload.image) break;
       if (response && response.status < 500 && response.status !== 429) break;
       if (attempt === 0) {
@@ -3073,13 +3082,20 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
   };
   const fetched = new Array(targets.length);
   let nextSlot = 0;
-  const worker = async () => { while (nextSlot < targets.length) { const index = nextSlot++; try { fetched[index] = await fetchSlotImage(targets[index]); } catch (error) { fetched[index] = { error: error.message || 'Ошибка обработки изображения' }; } } };
+  const worker = async () => {
+    while (nextSlot < targets.length && state.raw.id === expectedProjectId) {
+      const index = nextSlot++;
+      try { fetched[index] = await fetchSlotImage(targets[index]); }
+      catch (error) { fetched[index] = { error: error.message || 'Ошибка обработки изображения' }; }
+    }
+  };
   await Promise.all(Array.from({ length: Math.min(IMAGE_CONCURRENCY, targets.length) }, worker));
+  assertCurrentProject();
   const usedSources = new Set(collectImageAssets().map(asset => asset.src).filter(Boolean));
   for (const [key, snapshot] of rowSnapshot) if (JSON.stringify(state.raw[key] || []) !== snapshot) changedCollections.add(key);
   for (let index = 0; index < targets.length; index++) {
     const slot = targets[index];
-    const alt = generatedAlt(slot, result.project);
+    const alt = generatedAlt(slot, generationProject);
     const outcome = fetched[index];
     // Один неудачный кадр не обрывает остальные: его можно перегенерировать или загрузить своё фото.
     if (!outcome?.data) { failed++; lastImageError = outcome?.error || lastImageError; continue; }
@@ -3216,6 +3232,13 @@ function swapIndexedEntries(bucket, from, to) {
   const b = Object.prototype.hasOwnProperty.call(bucket, to) ? bucket[to] : undefined;
   if (b === undefined) delete bucket[from]; else bucket[from] = b;
   if (a === undefined) delete bucket[to]; else bucket[to] = a;
+}
+function removeIndexedEntry(bucket, index) {
+  if (!bucket || typeof bucket !== 'object' || !Number.isInteger(index) || index < 0) return;
+  if (Array.isArray(bucket)) { bucket.splice(index, 1); return; }
+  const entries = Object.entries(bucket).filter(([key]) => /^(0|[1-9]\d*)$/.test(key));
+  for (const [key] of entries) if (Number(key) >= index) delete bucket[key];
+  for (const [key, value] of entries) if (Number(key) > index) bucket[Number(key) - 1] = value;
 }
 function reorderIndexedEntries(bucket, from, to) {
   if (!bucket || typeof bucket !== 'object' || from === to) return;
@@ -4243,14 +4266,10 @@ $('#form').addEventListener('click', e => {
   else if (kind === 'gallery-mobile' || kind === 'service-mobile') { const idx = Number(index); const key = kind === 'gallery-mobile' ? 'gallery' : 'services'; if (state.raw.imageArtDirection?.mobileSources?.[key]) delete state.raw.imageArtDirection.mobileSources[key][idx]; }
   if (kind === 'gallery') {
     const idx = Number(index);
+    if (!Array.isArray(state.raw.gallery) || !Number.isInteger(idx) || idx < 0 || idx >= state.raw.gallery.length) return;
     state.raw.gallery.splice(idx, 1);
-    const mobileGallery = state.raw.imageArtDirection?.mobileSources?.gallery;
-    if (Array.isArray(mobileGallery)) mobileGallery.splice(idx, 1);
-    else if (mobileGallery && typeof mobileGallery === 'object') {
-      const entries = Object.entries(mobileGallery).filter(([key]) => /^\\d+$/.test(key));
-      for (const [key] of entries) delete mobileGallery[key];
-      for (const [key, value] of entries) if (Number(key) > idx) mobileGallery[Number(key) - 1] = value;
-    }
+    removeIndexedEntry(state.raw.imageArtDirection?.gallery, idx);
+    removeIndexedEntry(state.raw.imageArtDirection?.mobileSources?.gallery, idx);
   }
   if (kind === 'service') {
     const idx = Number(index);
@@ -4942,7 +4961,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    if (!currentDraft(draft)) return;
    cards.replaceChildren();
    compare.disabled = true;
-   directionStatus.textContent = 'Проверяем варианты на четырёх ширинах…';
+   directionStatus.textContent = 'Проверяем варианты на экранах от 320 до 1440 px…';
    try {
      const options = directions(draft.composition, result.project.niche);
      const active = () => currentDraft(draft) && !dirtyCopy;

@@ -3,7 +3,7 @@ import { validateAiComposition } from '../src/engine/ai-composition.js';
 import { renderAiComposition } from '../src/engine/ai-composition-render.js';
 import { renderEnrichment } from '../src/engine/ai-enrichment-render.js';
 
-export const widths = [320, 390, 768, 1280];
+export const widths = [320, 375, 390, 768, 1024, 1280, 1440];
 
 export function renderDraft(draft) {
   const base = renderAiComposition(draft.composition, draft.content);

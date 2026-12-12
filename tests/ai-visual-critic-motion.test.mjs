@@ -11,3 +11,8 @@ test('reduced-motion violations remove points and block passing',()=>{
  assert.equal(result.scores.motion,0);assert.equal(result.passed,false);assert.equal(result.issues[0].severity,'high');
 });
 test('unavailable audit cannot change review',()=>assert.equal(applyMotionAudit(review,{method:'unknown'}),review));
+test('incomplete motion evidence cannot award points', () => {
+ for (const reducedMotionViolations of [undefined, null, {}, [false], ['']]) {
+  assert.equal(applyMotionAudit(review, {method:'computed-style', reducedMotionViolations}), review);
+ }
+});

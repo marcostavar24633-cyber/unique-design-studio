@@ -177,7 +177,9 @@ export function normalizeProject(raw = {}) {
     .map((g, index) => {
       const src = safeUrl(g.src, { image: true });
       const base = slugify(str(g.id) || `gallery-${hash(src || `${g.caption || ''}:${index}`).toString(36)}`);
-      return { id: uniqueItemId(base, galleryIds, `gallery-${index + 1}`), src, alt: str(g.alt), caption: str(g.caption) };
+      const dimension = value => typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 100000 ? value : null;
+      const width = dimension(g.width), height = dimension(g.height);
+      return { id: uniqueItemId(base, galleryIds, `gallery-${index + 1}`), src, alt: str(g.alt), caption: str(g.caption), ...(width && height ? { width, height } : {}) };
     }).filter(g => g.src);
   const img = raw.images && typeof raw.images === 'object' ? raw.images : {};
   const contactKeys = ['phone', 'email', 'address', 'hours', 'telegram', 'max'];
