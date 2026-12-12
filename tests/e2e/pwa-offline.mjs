@@ -13,6 +13,7 @@ const manifest = readFileSync(resolve(dist,'studio/pwa-assets.js'),'utf8');
 const worker = readFileSync(resolve(dist,'studio/sw.js'),'utf8');
 assert.ok(worker.includes(manifest));
 let previous = true;
+let newerDocument = false;
 let originUnavailable=false;
 const server=createServer((req,res)=>{
  if (originUnavailable) { res.destroy(); return; }
@@ -29,7 +30,11 @@ const server=createServer((req,res)=>{
     res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'max-age=86400'});
     return res.end(manifest.replace(/"([a-f0-9]{24})"/,'"previous"'));
   }
-  res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'});res.end(readFileSync(file));
+  res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'});
+  if (newerDocument && pathname === '/studio/index.html') {
+    return res.end(readFileSync(file,'utf8').replace('</head>','<meta name="test-new-shell" content="new"></head>'));
+  }
+  res.end(readFileSync(file));
  }catch{res.writeHead(404);res.end();}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -90,6 +95,9 @@ try{
  await page.evaluate(() => window.dispatchEvent(new Event('online')));
  await page.locator('#network-offline').waitFor({state:'hidden'});
  assert.ok(await page.evaluate(async () => (await caches.keys()).includes('uds-shell-previous')));
+ newerDocument = true;
+ await page.reload({waitUntil:'domcontentloaded'});
+ assert.equal(await page.locator('meta[name="test-new-shell"]').count(),0,'active shell must not mix revisions');
  previous = false;
  await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
  await page.waitForSelector('#pwa-update',{state:'attached'});
@@ -97,6 +105,8 @@ try{
  const reopened = await context.newPage();
  await reopened.goto(base+'/studio/');
  await reopened.waitForFunction(async () => !(await caches.keys()).includes('uds-shell-previous'));
+ await reopened.reload({waitUntil:'domcontentloaded'});
+ assert.equal(await reopened.locator('meta[name="test-new-shell"]').count(),1,'new shell is served after activation');
  await reopened.waitForFunction(()=>document.querySelector('#form [data-path="brand"]')?.value==='OFFLINE E2E');
  assert.equal(await reopened.locator('#dashboard').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(13, 20, 22)');
  await context.close();

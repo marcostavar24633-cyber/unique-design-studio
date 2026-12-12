@@ -26,10 +26,10 @@ self.addEventListener('fetch', event => {
   if (!allowed.has(key) || (navigation && url.href !== home && url.href !== index && url.href !== sceneEditor)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    if (!navigation) {
-      const hit = await cache.match(key);
-      if (hit) return hit;
-    }
+    // Keep HTML and its assets on the same installed build until activation.
+    // Network-first HTML can mix a new document with old cached JavaScript.
+    const hit = await cache.match(key);
+    if (hit) return hit;
     try { return await fetch(request); }
     catch { return (await cache.match(key)) || (navigation && await cache.match(offline)) || Response.error(); }
   })());
