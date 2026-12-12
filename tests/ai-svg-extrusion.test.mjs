@@ -18,3 +18,5 @@ test('bevel is bounded and crossing contours are rejected',()=>{
  assert.equal(createPolygonExtrusion(THREE,p,.1,{bevel:.08}),null);
  assert.equal(createPolygonExtrusion(THREE,[[0,0],[3,3],[0,3],[2,0]]),null);
 });
+
+test('extrusion rejects crossings and bounds bevel',()=>{const p=[[0,0],[100,0],[100,50],[0,50]];assert.equal(createPolygonExtrusion(THREE,p,.3,.04).options.bevelEnabled,true);assert.equal(createPolygonExtrusion(THREE,p,.1,.08),null);assert.equal(createPolygonExtrusion(THREE,[[0,0],[3,3],[0,3],[2,0]]),null);});
