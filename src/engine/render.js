@@ -1,3 +1,4 @@
+import { computedGeometryCss } from './computed-geometry.js';
 // Генерация самодостаточной HTML-страницы по проекту и его концепции.
 import { CORE_CSS } from './core-css.js';
 import { ADV_CSS, BASE_CSS, BUTTON_CSS, HERO_CSS, ITEMS_CSS, NAV_CSS, PROC_CSS, tokensCss } from './css.js';
@@ -637,7 +638,7 @@ const siteRevealActive = vs => siteMotionActive(vs) || Boolean(vs.variety?.revea
 
 const siteMotionCss = (vs, hasHeroBackground) => siteMotionActive(vs) ? `@media(prefers-reduced-motion:no-preference){.ds-section[data-motion-section],.foot[data-motion-section]{transition:box-shadow 900ms cubic-bezier(.2,.7,.2,1)}.ds-section.is-motion-active,.hero.is-motion-active,.foot.is-motion-active{box-shadow:inset 0 1px 0 color-mix(in srgb,var(--ds-accent) 14%,transparent),inset 0 40px 100px -90px color-mix(in srgb,var(--ds-accent) 16%,transparent)}.uds-reading-progress{position:fixed;inset:0 0 auto;height:2px;z-index:100;transform-origin:left center;transform:scaleX(var(--m-p,0));background:linear-gradient(90deg,color-mix(in srgb,var(--ds-accent) 72%,transparent),var(--ds-accent));pointer-events:none;opacity:.78}.hero__bg img,${hasHeroBackground ? '.hero__photo-bg img,' : ''}.item__media img,.gallery img{translate:0 var(--uds-photo-shift,0px);scale:1.025;transition:translate 700ms cubic-bezier(.2,.7,.2,1),scale 900ms cubic-bezier(.2,.7,.2,1)}.uds-photo-parallax{will-change:translate}.item,.ds-card,.uds-pricing-card,.uds-case,.uds-team-card,.uds-testimonial{transition:translate 450ms cubic-bezier(.2,.7,.2,1),box-shadow 450ms cubic-bezier(.2,.7,.2,1)}}@media(prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine){.item:hover,.ds-card:hover,.uds-pricing-card:hover,.uds-case:hover,.uds-team-card:hover,.uds-testimonial:hover{translate:0 -3px;box-shadow:0 18px 46px color-mix(in srgb,var(--ds-text) 11%,transparent)}}` : '';
 
-export function renderCss(concept, scene = null, identity = null, project = {}) {
+export function renderCss(concept, scene = null, identity = null, project = {}, geometry = '') {
   const vs = concept.visualSystem;
   const used = concept.homepage.sectionOrder;
   const speedMs = (key, fallback) => Math.round(fallback * 100 / Math.min(200, Math.max(50, Number(project?.[key]) || 100)));
@@ -673,6 +674,7 @@ export function renderCss(concept, scene = null, identity = null, project = {}) 
     vs.typography2 ? typeStyleCss(vs.typography2.typeStyle) + textAnimationCss(vs.typography2.textAnimation) + buttonAnimationCss(compatibleButtonAnimation(vs)) : '',
     motionSpeedCss,
     '.ds-button{border-radius:999px!important}',
+    geometry,
     TEXT_FIT_CSS,
   ].join('\n').replace(/\n\s*/g, '');
 }
@@ -739,7 +741,7 @@ ${desc ? `<meta property="og:description" content="${esc(desc)}">` : ''}
 ${shareImage ? `<meta property="og:image" content="${esc(shareImage)}">` : ''}
 <meta name="theme-color" content="${vs.palette.bg}">
 <meta name="generator" content="Unique Design Studio">
-${fontLinks(visualIdentity ? visualIdentityFonts(visualIdentity) : vs.typography.webFonts)}<style>${renderCss(concept, scene, visualIdentity, project.passthrough)}</style>
+${fontLinks(visualIdentity ? visualIdentityFonts(visualIdentity) : vs.typography.webFonts)}<style>${renderCss(concept, scene, visualIdentity, project.passthrough, computedGeometryCss(project,vs))}</style>
 ${jsonLd(c)}
 </head>
 <body id="top" class="arch-${vs.archetype} nav-${vs.nav} section-layout-${vs.sectionLayout || 'editorial'}">

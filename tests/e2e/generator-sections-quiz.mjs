@@ -83,6 +83,26 @@ try {
   await site.evaluate(form => form.requestSubmit());
   assert.equal(await site.locator('[data-uds-quiz-result]').isVisible(), true, 'квиз показывает результат без внешнего сервиса');
   assert.ok((await site.locator('[data-uds-quiz-result]').innerText()).length > 10);
+  // Check standalone HTML, including the narrowest screens and a long description.
+  const cards = Array.from({length:6},(_,i)=>['Позиция '+(i+1),'Подробное описание','250 ₽']);
+  cards[4][1] = 'Подробное описание '.repeat(4);
+  const generated = generate({geometryVersion:1,brand:'Маяк',niche:'кофейня',title:'Меню',
+    cta:'Посмотреть меню',ctaUrl:'#items',services:cards});
+  await publishedPreview.setContent(generated.html,{waitUntil:'domcontentloaded'});
+  for (const width of [320,375,768,1280]) {
+    await publishedPreview.setViewportSize({width,height:800});
+    const result = await publishedPreview.evaluate(()=>{
+      const list = document.querySelector('#items .items');
+      const boxes = [...list.querySelectorAll('.item')].map(el=>el.getBoundingClientRect());
+      return {overflow:document.documentElement.scrollWidth-innerWidth,
+        fraction:boxes[4].width/list.clientWidth,first:boxes[0].width/list.clientWidth,
+        button:document.querySelector('main [data-cta=primary]')?.getBoundingClientRect().height};
+    });
+    assert.ok(result.overflow<=1,'horizontal overflow at '+width);
+    assert.ok(result.button>=44,'small primary action at '+width);
+    if(width<=375) assert.ok(result.fraction>0.95,'long text needs a full row');
+    if(width===375) assert.ok(result.first<0.6,'short entries should share a row in this design');
+  }
   await publishedPreview.close();
   assert.deepEqual(errors, [], 'в редакторе не должно быть ошибок JavaScript');
   console.log('Generator sections and optional quiz E2E passed.');
