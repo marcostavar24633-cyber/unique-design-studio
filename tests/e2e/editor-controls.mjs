@@ -357,6 +357,7 @@ try {
   const beforePhotoStyle = await currentFrameSource();
   await page.selectOption('#canvas-element-style', 'polaroid');
   await waitForFrameSourceChange(beforePhotoStyle);
+  await addedImage.locator('[data-uds-canvas-style="polaroid"]').waitFor({ state: "attached" });
   check(await addedImage.locator('[data-uds-canvas-style="polaroid"]').count() === 1, 'стиль фото «Полароид» не сохранился на выбранном элементе');
   const rectangleImageStyle = await addedImage.locator('img').evaluate(node => ({ radius: getComputedStyle(node).borderRadius, fit: getComputedStyle(node).objectFit }));
   check(rectangleImageStyle.radius !== '50%' && rectangleImageStyle.fit === 'cover', `фото должно оставаться прямоугольным со скруглением: ${JSON.stringify(rectangleImageStyle)}`);
@@ -597,6 +598,12 @@ try {
   await page.getByText('Композиция обновлена. Основной проект не изменён.',{exact:true}).waitFor();
   check((await aiFrame.getAttribute('srcdoc')).includes('#eeeeee'),'AI editor did not apply background');
   check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'AI editor modified main project');
+  const [aiDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button',{name:'Скачать ИИ-сайт (HTML)',exact:true}).click()
+  ]);
+  const aiHtml = readFileSync(await aiDownload.path(),'utf8');
+  check(aiHtml.includes('<title>Версия после изменений E2E</title>') && aiHtml.includes('#eeeeee'), 'AI HTML lost title or edited style');
   await page.unroute('https://example.test/api/generate-landing');
   await page.click('#ptab-editor');
 

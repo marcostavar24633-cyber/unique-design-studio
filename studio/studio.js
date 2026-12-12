@@ -4745,7 +4745,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      const base=renderAiComposition(draft.composition,draft.content);
      const rendered=draft.assets?(await import('../src/engine/ai-enrichment-render.js')).renderEnrichment(base,draft.composition,draft.assets):base;
      if(aiDraft!==draft || result.project.id!==draft.projectId) return;
-     const html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Индивидуальный сайт</title><style>body{margin:0}'+rendered.css+'</style></head><body>'+rendered.html+'</body></html>';
+     const html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(draft.content.title || result.project.brand || 'Индивидуальный сайт')+'</title><meta name="description" content="'+esc(draft.content.description || result.project.description || '')+'"><style>body{margin:0}'+rendered.css+'</style></head><body>'+rendered.html+'</body></html>';
      const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
      const link=document.createElement('a');
      link.href=url; link.download='ai-site.html';

@@ -21,3 +21,22 @@ test('stops on failed creative stage',async()=>{
  const result=await generateAiDesign(brief,{request:async()=>{calls++;return {};}});
  assert.equal(result.stage,'creative');assert.equal(calls,1);
 });
+
+test('director requests a heading and rejects incompatible media roles before rendering', async () => {
+ for (const role of ['text','image']) {
+   let attempts=0;
+   const result=await generateAiDesign(brief,{request:async(prompt,{stage})=>{
+     if(stage==='creative') return direction;
+     if(stage==='ux') return ux;
+     if(++attempts===2){
+       assert.match(prompt,role==='text'?/No page heading/:/Incompatible role for title/);
+       return ui;
+     }
+     const broken=structuredClone(ui);
+     broken.sections[0].elements[0].role=role;
+     return broken;
+   }});
+   assert.equal(attempts,2);
+   assert.equal(result.review.score,100);
+ }
+});
