@@ -98,14 +98,14 @@ export async function generateAiPreview(input, options = {}) {
     try{
       const response=await (options.fetch||globalThis.fetch)(options.endpoint,{
         method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
-        body:JSON.stringify({task:'ai-design-pipeline',brief:modelBrief,svg:options.svg===true,motion:options.motion===true,scene:options.scene===true}),signal:options.signal
+        body:JSON.stringify({task:'ai-design-pipeline',brief:modelBrief,svg:options.svg===true,motion:options.motion===true,scene:options.scene===true,compare:options.compare===true,refine:options.refine===true}),signal:options.signal
       });
       if(!response.ok)throw new Error('AI pipeline HTTP '+response.status);
       const payload=await response.json();
       const design=payload.design;
       if(design?.source!=='ai')throw new Error('AI pipeline unavailable');
       const checked=await generateAiComposition(modelBrief,{request:async()=>design.composition});
-      result={...checked,direction:design.direction,architecture:design.architecture,warnings:design.warnings,assets:design.assets,usage:payload.usage};
+      result={...checked,direction:design.direction,architecture:design.architecture,warnings:design.warnings,assets:design.assets,ranking:design.ranking,refinement:design.refinement,usage:payload.usage};
     }catch{result={source:'unavailable',fallbackReason:'AI pipeline failed'};}
   }else result=await generateAiComposition(modelBrief,{request});
   if (result.source === 'ai') {
