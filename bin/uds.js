@@ -5,14 +5,14 @@ import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ARCHETYPES, buildConcept, buildPrompt, generate, normalizeProject } from '../src/engine/index.js';
+import { ARCHETYPES, buildConcept, buildPrompt, generate, normalizeProject, createSeoArtifacts } from '../src/engine/index.js';
 import { buildCloudflarePagesDeployArgs, shellQuoteArgs } from '../src/engine/cloudflare-pages.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const HELP = `Unique Design Studio — генератор уникальных главных страниц
 
 Использование:
-  uds generate <project.json> [--out <папка>] [--registry <файл>] [--no-registry]
+  uds generate <project.json> [--out <папка>] [--registry <файл>] [--no-registry] [--site-origin https://example.com]
       Концепция, index.html, concept.json, project.json и отчёт проверки.
   uds concept <project.json> [--registry <файл>]   Напечатать Design Brief / Design DNA (JSON)
   uds audit <project.json> [--registry <файл>]     Только проверка перед выдачей
@@ -89,8 +89,13 @@ switch (cmd) {
     const reg = loadRegistry(args);
     const r = generate(raw, { registry: reg.list });
     const out = resolve(typeof args.out === 'string' ? args.out : join('out', r.project.id));
+    let seo;
+    if (args['site-origin'] !== undefined) {
+      try { seo = createSeoArtifacts({ origin: args['site-origin'] }); } catch (error) { fail(error.message); }
+    }
     mkdirSync(out, { recursive: true });
     writeFileSync(join(out, 'index.html'), r.html);
+    if (seo) for (const [name, content] of Object.entries(seo.files)) writeFileSync(join(out, name), content);
     const { visualSystem, ...contract } = r.concept;
     writeFileSync(join(out, 'concept.json'), JSON.stringify(contract, null, 2) + '\n');
     writeFileSync(join(out, 'project.json'), JSON.stringify(r.exported, null, 2) + '\n');
