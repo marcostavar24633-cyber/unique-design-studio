@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T00:18:21.389Z
+Время обновления: 2026-12-12T00:23:22.247Z
 Ветка: main
-Последний commit: 726ab33255b5dffbbf2d9d8e4e4e29940178e2c7
-Дата коммита: 2026-12-12T04:18:07+04:00
-Сообщение: fix: normalize nonfinite design variants (#294)
+Последний commit: 935b53382a21a0a148673713968f79986f94d81e
+Дата коммита: 2026-12-12T04:23:08+04:00
+Сообщение: feat: publish static build release provenance (#295)
 
 Последние коммиты:
+- 935b533 · 2026-12-12 · feat: publish static build release provenance (#295)
+- 22f2c08 · 2026-12-12 · docs: refresh project handoff
 - 726ab33 · 2026-12-12 · fix: normalize nonfinite design variants (#294)
 - 87642e4 · 2026-12-12 · docs: refresh project handoff
 - 4b889af · 2026-12-12 · fix: detect same-length collection changes in version history (#293)
 - f63fbd2 · 2026-12-12 · docs: refresh project handoff
 - 524c5f4 · 2026-12-12 · fix: preserve sparse gallery metadata on reorder (#292)
 - 0fe040d · 2026-12-12 · docs: refresh project handoff
-- 2c254d8 · 2026-12-12 · fix: clarify AI image generation availability (#291)
-- d24d00a · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
