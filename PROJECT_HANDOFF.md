@@ -97,21 +97,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T04:26:57.267Z
+Время обновления: 2026-12-12T04:44:53.572Z
 Ветка: main
-Последний commit: 36bb96125a813d9ae603694cd4a7506f33db6d34
-Дата коммита: 2026-12-12T08:26:45+04:00
-Сообщение: Reconcile composition editor with current main (#337)
+Последний commit: 62fdb9a6f53df283873aff1ef7fc140cf80f3e53
+Дата коммита: 2026-12-12T08:44:41+04:00
+Сообщение: Installable studio with offline recovery and isolated shell caching (#338)
 
 Последние коммиты:
-- 36bb961 · 2026-12-12 · Reconcile composition editor with current main (#337)
-- 599b913 · 2026-12-12 · docs: refresh project handoff
-- e547aad · 2026-12-12 · Reconcile AI UX and visual refinement safeguards (#336)
-- 9771ffb · 2026-12-12 · docs: refresh project handoff
-- 75694ac · 2026-12-12 · Add safe 3D scene editing primitives (#335)
-- 6b365df · 2026-12-12 · docs: refresh project handoff
-- 181cc49 · 2026-12-12 · Audit generated enter animations in isolated browser (#334)
-- 5decf89 · 2026-12-12 · docs: refresh project handoff
+- 62fdb9a · 2026-12-12 · Installable studio with offline recovery and isolated shell caching (#338)
+- 9e7509b · 2026-12-12 · Claim the first studio client, isolate shell requests and verify offline recovery and connectivity
+- 07f43eb · 2026-12-12 · Include new PWA build dependencies in release test fixtures
+- e07bff4 · 2026-12-12 · Run PWA offline browser test in CI
+- 4591582 · 2026-12-12 · Add browser test for offline editor and project recovery
+- a08bf66 · 2026-12-12 · Enable offline editor using build-time public assets
+- dc91545 · 2026-12-12 · Version offline cache by static content hash
+- e87bf1d · 2026-12-12 · Generate offline static asset allowlist at build time
 <!-- HANDOFF:AUTO:END -->
 
 ## PWA — проверка перед релизом
