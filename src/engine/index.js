@@ -143,6 +143,8 @@ export function rankDesignVariants(input, options = {}) {
   return { recommended: variants[0], variants };
 }
 
+export { editAiComposition } from './ai-composition-edit.js';
+
 // Validated AI 3D scene editing API
 export { validateScene, generateScene } from './ai-scene.js';
 export { editSceneObject, serializeScene } from './ai-scene-editor.js';
