@@ -76,9 +76,9 @@ export function normalizeTraits(raw) {
     archetypes: list(t.archetypes, id => Object.hasOwn(ARCHETYPES, id)).slice(0, 3),
     sectionOrder: list(t.sectionOrder, id => SECTION_IDS.includes(id)),
     nav: one(t.nav, NAV_LABELS), shape: one(t.shape, SHAPES), typeCharacter: one(t.typeCharacter, TYPES),
-    mode: ['light', 'dark'].includes(t.mode) ? t.mode : '',
-    heroVisual: ['video', 'background', 'image', 'none'].includes(t.heroVisual) ? t.heroVisual : '',
-    heroForm: Boolean(t.heroForm),
+    mode: ['light', 'dark'].includes(str(t.mode).toLowerCase()) ? str(t.mode).toLowerCase() : '',
+    heroVisual: ['video', 'background', 'image', 'none'].includes(str(t.heroVisual).toLowerCase()) ? str(t.heroVisual).toLowerCase() : '',
+    heroForm: t.heroForm === true,
   };
 }
 
