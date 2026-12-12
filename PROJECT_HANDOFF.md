@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T00:03:56.746Z
+Время обновления: 2026-12-12T00:04:48.278Z
 Ветка: main
-Последний commit: 15e22b68ba726a5f155f6bcb7e790120317bdc9b
-Дата коммита: 2026-12-12T04:03:44+04:00
-Сообщение: fix: clear all temporary visual preview frames (#289)
+Последний commit: 74438813e028d19be87e2325159df180509e7f37
+Дата коммита: 2026-12-12T04:04:33+04:00
+Сообщение: fix: accurate reference stylesheet discovery (#287)
 
 Последние коммиты:
+- 7443881 · 2026-12-12 · fix: accurate reference stylesheet discovery (#287)
+- 9025d24 · 2026-12-12 · docs: refresh project handoff
 - 15e22b6 · 2026-12-12 · fix: clear all temporary visual preview frames (#289)
 - f60ba9e · 2026-12-12 · docs: refresh project handoff
 - 5b6008f · 2026-12-12 · feat: bounded recovery policy for health monitor (#288)
 - 83b1a8c · 2026-12-11 · docs: refresh project handoff
 - dfe8e02 · 2026-12-12 · feat: read-only Repair Agent incident planning (#286)
 - ffd2847 · 2026-12-11 · docs: refresh project handoff
-- 7d1b8e8 · 2026-12-12 · Fix duplicate editor IDs after import (#279)
-- 85bfb20 · 2026-12-11 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
