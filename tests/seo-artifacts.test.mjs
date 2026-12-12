@@ -19,3 +19,10 @@ test('rejects unsafe origins and URL paths',()=>{
 test('escapes XML-sensitive path characters by rejecting them',()=>{
  assert.throws(()=>createSeoArtifacts({origin:'https://example.com',paths:['/<script>']}),TypeError);
 });
+
+test('SEO files contain real line breaks and reject whitespace and backslashes',()=>{
+ const result=createSeoArtifacts({origin:'https://example.com',paths:['/','/services']});
+ assert.ok(result.files['sitemap.xml'].startsWith('<?xml version="1.0" encoding="UTF-8"?>\n'));
+ assert.equal(result.files['robots.txt'],'User-agent: *\nSitemap: https://example.com/sitemap.xml\n');
+ for(const path of ['/a b','/a\\b','/a\nb']) assert.throws(()=>createSeoArtifacts({origin:'https://example.com',paths:[path]}),TypeError);
+});
