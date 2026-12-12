@@ -4,6 +4,7 @@ export function mountInteractiveScene(container,input,{THREE,OrbitControls,onSel
  const checked=validateScene(input);
  if(!checked.valid||!container||!THREE||!OrbitControls)return null;
  let renderer,controls,observer,disposed=false,selectedIndex=null,drag=null;
+ let onPointerDown,onPointerMove,onPointerUp,onPointerCancel;
  const geometries=[],materials=[],meshes=[];
  const dispose=()=>{if(disposed)return;disposed=true;observer?.disconnect();renderer?.setAnimationLoop(null);controls?.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());renderer?.dispose();renderer?.domElement.removeEventListener('webglcontextlost',onLost);renderer?.domElement.removeEventListener('pointerdown',onPointerDown);renderer?.domElement.removeEventListener('pointermove',onPointerMove);renderer?.domElement.removeEventListener('pointerup',onPointerUp);renderer?.domElement.removeEventListener('pointercancel',onPointerCancel);renderer?.domElement.remove();};
  const onLost=event=>{event.preventDefault();dispose();};
@@ -26,11 +27,11 @@ export function mountInteractiveScene(container,input,{THREE,OrbitControls,onSel
  const render=()=>{if(!disposed)renderer.render(scene,camera);};
  const updatePointer=event=>{const rect=renderer.domElement.getBoundingClientRect();if(!rect.width||!rect.height)return false;pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);return true;};
  const highlight=()=>meshes.forEach((mesh,i)=>{if(mesh.material.emissive)mesh.material.emissive.setHex(i===selectedIndex?0x333333:0x000000);});
- const onPointerDown=event=>{if(disposed||event.button!==0||!updatePointer(event))return;const hit=raycaster.intersectObjects(meshes,false)[0];selectedIndex=hit?meshes.indexOf(hit.object):null;highlight();onSelect(selectedIndex);if(selectedIndex!==null&&THREE.Plane&&THREE.Vector3){const normal=new THREE.Vector3();camera.getWorldDirection(normal);const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(normal,meshes[selectedIndex].position);const point=new THREE.Vector3();if(raycaster.ray.intersectPlane(plane,point)){drag={index:selectedIndex,plane,offset:meshes[selectedIndex].position.clone().sub(point),pointerId:event.pointerId};renderer.domElement.setPointerCapture?.(event.pointerId);controls.enabled=false;}}render();};
- const onPointerMove=event=>{if(disposed||!drag||event.pointerId!==drag.pointerId||!updatePointer(event))return;const point=new THREE.Vector3();if(!raycaster.ray.intersectPlane(drag.plane,point))return;const position=point.add(drag.offset);const mesh=meshes[drag.index];mesh.position.set(Math.max(-10,Math.min(10,position.x)),Math.max(-10,Math.min(10,position.y)),Math.max(-10,Math.min(10,position.z)));render();};
+ onPointerDown=event=>{if(disposed||event.button!==0||!updatePointer(event))return;const hit=raycaster.intersectObjects(meshes,false)[0];selectedIndex=hit?meshes.indexOf(hit.object):null;highlight();onSelect(selectedIndex);if(selectedIndex!==null&&THREE.Plane&&THREE.Vector3){const normal=new THREE.Vector3();camera.getWorldDirection(normal);const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(normal,meshes[selectedIndex].position);const point=new THREE.Vector3();if(raycaster.ray.intersectPlane(plane,point)){drag={index:selectedIndex,plane,offset:meshes[selectedIndex].position.clone().sub(point),pointerId:event.pointerId};renderer.domElement.setPointerCapture?.(event.pointerId);controls.enabled=false;}}render();};
+ onPointerMove=event=>{if(disposed||!drag||event.pointerId!==drag.pointerId||!updatePointer(event))return;const point=new THREE.Vector3();if(!raycaster.ray.intersectPlane(drag.plane,point))return;const position=point.add(drag.offset);const mesh=meshes[drag.index];mesh.position.set(Math.max(-10,Math.min(10,position.x)),Math.max(-10,Math.min(10,position.y)),Math.max(-10,Math.min(10,position.z)));render();};
  const finishDrag=event=>{if(!drag||event.pointerId!==drag.pointerId)return;const mesh=meshes[drag.index];onSceneChange({index:drag.index,position:[mesh.position.x,mesh.position.y,mesh.position.z]});drag=null;controls.enabled=true;};
- const onPointerUp=event=>finishDrag(event);
- const onPointerCancel=event=>finishDrag(event);
+ onPointerUp=event=>finishDrag(event);
+ onPointerCancel=event=>finishDrag(event);
  const resize=()=>{if(disposed)return;const w=Math.max(1,container.clientWidth),h=Math.max(1,container.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(Math.min(w,2048),Math.min(h,2048),false);render();};
  controls.update();
  controls.addEventListener('change',render);
