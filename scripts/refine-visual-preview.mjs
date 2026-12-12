@@ -2,9 +2,10 @@ import {generateAiComposition} from '../src/engine/ai-composition.js';
 import {renderAiComposition} from '../src/engine/ai-composition-render.js';
 import {reviewAiComposition} from '../src/engine/ai-composition-review.js';
 import {reviewAiPreview} from './review-ai-preview.mjs';
-export async function refineVisualPreview(design,brief,content,{request,visionRequest,capture,signal}={}){
+import {applyMotionAudit} from '../src/engine/ai-visual-critic.js';
+export async function refineVisualPreview(design,brief,content,{request,visionRequest,capture,motionAudit,signal}={}){
  let composition=design.composition;
- const inspect=async c=>reviewAiPreview(renderAiComposition(c,content),brief,{request:visionRequest,capture,signal});
+ const inspect=async c=>{const rendered=renderAiComposition(c,content);const review=await reviewAiPreview(rendered,brief,{request:visionRequest,capture,signal});if(review.source!=='ai'||typeof motionAudit!=='function')return review;try{return applyMotionAudit(review,await motionAudit(rendered))??review;}catch{return review;}};
  let visual=await inspect(composition);
  const history=[];
  for(let i=0;i<2&&visual.source==='ai'&&!visual.passed&&!signal?.aborted&&typeof request==='function';i++){
