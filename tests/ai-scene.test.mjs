@@ -23,6 +23,12 @@ test('octahedron survives generation and has a faceted fallback',async()=>{
  assert.equal((renderSceneFallback(result.scene).match(/<path /g)||[]).length,2);
 });
 
+test('AI material preset resolves to existing scene material fields',async()=>{
+ const result=await generateScene({}, {request:async()=>({...scene,objects:[{...object,materialPreset:'chrome'}]})});
+ assert.equal(result.source,'ai');assert.equal(result.scene.objects[0].roughness,.12);assert.equal(result.scene.objects[0].metalness,1);
+ assert.equal(validateScene({...scene,objects:[{...object,materialPreset:'constructor'}]}).valid,false);
+});
+
 test('knot survives generation and has a curved offline fallback',async()=>{
  const result=await generateScene({}, {request:async()=>({...scene,objects:[{...object,geometry:'knot'}]})});
  assert.equal(result.source,'ai');assert.equal(result.scene.objects[0].geometry,'knot');
