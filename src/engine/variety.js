@@ -96,11 +96,11 @@ export function chooseSectionCompositions(project = {}, options = {}) {
   const pickSection = (id, available, automatic) => Object.hasOwn(available, requested[id]) ? requested[id] : pick(stream(seed, `section-composition:${id}`), automatic);
   const compositions = {};
   if (project.aboutText) compositions.about = pickSection('about', SECTION_COMPOSITIONS.about,
-    archetype === 'editorial' || archetype === 'storytelling' ? ['columns', 'reading', 'centered'] : ['reading', 'columns', 'centered']);
+    project.aboutText.length > 650 ? ['reading', 'columns'] : project.aboutText.length < 180 ? ['centered', 'reading'] : archetype === 'editorial' || archetype === 'storytelling' ? ['columns', 'reading', 'centered'] : ['reading', 'columns', 'centered']);
   if (Array.isArray(project.faqs) && project.faqs.length) compositions.faq = pickSection('faq', SECTION_COMPOSITIONS.faq,
-    project.faqs.length >= 5 ? ['columns', 'cards', 'list'] : ['list', 'cards', 'columns']);
+    project.faqs.length >= 5 ? ['columns', 'cards', 'list'] : project.faqs.length <= 2 ? ['list', 'cards'] : ['list', 'cards', 'columns']);
   compositions.contact = pickSection('contact', SECTION_COMPOSITIONS.contact,
-    project.formAction ? ['split', 'stacked', 'panel'] : ['panel', 'stacked', 'split']);
+    project.formAction ? ['split', 'stacked', 'panel'] : ['panel', 'stacked']);
   return Object.freeze(compositions);
 }
 
