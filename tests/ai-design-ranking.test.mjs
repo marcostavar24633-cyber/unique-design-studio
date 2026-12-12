@@ -6,9 +6,18 @@ const responses={creative:{concept:'Original',audience:'Readers',visualLanguage:
 test('ranks bounded AI candidates and detects duplicate layouts',async()=>{
  let calls=0;
  const result=await rankAiDesigns(brief,{count:2,request:async(_, {stage})=>{calls++;return responses[stage];}});
- assert.equal(calls,6);assert.equal(result.candidates.length,2);assert.equal(result.recommended.variant,1);assert.equal(result.candidates[1].duplicate,true);
+ assert.equal(calls,9);assert.equal(result.candidates.length,3);assert.equal(result.recommended.variant,1);assert.equal(result.candidates[1].duplicate,true);assert.equal(result.candidates[2].similarity,1);
 });
 test('failed candidates never become recommendations',async()=>{
  const result=await rankAiDesigns(brief,{request:async()=>({})});
  assert.equal(result.recommended,null);assert.equal(result.failures.length,2);
+});
+
+test('distinct layouts do not trigger extra generation',async()=>{
+ let calls=0,variants=0;
+ const result=await rankAiDesigns(brief,{count:2,request:async(_, {stage})=>{
+  calls++;if(stage!=='ui')return responses[stage];
+  variants++;return {sections:[{...responses.ui.sections[0],elements:[{...responses.ui.sections[0].elements[0],span:variants===1?12:8}]}]};
+ }});
+ assert.equal(calls,6);assert.equal(result.candidates.length,2);assert.equal(result.candidates[1].similarity,0);
 });
