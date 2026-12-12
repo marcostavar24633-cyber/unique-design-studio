@@ -15,3 +15,10 @@ test('cylinder survives AI generation and renders an offline fallback',async()=>
  const {renderSceneFallback}=await import('../src/engine/ai-scene-preview.js');
  assert.match(renderSceneFallback(result.scene),/<ellipse/);
 });
+
+test('octahedron survives generation and has a faceted fallback',async()=>{
+ const result=await generateScene({}, {request:async()=>({...scene,objects:[{...object,geometry:'octahedron'}]})});
+ assert.equal(result.source,'ai');assert.equal(result.scene.objects[0].geometry,'octahedron');
+ const {renderSceneFallback}=await import('../src/engine/ai-scene-preview.js');
+ assert.equal((renderSceneFallback(result.scene).match(/<path /g)||[]).length,2);
+});
