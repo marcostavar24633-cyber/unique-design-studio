@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T03:21:42.481Z
+Время обновления: 2026-12-12T03:32:01.471Z
 Ветка: main
-Последний commit: acdef5860d0f9aa82aa22b5418606fa4f976f14a
-Дата коммита: 2026-12-12T07:21:28+04:00
-Сообщение: Prefer distinct AI-generated layout candidates (#332)
+Последний commit: 181cc49b760d2d096f1bb262318045f241ce13ca
+Дата коммита: 2026-12-12T07:31:44+04:00
+Сообщение: Audit generated enter animations in isolated browser (#334)
 
 Последние коммиты:
+- 181cc49 · 2026-12-12 · Audit generated enter animations in isolated browser (#334)
+- 5decf89 · 2026-12-12 · docs: refresh project handoff
 - acdef58 · 2026-12-12 · Prefer distinct AI-generated layout candidates (#332)
 - a1c4158 · 2026-12-12 · docs: refresh project handoff
 - a446f54 · 2026-12-12 · Integrate interactive AI scene on current main (#329)
 - dec4c97 · 2026-12-12 · docs: refresh project handoff
 - 6380f37 · 2026-12-12 · Integrate visual critic on current main (#326)
 - 6886dfd · 2026-12-12 · docs: refresh project handoff
-- a55525d · 2026-12-12 · AI First: creative director and UX architecture foundations (#323)
-- 3024930 · 2026-12-12 · feat: content-aware section composition selection (#305)
 <!-- HANDOFF:AUTO:END -->
