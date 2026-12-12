@@ -250,6 +250,21 @@ export function similarity(a, b) {
     if (a[k] == null || b[k] == null || a[k] === '' || b[k] === '') continue;
     total += v;
     if (a[k] === b[k]) same += v;
+    else if (k === 'sectionOrder' && typeof a[k] === 'string' && typeof b[k] === 'string') {
+      // Compare relative order of shared sections, not only exact serialized equality.
+      const left = [...new Set(a[k].split('>').filter(Boolean))];
+      const right = [...new Set(b[k].split('>').filter(Boolean))];
+      const shared = left.filter(id => right.includes(id));
+      let pairs = 0, aligned = 0;
+      for (let i = 0; i < shared.length; i++) {
+        for (let j = i + 1; j < shared.length; j++) {
+          pairs++;
+          if (right.indexOf(shared[i]) < right.indexOf(shared[j])) aligned++;
+        }
+      }
+      const coverage = shared.length / Math.max(left.length, right.length, 1);
+      if (pairs) same += v * coverage * aligned / pairs;
+    }
   }
   return total ? Math.round((same / total) * 100) / 100 : 0;
 }
