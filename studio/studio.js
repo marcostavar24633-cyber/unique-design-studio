@@ -4618,27 +4618,54 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiMoveUp.type='button'; aiMoveUp.textContent='Секция выше';
  const aiMoveDown=document.createElement('button');
  aiMoveDown.type='button'; aiMoveDown.textContent='Секция ниже';
- aiEditPanel.append(aiSectionSelect,aiMoveUp,aiMoveDown);
+ const aiStyleFields={};
+ for(const [key,label,type,min,max] of [['background','Фон секции','color'],['foreground','Цвет текста','color'],['gap','Интервал','number',8,64],['padding','Отступ','number',16,128]]) {
+   const field=document.createElement('label');
+   field.textContent=label+' ';
+   const input=document.createElement('input');
+   input.type=type;
+   if(type==='number'){input.min=min;input.max=max;input.step=1;}
+   field.append(input); aiEditPanel.append(field); aiStyleFields[key]=input;
+ }
+ const aiApplyStyle=document.createElement('button');
+ aiApplyStyle.type='button'; aiApplyStyle.textContent='Применить оформление секции';
+ aiEditPanel.prepend(aiSectionSelect,aiMoveUp,aiMoveDown);
+ aiEditPanel.append(aiApplyStyle);
+ function syncAiStyleFields(){
+   const style=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.style || {};
+   for(const [key,value] of Object.entries({background:'#ffffff',foreground:'#111111',gap:24,padding:48})) aiStyleFields[key].value=style[key]??value;
+ }
+ aiSectionSelect.addEventListener('change',syncAiStyleFields);
+ aiApplyStyle.addEventListener('click',()=>{
+   const style=Object.fromEntries(Object.entries(aiStyleFields).map(([key,input])=>[key,input.type==='number'?input.valueAsNumber:input.value]));
+   applyAiEdit({type:'section-style',sectionId:aiSectionSelect.value,style});
+ });
  let aiDraft=null;
  function refreshAiSectionSelect(selected) {
    aiSectionSelect.replaceChildren(...aiDraft.composition.sections.map(s=>new Option(s.purpose,s.id)));
    aiSectionSelect.value=selected || aiDraft.composition.sections[0].id;
+   syncAiStyleFields();
  }
  async function moveAiSection(delta) {
    if(!aiDraft) return;
-   const draft=aiDraft, id=aiSectionSelect.value;
-   const index=draft.composition.sections.findIndex(s=>s.id===id)+delta;
+   const id=aiSectionSelect.value;
+   const index=aiDraft.composition.sections.findIndex(s=>s.id===id)+delta;
+   return applyAiEdit({type:'move-section',sectionId:id,index});
+ }
+ async function applyAiEdit(operation) {
+   if(!aiDraft) return;
+   const draft=aiDraft, id=operation.sectionId;
    const {editAiComposition}=await import('../src/engine/ai-composition-edit.js');
    const {renderAiComposition}=await import('../src/engine/ai-composition-render.js');
    if(aiDraft!==draft) return;
-   const edited=editAiComposition(draft.composition,{type:'move-section',sectionId:id,index});
-   if(!edited.valid) return;
+   const edited=editAiComposition(draft.composition,operation);
+   if(!edited.valid) {aiPreviewStatus.textContent='Изменение отклонено: '+edited.errors.join('; ');return;}
    try {
      const rendered=renderAiComposition(edited.composition,draft.content);
      aiDraft={...draft,composition:edited.composition};
      aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+rendered.css+'</style>'+rendered.html+'</html>';
      refreshAiSectionSelect(id);
-     aiPreviewStatus.textContent='Порядок секций изменён. Основной проект не изменён.';
+     aiPreviewStatus.textContent='Композиция обновлена. Основной проект не изменён.';
    } catch { aiPreviewStatus.textContent='Не удалось обновить композицию.'; }
  }
  aiMoveUp.addEventListener('click',()=>moveAiSection(-1));
