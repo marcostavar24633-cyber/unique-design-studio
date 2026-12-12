@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T04:14:15.474Z
+Время обновления: 2026-12-12T04:18:51.146Z
 Ветка: main
-Последний commit: 75694acecb0e677fa0cec7cb96950edddc201b2a
-Дата коммита: 2026-12-12T08:14:00+04:00
-Сообщение: Add safe 3D scene editing primitives (#335)
+Последний commit: e547aad2b31fc3e6e5f160c7e1c215e4de2f0ec4
+Дата коммита: 2026-12-12T08:18:36+04:00
+Сообщение: Reconcile AI UX and visual refinement safeguards (#336)
 
 Последние коммиты:
+- e547aad · 2026-12-12 · Reconcile AI UX and visual refinement safeguards (#336)
+- 9771ffb · 2026-12-12 · docs: refresh project handoff
 - 75694ac · 2026-12-12 · Add safe 3D scene editing primitives (#335)
 - 6b365df · 2026-12-12 · docs: refresh project handoff
 - 181cc49 · 2026-12-12 · Audit generated enter animations in isolated browser (#334)
 - 5decf89 · 2026-12-12 · docs: refresh project handoff
 - acdef58 · 2026-12-12 · Prefer distinct AI-generated layout candidates (#332)
 - a1c4158 · 2026-12-12 · docs: refresh project handoff
-- a446f54 · 2026-12-12 · Integrate interactive AI scene on current main (#329)
-- dec4c97 · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
