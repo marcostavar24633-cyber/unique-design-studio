@@ -1,5 +1,7 @@
 import {isSimpleContour} from './svg-simple-contour.js';
+import {isSimpleContour} from './svg-simple-contour.js';
 export function createPolygonExtrusion(THREE,points,depth=.2,{bevel=0}={}){
+ if(!isSimpleContour(points)||!Number.isFinite(bevel)||bevel<0||bevel>Math.min(.1,depth/2))return null;
  if(!isSimpleContour(points)||!Number.isFinite(bevel)||bevel<0||bevel>Math.min(.1,depth/2))return null;
  if(!Array.isArray(points)||points.length<3||points.length>128||!Number.isFinite(depth)||depth<.01||depth>2)return null;
  if(!points.every(p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&Math.abs(v)<=4096)))return null;
