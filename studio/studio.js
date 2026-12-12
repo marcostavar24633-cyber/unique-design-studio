@@ -1,3 +1,4 @@
+import { selectProjects, previewDocument } from './project-library.js';
 import { setupWorkspace } from './workspace.js';
 // Веб-студия: редактор проекта, живой предпросмотр, концепция, проверка и реестр проектов.
 import { inspectLayout, correctTypography, improvesLayout, renderDraft, widths } from './ai-layout-review.js';
@@ -415,10 +416,12 @@ function projectCard(item) {
   const cover = image
     ? '<img src="' + esc(image) + '" alt="">'
     : '<span class="dash-cover-type" style="color:' + esc(text) + '">' + esc(name.slice(0, 1).toUpperCase()) + '</span>';
+  const favorite = '<button type="button" class="library-star" data-star="' + item.index + '" aria-label="Избранное — ' + esc(name) + '" aria-pressed="' + Boolean(item.favorite) + '">' + (item.favorite ? '★' : '☆') + '</button>';
+  const preview = '<button type="button" data-peek="' + item.index + '">Просмотр</button>';
   const action = '<button type="button" data-open-project="' + item.index + '">Открыть</button>';
-  return '<article class="dash-project-card"><div class="dash-project-image" style="background:linear-gradient(135deg,' + esc(bg) + ',' + esc(bg) + ' 55%,' + esc(accent) + ')">' + cover + swatches(look) + '</div>' +
+  return '<article class="dash-project-card"><div class="dash-project-image" style="background:linear-gradient(135deg,' + esc(bg) + ',' + esc(bg) + ' 55%,' + esc(accent) + ')">' + cover + swatches(look) + '</div>' + favorite +
     '<div class="dash-project-info"><b>' + esc(name) + '</b><small>' + esc(p.niche || 'Коммерческий сайт') + '</small>' +
-    (look ? '<small class="dash-arch">' + esc(look.archetype) + '</small>' : '') + action + '</div></article>';
+    (look ? '<small class="dash-arch">' + esc(look.archetype) + '</small>' : '') + '<div class="library-actions">' + preview + action + '</div></div></article>';
 }
 // Карточка «Продолжить работу»: текущий проект рабочей области, если он не пустой.
 function renderContinue() {
@@ -513,15 +516,15 @@ function renderConnections() {
 }
 function renderDashboard() {
   const root = $('#dash-projects'); if (!root) return;
-  const saved = state.library.map((item, index) => ({ raw: item.raw, analysis: item.analysis || null, index, kind: 'saved' }));
-  const entries = saved;
-  const q = dashboardQuery.trim().toLowerCase();
-  const shown = entries.filter(item => {
-    const p = normalizeProject(item.raw);
-    return !q || [p.brand, p.niche, p.title].some(value => String(value || '').toLowerCase().includes(q));
-  });
+  const saved = state.library;
+  const starred = $('#library-stars').getAttribute('aria-pressed') === 'true';
+  const shown = selectProjects(saved, dashboardQuery, starred, $('#library-order').value);
+  $('#library-tools').hidden = !saved.length;
+  $('#library-stars span').textContent = saved.filter(item => item.favorite).length;
+  $('#library-count').textContent = shown.length === saved.length ? '' : 'Найдено ' + shown.length + ' из ' + saved.length;
   $('#dash-project-count').textContent = String(saved.length);
-  const empty = q ? '<b>Ничего не найдено</b><p>Измените поисковый запрос.</p>'
+  const empty = dashboardQuery.trim() ? '<b>Ничего не найдено</b><p>Измените запрос или сбросьте фильтр.</p>'
+    : starred && saved.length ? '<b>В избранном пока нет проектов</b><p>Нажмите звезду на обложке проекта.</p>'
     : '<b>Пока нет сохранённых проектов</b><p>Нажмите «В реестр» в редакторе, чтобы сайт появился здесь.</p>';
   root.innerHTML = shown.length ? shown.map(projectCard).join('') : '<div class="dash-empty">' + empty + '</div>';
   renderContinue();
@@ -583,6 +586,7 @@ function openWorkspace(section = 'create') {
 function showDashboardSection(section) {
   const projects = section === 'projects';
   dashboardQuery = '';
+  $('#library-stars').setAttribute('aria-pressed', 'false');
   $('#dash-search').value = '';
   $('#dashboard').classList.toggle('ws-library', projects);
   $('#workspace-title').textContent = projects ? 'Проекты' : 'Главная';
@@ -613,7 +617,60 @@ $('#dashboard-back')?.addEventListener('click', () => {
   renderConnections();
   $('#ws-find').focus({preventScroll:true});
 });
+$('#library-order').addEventListener('change', renderDashboard);
+$('#library-stars').addEventListener('click', event => {
+  const button = event.currentTarget;
+  button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+  renderDashboard();
+});
+const savedPreview = $('#library-preview');
+const savedFrame = savedPreview.querySelector('iframe');
+let previewItem = null;
+$('#library-close').onclick = () => savedPreview.close();
+savedPreview.addEventListener('close', () => {
+  savedFrame.removeAttribute('srcdoc');
+  previewItem = null;
+});
+$('#library-phone').onclick = event => {
+  const narrow = savedPreview.classList.toggle('phone-width');
+  event.currentTarget.setAttribute('aria-pressed', String(narrow));
+};
+$('#library-edit').onclick = () => {
+  const index = state.library.indexOf(previewItem);
+  savedPreview.close();
+  if (index >= 0) openSavedProject(index);
+};
+$('#library-json').onclick = () => {
+  if (!previewItem) return;
+  const {raw, analysis} = previewItem;
+  const data = {...raw, __udsAnalysis:analysis ? {data:analysis} : null};
+  download(raw.id + '.json', JSON.stringify(data,null,2) + '\n', 'application/json');
+};
 $('#dashboard')?.addEventListener('click', async e => {
+  const star = e.target.closest('[data-star]');
+  if (star) {
+    const item = state.library[Number(star.dataset.star)];
+    if (!item) return;
+    item.favorite = !item.favorite;
+    persist();
+    renderDashboard();
+    (document.querySelector('[data-star="' + star.dataset.star + '"]') || $('#library-stars')).focus({preventScroll:true});
+    return;
+  }
+  const peek = e.target.closest('[data-peek]');
+  if (peek) {
+    const index = Number(peek.dataset.peek);
+    const item = state.library[index];
+    if (!item) return;
+    try {
+      const site = generate(item.raw, {registry: registry().slice(0,index)});
+      savedFrame.srcdoc = previewDocument(site.html);
+      $('#library-title').textContent = site.project.brand || site.project.niche;
+      previewItem = item;
+      savedPreview.showModal();
+    } catch { toast('Не удалось подготовить просмотр проекта.'); }
+    return;
+  }
   const menuToggle = e.target.closest('#dash-menu-toggle');
   if (menuToggle) {
     const sidebar = menuToggle.closest('.dash-sidebar');
@@ -4610,7 +4667,8 @@ $('#prompt').addEventListener('click', async () => {
 $('#save').addEventListener('click', () => {
   renderPendingChanges();
   if (!result.project.brand && !result.project.niche) return toast('Укажите бренд или нишу, чтобы сохранить проект');
-  state.library = [...state.library.filter(l => l.entry.id !== result.entry.id), { raw: result.exported, entry: result.entry, analysis: currentAnalysis() }];
+  const favorite = state.library.find(item => item.entry.id === result.entry.id)?.favorite === true;
+  state.library = [...state.library.filter(l => l.entry.id !== result.entry.id), { raw: result.exported, entry: result.entry, analysis: currentAnalysis(), favorite }];
   run();
   if (persistFailed) return toast(persistBackupFailed ? PERSIST_ERROR : PERSIST_PENDING);
   toast(`«${result.entry.brand}» сохранён в реестр`);

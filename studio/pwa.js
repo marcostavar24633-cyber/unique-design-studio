@@ -43,7 +43,17 @@ networkNotice.id = 'network-offline';
 networkNotice.setAttribute('role', 'status');
 networkNotice.textContent = 'Нет сети. Можно редактировать локально. Для AI нужно подключение.';
 networkNotice.hidden = true;
-document.body.prepend(networkNotice);
+// In the library, keep the notice in the page flow above the project controls.
+function positionNotice() {
+  const header = document.querySelector('.dash-top');
+  if (header && document.body.classList.contains('dashboard-mode')) {
+    if (header.nextElementSibling !== networkNotice) header.after(networkNotice);
+  } else if (networkNotice.parentElement !== document.body) {
+    document.body.prepend(networkNotice);
+  }
+}
+positionNotice();
+new MutationObserver(positionNotice).observe(document.body, {attributes:true, attributeFilter:['class']});
 let networkCheck = 0;
 let retryTimer;
 async function updateNetworkNotice() {

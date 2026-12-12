@@ -89,8 +89,26 @@
     </section>
     <section class="dash-project-head" id="dash-projects-head"><h2>Мои проекты <span id="dash-project-count">0</span></h2><div class="dash-search"><span aria-hidden="true"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10A7 7 0 1 1 3 10 7 7 0 1 1 17 10M15 15 21 21"/></svg></span><label class="vh" for="dash-search">Поиск по проектам</label><input id="dash-search" type="search" placeholder="Поиск по проектам…"></div>
     <button id="ws-list" type="button" aria-pressed="false" aria-label="Показывать списком" title="Показывать списком"><svg class="ws-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5H4M8 5H21M3 12H4M8 12H21M3 19H4M8 19H21"/></svg></button></section>
+    <div id="library-tools" hidden>
+      <button type="button" id="library-stars" aria-pressed="false">★ Избранное <span></span></button>
+      <select id="library-order" aria-label="Сортировка проектов">
+        <option value="recent">Сначала новые</option><option value="oldest">Сначала старые</option><option value="name">По названию</option>
+      </select>
+      <span id="library-count" role="status"></span>
+    </div>
     <section class="dash-projects" id="dash-projects"></section>
   </main>
+  <dialog id="library-preview" aria-labelledby="library-title">
+    <header><div><small>Сохранённая версия</small><h2 id="library-title"></h2></div>
+      <button type="button" id="library-close" aria-label="Закрыть просмотр">×</button>
+    </header>
+    <div class="library-canvas"><iframe sandbox title="Макет сайта" referrerpolicy="no-referrer"></iframe></div>
+    <footer>
+      <button type="button" aria-pressed="false" id="library-phone">Телефон</button>
+      <button type="button" id="library-json">Скачать JSON</button>
+      <button type="button" id="library-edit" class="dash-primary">Открыть в редакторе</button>
+    </footer>
+  </dialog>
   <dialog id="ws-dialog" aria-label="Быстрый поиск"><form method="dialog"><button aria-label="Закрыть поиск">×</button></form>
     <input id="ws-query" type="search" aria-label="Найти раздел или проект" placeholder="Найти раздел или проект…" autocomplete="off">
     <div id="ws-results"></div>
