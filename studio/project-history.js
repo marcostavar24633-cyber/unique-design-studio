@@ -60,7 +60,7 @@ export async function listProjectVersions(projectId) {
   } finally { db.close(); }
 }
 
-export async function saveProjectVersion({ projectId, raw, analysis = null, label = '' }) {
+export async function saveProjectVersion({ projectId, raw, analysis = null, label = '', visualReview = null }) {
   if (!projectId || !raw || typeof raw !== 'object') throw new Error('Не удалось определить проект для сохранения версии');
   const snapshot = {
     id: makeId(),
@@ -69,6 +69,7 @@ export async function saveProjectVersion({ projectId, raw, analysis = null, labe
     label: String(label || '').trim().slice(0, 80),
     raw,
     analysis: analysis && typeof analysis === 'object' ? analysis : null,
+    visualReview: summarizeVisualReview(visualReview),
   };
   const metadata = { id: snapshot.id, projectId: snapshot.projectId, createdAt: snapshot.createdAt, label: snapshot.label };
   const db = await openDatabase();
@@ -78,7 +79,7 @@ export async function saveProjectVersion({ projectId, raw, analysis = null, labe
       const metaStore = tx.objectStore(META_STORE);
       const snapshotStore = tx.objectStore(SNAPSHOT_STORE);
       metaStore.add(metadata);
-      snapshotStore.add({ id: snapshot.id, raw: snapshot.raw, analysis: snapshot.analysis });
+      snapshotStore.add({ id: snapshot.id, raw: snapshot.raw, analysis: snapshot.analysis, visualReview: snapshot.visualReview });
       const request = metaStore.index('projectId').getAll(String(projectId));
       request.onsuccess = () => {
         const versions = request.result.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -165,4 +166,14 @@ export function compareProjectSnapshots(before = {}, after = {}) {
   const a = images(before), b = images(after);
   if (a !== b) changes.push({ field: 'Изображения', before: String(a), after: String(b) });
   return changes;
+}
+
+// Store bounded review metadata, never screenshot payloads or provider credentials.
+export function summarizeVisualReview(review) {
+  if (!review || review.source !== 'ai' || !Number.isFinite(review.score) || review.score < 0 || review.score > 100) return null;
+  return {source:'ai', score:review.score, passed:review.passed === true,
+    motionQualityVerified:review.motionQualityVerified === true,
+    issues:(Array.isArray(review.issues) ? review.issues : []).slice(0,20)
+      .filter(x=>x && ['critical','high','medium','low'].includes(x.severity) && typeof x.message === 'string')
+      .map(x=>({severity:x.severity,message:x.message.slice(0,500)}))};
 }

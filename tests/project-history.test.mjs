@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareProjectSnapshots, MAX_PROJECT_VERSIONS } from '../studio/project-history.js';
+import { compareProjectSnapshots, MAX_PROJECT_VERSIONS, summarizeVisualReview } from '../studio/project-history.js';
 
 test('project history retains a bounded number of versions per project', () => {
   assert.equal(MAX_PROJECT_VERSIONS, 10);
@@ -29,4 +29,10 @@ test('project snapshot comparison reports changed copy, structure and asset coun
 test('project snapshot comparison returns no differences for equivalent snapshots', () => {
   const snapshot = { brand: 'Studio', niche: 'Design', title: 'A', services: [], gallery: [], images: {} };
   assert.deepEqual(compareProjectSnapshots(snapshot, { ...snapshot }), []);
+});
+
+test('visual history keeps only bounded review fields',()=>{
+  assert.equal(summarizeVisualReview({source:'unavailable',score:90}),null);
+  assert.equal(summarizeVisualReview({source:'ai',score:101}),null);
+  assert.deepEqual(summarizeVisualReview({source:'ai',score:92,passed:true,images:['private'],issues:[{severity:'low',message:'x'.repeat(600)}]}),{source:'ai',score:92,passed:true,motionQualityVerified:false,issues:[{severity:'low',message:'x'.repeat(500)}]});
 });
