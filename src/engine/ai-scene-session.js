@@ -10,6 +10,17 @@ export function createSceneEditorSession(initial,{historyLimit=50,onChange=()=>{
  return {
   snapshot:()=>({...history.snapshot(),selectedIndex}),
   select(index){selectedIndex=Number.isInteger(index)&&index>=0&&index<history.snapshot().scene.objects.length?index:null;return selectedIndex;},
+  addObject(object={geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#7189ff',roughness:.45,metalness:.15}){
+   const current=history.snapshot().scene;if(current.objects.length>=24)return false;
+   const next={...current,objects:[...current.objects,object]};const checked=validateScene(next);if(!checked.valid)return false;
+   if(!history.commit(checked.scene))return false;selectedIndex=checked.scene.objects.length-1;publish();return true;
+  },
+  removeSelectedObject(){
+   const current=history.snapshot().scene;if(selectedIndex===null||current.objects.length<=1)return false;
+   const objects=current.objects.filter((_,i)=>i!==selectedIndex),checked=validateScene({...current,objects});
+   if(!checked.valid||!history.commit(checked.scene))return false;
+   selectedIndex=Math.min(selectedIndex,objects.length-1);publish();return true;
+  },
   update(patch){if(selectedIndex===null)return false;const result=editSceneObject(history.snapshot().scene,selectedIndex,patch);if(!result.valid)return false;const saved=history.commit(result.scene);if(saved)publish();return saved;},
   transform(options){if(selectedIndex===null)return false;const result=applySceneGizmo(history.snapshot().scene,selectedIndex,options);if(!result.valid)return false;const saved=history.commit(result.scene);if(saved)publish();return saved;},
   undo(){const changed=history.undo();if(changed)publish();return changed;},
