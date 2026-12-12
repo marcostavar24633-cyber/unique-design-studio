@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T02:16:36.018Z
+Время обновления: 2026-12-12T02:24:30.583Z
 Ветка: main
-Последний commit: 09f4fa0018801ee07a93f38203a8a65a6fa8c3cf
-Дата коммита: 2026-12-12T06:16:21+04:00
-Сообщение: fix: reliable generator quality findings (#313)
+Последний commit: eb6ab9d786a256788e3833428cda181e0e9ac101
+Дата коммита: 2026-12-12T06:24:16+04:00
+Сообщение: Integrate AI-first original composition generation (#318)
 
 Последние коммиты:
+- eb6ab9d · 2026-12-12 · Integrate AI-first original composition generation (#318)
+- cacb379 · 2026-12-12 · docs: refresh project handoff
 - 09f4fa0 · 2026-12-12 · fix: reliable generator quality findings (#313)
 - e4fc08f · 2026-12-12 · feat: measure partial section order similarity (#312)
 - 1595494 · 2026-12-12 · docs: refresh project handoff
 - 99faa58 · 2026-12-12 · fix: validate imported calculator numbers (#303)
 - 2b4673e · 2026-12-12 · test: include generator quiz in full E2E suite (#302)
 - 3246e55 · 2026-12-12 · docs: refresh project handoff
-- 3008094 · 2026-12-12 · fix: detect image replacement and case changes in history (#299)
-- 4c73245 · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
