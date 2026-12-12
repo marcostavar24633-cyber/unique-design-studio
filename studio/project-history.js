@@ -154,6 +154,7 @@ export function compareProjectSnapshots(before = {}, after = {}) {
     const a = Array.isArray(before[key]) ? before[key].length : 0;
     const b = Array.isArray(after[key]) ? after[key].length : 0;
     if (a !== b) changes.push({ field: label, before: String(a), after: String(b) });
+    else if (a > 0 && JSON.stringify(before[key]) !== JSON.stringify(after[key])) changes.push({ field: label, before: `${a} элементов`, after: `${b} элементов (содержимое изменено)` });
   }
   const images = raw => [raw.images?.hero, raw.images?.heroMobile, ...(raw.gallery || []).map(x => x?.src), ...(raw.services || []).map(x => Array.isArray(x) ? x[3] : x?.image)].filter(Boolean).length;
   const a = images(before), b = images(after);
