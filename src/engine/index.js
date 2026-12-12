@@ -95,7 +95,7 @@ export async function generateAiPreview(input, options = {}) {
   const result = await generateAiComposition(modelBrief,{request});
   if (result.source === 'ai') {
     try {
-      return {...result,...renderAiComposition(result.composition,content),review:reviewAiComposition(result.composition,modelBrief),project};
+      return {...result,...renderAiComposition(result.composition,content),review:reviewAiComposition(result.composition,modelBrief),project,content};
     } catch {
       return {source:'library',fallbackReason:'AI rendering failed',generated:generate(input,options)};
     }
