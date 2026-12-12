@@ -187,6 +187,10 @@ function compose(project, profile, ranked, seed, avoid) {
   const wideText = new Set(['headline-over-figure','type-wall','center-stack','chapter-index','proof-band','picker-under','roadmap-row','address-strip','form-under','timeline-under','compare-table','manifesto-center','campaign-center','faq-under','feature-band','service-columns','price-three','contact-strip','form-inline','type-center']);
   const suitable = project.title.length > 85 ? placements.filter(id => wideText.has(id)) : [];
   const automatic = suitable.some(id => !avoid.placements.includes(id)) ? suitable : placements;
+  const placements = Object.keys(arch.placements);
+  const wideText = new Set(['headline-over-figure','type-wall','center-stack','chapter-index','proof-band','picker-under','roadmap-row','address-strip','form-under','timeline-under','compare-table','manifesto-center','campaign-center','faq-under','feature-band','service-columns','price-three','contact-strip','form-inline','type-center']);
+  const suitable = project.title.length > 85 ? placements.filter(id => wideText.has(id)) : [];
+  const automatic = suitable.some(id => !avoid.placements.includes(id)) ? suitable : placements;
   const placement = preferredPlacement && !avoid.placements.includes(preferredPlacement)
     ? preferredPlacement
     : pick(stream(seed, 'placement'), automatic, avoid.placements);
