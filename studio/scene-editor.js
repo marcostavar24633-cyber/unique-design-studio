@@ -7,13 +7,14 @@ import {createBrowserSceneProjectStore} from '../src/engine/ai-scene-project-sto
 import {exportSceneProject,importSceneProject} from '../src/engine/ai-scene-project.js';
 
 const $=id=>document.getElementById(id);
-const initial={background:'#111827',camera:[0,1.5,7],objects:[{geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#7189ff',roughness:.45,metalness:.15}]};
+let initial={background:'#111827',camera:[0,1.5,7],objects:[{geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#7189ff',roughness:.45,metalness:.15}]};
 const store=createBrowserSceneProjectStore();
 let projectId='scene-main',projectName='Моя 3D-сцена',selected=0,mode='translate',axis='x',renderer=null,sceneState=initial;
+if(store){const recovered=store.load(projectId);if(recovered.valid){initial=recovered.scene;projectName=recovered.name;}}
 const status=(message)=>{$('save-status').textContent=message;};
 const autosave=store?createSceneAutosave({delay:900,save:scene=>store.save(projectId,scene,{name:projectName}),onStatus:s=>status(s.state==='saved'?'Сохранено':s.state==='error'?'Ошибка сохранения':s.state==='pending'?'Есть изменения…':'Готово')}):null;
 const session=createSceneEditorSession(initial,{autosave,onChange:scene=>{sceneState=scene;syncRenderer();refresh();}});
-function syncRenderer(){if(!renderer)return;const snap=session.snapshot().scene;snap.objects.forEach((o,i)=>renderer.updateObject(i,o));}
+function syncRenderer(){if(!renderer)return;const snap=session.snapshot().scene;const current=renderer.getScene?.();if(current&&current.objects.length!==snap.objects.length){renderer.setScene(snap);return;}snap.objects.forEach((o,i)=>renderer.updateObject(i,o,{notify:false}));}
 function refresh(){
  const scene=session.snapshot().scene;selected=session.snapshot().selectedIndex??selected;
  $('object-count').textContent=scene.objects.length+' объект(ов)';
@@ -34,6 +35,8 @@ function updateProjects(){
 renderer=mountInteractiveScene($('scene-canvas'),initial,{THREE,OrbitControls,onSelect:index=>{if(index!==null)choose(index);},onSceneChange:change=>{if(change.index!==undefined){session.select(change.index);session.update({position:change.position});}}});
 if(!renderer){status('WebGL недоступен — проверьте поддержку браузера');$('scene-canvas').innerHTML='<p style="padding:24px;color:#cbd5e1">Не удалось запустить WebGL. Откройте страницу в браузере с поддержкой аппаратного ускорения.</p>';}
 $('object').addEventListener('change',e=>choose(e.target.value));
+$('add-object').addEventListener('click',()=>{if(session.addObject()){syncRenderer();refresh();}});
+$('remove-object').addEventListener('click',()=>{if(session.removeSelectedObject()){syncRenderer();refresh();}});
 $('geometry').addEventListener('change',e=>patch({geometry:e.target.value}));
 $('color').addEventListener('change',e=>patch({color:e.target.value}));
 ['px','py','pz','rx','ry','rz'].forEach((id,i)=>$(id).addEventListener('change',e=>{const key=i<3?'position':'rotation',slot=i%3,value=Number(e.target.value);if(!Number.isFinite(value))return;const vector=[...session.snapshot().scene.objects[selected][key]];vector[slot]=value;patch({[key]:vector});}));
