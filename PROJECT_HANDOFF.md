@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T02:06:43.669Z
+Время обновления: 2026-12-12T02:16:36.018Z
 Ветка: main
-Последний commit: 99faa5874afa562dd934a34be4ada705bc712215
-Дата коммита: 2026-12-12T06:06:29+04:00
-Сообщение: fix: validate imported calculator numbers (#303)
+Последний commit: 09f4fa0018801ee07a93f38203a8a65a6fa8c3cf
+Дата коммита: 2026-12-12T06:16:21+04:00
+Сообщение: fix: reliable generator quality findings (#313)
 
 Последние коммиты:
+- 09f4fa0 · 2026-12-12 · fix: reliable generator quality findings (#313)
+- e4fc08f · 2026-12-12 · feat: measure partial section order similarity (#312)
+- 1595494 · 2026-12-12 · docs: refresh project handoff
 - 99faa58 · 2026-12-12 · fix: validate imported calculator numbers (#303)
 - 2b4673e · 2026-12-12 · test: include generator quiz in full E2E suite (#302)
 - 3246e55 · 2026-12-12 · docs: refresh project handoff
 - 3008094 · 2026-12-12 · fix: detect image replacement and case changes in history (#299)
 - 4c73245 · 2026-12-12 · docs: refresh project handoff
-- 663927e · 2026-12-12 · feat: integrate published release CI lookup (#298)
-- 0f6ad84 · 2026-12-12 · docs: refresh project handoff
-- fdf255e · 2026-12-12 · feat: classify published release against exact CI (#297)
 <!-- HANDOFF:AUTO:END -->
