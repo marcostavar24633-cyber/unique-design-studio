@@ -1,6 +1,6 @@
 export async function auditPreviewMotion({html,css},{launch}={}){
  if(typeof html!=='string'||typeof css!=='string'||html.length+css.length>1000000)throw new Error('Invalid preview');
- const browser=await (launch??(await import('playwright')).chromium.launch)({headless:true});
+ const browser=launch?await launch({headless:true}):await (await import('playwright')).chromium.launch({headless:true});
  try{
   const results={};
   for(const preference of ['no-preference','reduce']){
