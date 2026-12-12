@@ -1,0 +1,26 @@
+import { validateAiComposition } from './ai-composition.js';
+import { safeUrl } from './util.js';
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+export function renderAiComposition(input, content) {
+  const result = validateAiComposition(input);
+  if (!result.valid) throw new Error(result.errors.join('; '));
+  const data = content || {};
+  let heading = false;
+  const sections = result.composition.sections.map(section => {
+    const elements = section.elements.map(e => {
+      if (!Object.hasOwn(data,e.contentKey)) throw new Error('Missing content: '+e.contentKey);
+      const value = data[e.contentKey];
+      let html;
+      switch(e.role) {
+        case 'heading': { const tag = heading ? 'h2' : 'h1'; heading=true; html='<'+tag+'>'+esc(value)+'</'+tag+'>'; break; }
+        case 'image': { const url=safeUrl(value?.src); if (!url) throw new Error('Invalid image URL'); html='<img src="'+esc(url)+'" alt="'+esc(value?.alt)+'" loading="lazy">'; break; }
+        case 'action': { const url=safeUrl(value?.href); if (!url) throw new Error('Invalid action URL'); html='<a href="'+esc(url)+'">'+esc(value?.label)+'</a>'; break; }
+        case 'list': { if (!Array.isArray(value)) throw new Error('Expected list'); html='<ul>'+value.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul>'; break; }
+        default: html='<p>'+esc(value)+'</p>';
+      }
+      return '<div class="ai-element" style="--col:'+e.column+';--span:'+e.span+';--row:'+e.row+';--mobile:'+e.mobileOrder+'">'+html+'</div>';
+    }).join('');
+    return '<section class="ai-section" id="ai-'+esc(section.id)+'" aria-label="'+esc(section.purpose)+'">'+elements+'</section>';
+  }).join('');
+  return {html:'<main class="ai-composition">'+sections+'</main>',css:'.ai-composition{max-width:1440px;margin:auto;padding:clamp(16px,4vw,64px)}.ai-section{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(12px,2vw,32px);padding-block:clamp(24px,6vw,96px)}.ai-element{grid-column:var(--col)/span var(--span);grid-row:var(--row);min-width:0;overflow-wrap:anywhere}.ai-element img{display:block;max-width:100%;height:auto}@media(max-width:700px){.ai-section{display:flex;flex-direction:column}.ai-element{order:var(--mobile)}}'};
+}
