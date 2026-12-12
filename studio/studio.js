@@ -2972,6 +2972,7 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
   let nextSlot = 0;
   const worker = async () => { while (nextSlot < targets.length) { const index = nextSlot++; try { fetched[index] = await fetchSlotImage(targets[index]); } catch (error) { fetched[index] = { error: error.message || 'Ошибка обработки изображения' }; } } };
   await Promise.all(Array.from({ length: Math.min(IMAGE_CONCURRENCY, targets.length) }, worker));
+  const usedSources = new Set(collectImageAssets().map(asset => asset.src).filter(Boolean));
   for (const [key, snapshot] of rowSnapshot) if (JSON.stringify(state.raw[key] || []) !== snapshot) changedCollections.add(key);
   for (let index = 0; index < targets.length; index++) {
     const slot = targets[index];
@@ -2989,6 +2990,7 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
       const row = state.raw[slot.role === 'service' ? 'services' : 'cases']?.[slot.sourceIndex];
       if (!row || (Array.isArray(row) ? row[3] : row.image)) continue;
     }
+    if (usedSources.has(data)) { failed++; lastImageError = 'AI вернул повторяющееся изображение; кадр пропущен.'; continue; }
     if (imageDataSize() + data.length > MAX_IMAGE_DATA) { if (generated) { lastImageError = 'Достигнут лимит хранилища изображений проекта (3,8 МБ).'; failed += targets.length - index; break; } throw new Error('Достигнут лимит хранилища изображений проекта (3,8 МБ). Остальные фото не добавлены.'); }
     if (slot.id === 'hero') {
       state.raw.images = { ...(state.raw.images || {}), hero: data, heroAlt: alt };
@@ -3018,6 +3020,7 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
       items[galleryIndex] = { ...existing, src: data, alt, caption: String(existing.caption || '').trim() || slot.label };
       state.raw.gallery = items;
     }
+    usedSources.add(data);
     generated++;
   }
   $('#auto-status').textContent = 'AI создал изображений: ' + generated + ' из ' + targets.length + '…';
