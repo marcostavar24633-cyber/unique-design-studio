@@ -4612,6 +4612,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    const wrapper=document.createElement('label');wrapper.append(input,document.createTextNode(' '+label));
    return {input,wrapper};
  });
+ for(const option of aiAssetOptions) option.input.addEventListener('change',()=>{if(option.input.checked)aiPipelineToggle.checked=true;});
  const aiPreviewStatus=document.createElement('p');
  aiPreviewStatus.setAttribute('role','status');
  const aiPreviewFrame=document.createElement('iframe');
@@ -4619,19 +4620,182 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiPreviewFrame.setAttribute('sandbox','');
  aiPreviewFrame.style.cssText='width:100%;height:420px;border:1px solid #888';
  aiPreviewFrame.hidden=true;
- $('#auto-endpoint')?.closest('.field')?.append(aiPipelineLabel,...aiAssetOptions.map(o=>o.wrapper),aiPreviewButton,aiPreviewStatus,aiPreviewFrame);
+ const aiEditPanel=document.createElement('div');
+ aiEditPanel.hidden=true;
+ const aiSectionSelect=document.createElement('select');
+ aiSectionSelect.setAttribute('aria-label','Секция ИИ-композиции');
+ const aiMoveUp=document.createElement('button');
+ aiMoveUp.type='button'; aiMoveUp.textContent='Секция выше';
+ const aiMoveDown=document.createElement('button');
+ aiMoveDown.type='button'; aiMoveDown.textContent='Секция ниже';
+ const aiStyleFields={};
+ for(const [key,label,type,min,max] of [['background','Фон секции','color'],['foreground','Цвет текста','color'],['gap','Интервал','number',8,64],['padding','Отступ','number',16,128]]) {
+   const field=document.createElement('label');
+   field.textContent=label+' ';
+   const input=document.createElement('input');
+   input.type=type;
+   if(type==='number'){input.min=min;input.max=max;input.step=1;}
+   field.append(input); aiEditPanel.append(field); aiStyleFields[key]=input;
+ }
+ const aiApplyStyle=document.createElement('button');
+ aiApplyStyle.type='button'; aiApplyStyle.textContent='Применить оформление секции';
+ aiEditPanel.prepend(aiSectionSelect,aiMoveUp,aiMoveDown);
+ aiEditPanel.append(aiApplyStyle);
+ const aiElementSelect=document.createElement('select');
+ aiElementSelect.setAttribute('aria-label','Элемент ИИ-секции');
+ aiEditPanel.append(aiElementSelect);
+ const aiTypeFields={};
+ for(const [key,label,min,max] of [['fontSize','Шрифт ПК',12,112],['mobileFontSize','Шрифт телефона',12,64],['fontWeight','Насыщенность',100,900]]) {
+   const field=document.createElement('label');
+   field.textContent=label+' ';
+   const input=document.createElement('input');
+   input.type='number'; input.min=min; input.max=max; input.step=1;
+   field.append(input); aiEditPanel.append(field); aiTypeFields[key]=input;
+ }
+ const aiPlacementFields={};
+ for(const [key,label,max] of [['column','Колонка',12],['span','Ширина',12],['row','Строка',16],['mobileOrder','Порядок на телефоне',16]]) {
+   const field=document.createElement('label');
+   field.textContent=label+' ';
+   const input=document.createElement('input');
+   input.type='number'; input.min=1; input.max=max; input.step=1;
+   field.append(input); aiEditPanel.append(field); aiPlacementFields[key]=input;
+ }
+ const aiApplyPlacement=document.createElement('button');
+ aiApplyPlacement.type='button'; aiApplyPlacement.textContent='Применить расположение';
+ aiApplyPlacement.addEventListener('click',()=>{
+   const placement=Object.fromEntries(Object.entries(aiPlacementFields).map(([key,input])=>[key,input.valueAsNumber]));
+   applyAiEdit({type:'element-placement',sectionId:aiSectionSelect.value,elementIndex:Number(aiElementSelect.value),...placement});
+ });
+ aiEditPanel.append(aiApplyPlacement);
+ function syncAiElementFields(){
+   const element=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.elements[Number(aiElementSelect.value)];
+   for(const [key,input] of Object.entries(aiTypeFields)) input.value=element?.style?.[key]??'';
+   for(const [key,input] of Object.entries(aiPlacementFields)) input.value=element?.[key]??'';
+ }
+ function refreshAiElements(){
+   const elements=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.elements || [];
+   aiElementSelect.replaceChildren(...elements.map((e,i)=>new Option(e.role+' — '+e.contentKey,String(i))));
+   syncAiElementFields();
+ }
+ aiElementSelect.addEventListener('change',syncAiElementFields);
+ const aiApplyType=document.createElement('button');
+ aiApplyType.type='button'; aiApplyType.textContent='Применить типографику';
+ aiApplyType.addEventListener('click',()=>{
+   const style=Object.fromEntries(Object.entries(aiTypeFields).filter(([,input])=>input.value!=='').map(([key,input])=>[key,input.valueAsNumber]));
+   applyAiEdit({type:'element-style',sectionId:aiSectionSelect.value,elementIndex:Number(aiElementSelect.value),style});
+ });
+ aiEditPanel.append(aiApplyType);
+ function syncAiStyleFields(){
+   const style=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.style || {};
+   for(const [key,value] of Object.entries({background:'#ffffff',foreground:'#111111',gap:24,padding:48})) aiStyleFields[key].value=style[key]??value;
+ }
+ aiSectionSelect.addEventListener('change',()=>{syncAiStyleFields();refreshAiElements();});
+ aiApplyStyle.addEventListener('click',()=>{
+   const style=Object.fromEntries(Object.entries(aiStyleFields).map(([key,input])=>[key,input.type==='number'?input.valueAsNumber:input.value]));
+   applyAiEdit({type:'section-style',sectionId:aiSectionSelect.value,style});
+ });
+ let aiDraft=null;
+ const aiSaveDraft=document.createElement('button');
+ aiSaveDraft.type='button'; aiSaveDraft.textContent='Сохранить ИИ-композицию';
+ const aiRestoreDraft=document.createElement('button');
+ aiRestoreDraft.type='button'; aiRestoreDraft.textContent='Восстановить ИИ-композицию';
+ const aiExportDraft=document.createElement('button');
+ aiExportDraft.type='button'; aiExportDraft.textContent='Скачать ИИ-сайт (HTML)';
+ aiEditPanel.append(aiSaveDraft,aiExportDraft);
+ aiExportDraft.addEventListener('click',async()=>{
+   const draft=aiDraft;
+   if(!draft || draft.projectId!==result.project.id) return;
+   try {
+     const {renderAiComposition}=await import('../src/engine/ai-composition-render.js');
+     const base=renderAiComposition(draft.composition,draft.content);
+     const rendered=draft.assets?(await import('../src/engine/ai-enrichment-render.js')).renderEnrichment(base,draft.composition,draft.assets):base;
+     if(aiDraft!==draft || result.project.id!==draft.projectId) return;
+     const html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Индивидуальный сайт</title><style>body{margin:0}'+rendered.css+'</style></head><body>'+rendered.html+'</body></html>';
+     const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+     const link=document.createElement('a');
+     link.href=url; link.download='ai-site.html';
+     document.body.append(link);
+     try {link.click();} finally {link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+     aiPreviewStatus.textContent='HTML подготовлен к скачиванию.';
+   } catch {aiPreviewStatus.textContent='Не удалось экспортировать ИИ-композицию.';}
+ });
+ function aiDraftKey(){return 'uds.ai-composition.v1:'+result.project.id;}
+ aiSaveDraft.addEventListener('click',()=>{
+   if(!aiDraft || aiDraft.projectId!==result.project.id){aiPreviewStatus.textContent='Сначала создайте композицию для текущего проекта.';return;}
+   try {
+     localStorage.setItem(aiDraftKey(),JSON.stringify(aiDraft));
+     aiPreviewStatus.textContent='ИИ-композиция сохранена в этом браузере.';
+   } catch {aiPreviewStatus.textContent='Не удалось сохранить композицию: хранилище недоступно или заполнено.';}
+ });
+ aiRestoreDraft.addEventListener('click',async()=>{
+   const projectId=result.project.id;
+   try {
+     const saved=JSON.parse(localStorage.getItem(aiDraftKey()) || 'null');
+     if(!saved || saved.projectId!==projectId){aiPreviewStatus.textContent='Нет сохранённой композиции для этого проекта.';return;}
+     const {renderAiComposition}=await import('../src/engine/ai-composition-render.js');
+     const {validateAiComposition}=await import('../src/engine/ai-composition.js');
+     const checked=validateAiComposition(saved.composition);
+     if(!checked.valid) throw new Error('Invalid composition');
+     const base=renderAiComposition(checked.composition,saved.content);
+     const rendered=saved.assets?(await import('../src/engine/ai-enrichment-render.js')).renderEnrichment(base,checked.composition,saved.assets):base;
+     if(result.project.id!==projectId || aiPreviewButton.disabled) return;
+     aiDraft={projectId,composition:checked.composition,content:saved.content,assets:saved.assets};
+     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+rendered.html+'</html>';
+     refreshAiSectionSelect(); aiEditPanel.hidden=false; aiPreviewFrame.hidden=false;
+     aiPreviewStatus.textContent='Сохранённая ИИ-композиция восстановлена.';
+   } catch {aiPreviewStatus.textContent='Не удалось восстановить сохранённую композицию.';}
+ });
+ function refreshAiSectionSelect(selected) {
+   aiSectionSelect.replaceChildren(...aiDraft.composition.sections.map(s=>new Option(s.purpose,s.id)));
+   aiSectionSelect.value=selected || aiDraft.composition.sections[0].id;
+   syncAiStyleFields();
+   refreshAiElements();
+ }
+ async function moveAiSection(delta) {
+   if(!aiDraft) return;
+   const id=aiSectionSelect.value;
+   const index=aiDraft.composition.sections.findIndex(s=>s.id===id)+delta;
+   return applyAiEdit({type:'move-section',sectionId:id,index});
+ }
+ async function applyAiEdit(operation) {
+   if(!aiDraft || aiDraft.projectId!==result.project.id) return;
+   const draft=aiDraft, id=operation.sectionId;
+   const {editAiComposition}=await import('../src/engine/ai-composition-edit.js');
+   const {renderAiComposition}=await import('../src/engine/ai-composition-render.js');
+   if(aiDraft!==draft || result.project.id!==draft.projectId) return;
+   const edited=editAiComposition(draft.composition,operation);
+   if(!edited.valid) {aiPreviewStatus.textContent='Изменение отклонено: '+edited.errors.join('; ');return;}
+   try {
+     const base=renderAiComposition(edited.composition,draft.content);
+     const rendered=draft.assets?(await import('../src/engine/ai-enrichment-render.js')).renderEnrichment(base,edited.composition,draft.assets):base;
+     if(aiDraft!==draft || result.project.id!==draft.projectId)return;
+     aiDraft={...draft,composition:edited.composition};
+     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+rendered.html+'</html>';
+     refreshAiSectionSelect(id);
+     if(Number.isInteger(operation.elementIndex)){aiElementSelect.value=String(operation.elementIndex);syncAiElementFields();}
+     aiPreviewStatus.textContent='Композиция обновлена. Основной проект не изменён.';
+   } catch { aiPreviewStatus.textContent='Не удалось обновить композицию.'; }
+ }
+ aiMoveUp.addEventListener('click',()=>moveAiSection(-1));
+ aiMoveDown.addEventListener('click',()=>moveAiSection(1));
+ $('#auto-endpoint')?.closest('.field')?.append(aiPipelineLabel,...aiAssetOptions.map(o=>o.wrapper),aiPreviewButton,aiRestoreDraft,aiPreviewStatus,aiEditPanel,aiPreviewFrame);
  aiPreviewButton.addEventListener('click',async()=>{
    const endpoint=($('#auto-endpoint')?.value || getDefaultAiEndpoint()).trim();
    if (!endpoint) {aiPreviewStatus.textContent='Укажите адрес AI-сервера';return;}
+   const projectId=result.project.id;
    aiPreviewButton.disabled=true;
    aiPreviewFrame.hidden=true;
+   aiEditPanel.hidden=true;aiDraft=null;
    aiPreviewStatus.textContent='ИИ проектирует композицию…';
    try {
      const {generateAiPreview}=await import('../src/engine/index.js');
      const preview=await generateAiPreview(state.raw,{endpoint,pipeline:aiPipelineToggle.checked,svg:aiAssetOptions[0].input.checked,motion:aiAssetOptions[1].input.checked,scene:aiAssetOptions[2].input.checked,compare:aiAssetOptions[3].input.checked,refine:aiAssetOptions[4].input.checked,signal:AbortSignal.timeout(180000)});
+     if(result.project.id!==projectId)return;
      if(preview.source!=='ai'){aiPreviewStatus.textContent='ИИ-композиция недоступна. Основной проект не изменён.';return;}
-     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+preview.css+'</style>'+preview.html+'</html>';
+     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+preview.css+'</style>'+preview.html+'</html>';
      aiPreviewFrame.hidden=false;
+     aiDraft={projectId,composition:preview.composition,content:preview.content,assets:preview.assets};
+     refreshAiSectionSelect();aiEditPanel.hidden=false;
      aiPreviewStatus.textContent='ИИ-композиция готова. Структурная оценка: '+preview.review.score+'/100. '+preview.review.issues.map(i=>i.message).join('; ')+(preview.ranking?' Варианты: '+preview.ranking.map(c=>c.variant+': '+c.score+'/100').join(', '):'')+(preview.refinement?' Коррекция: '+preview.refinement.status:'');
    } catch {aiPreviewStatus.textContent='Не удалось создать ИИ-композицию.';}
    finally {aiPreviewButton.disabled=false;}
