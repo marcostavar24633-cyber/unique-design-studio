@@ -12,3 +12,8 @@ test('UX rejects invented content',async()=>{
  const result=await generateUxArchitecture({content:{}},{},{request:async()=>({sections:[section]})});
  assert.equal(result.source,'unavailable');
 });
+
+test('UX rejects section plans incompatible with UI limits',()=>{
+ for(const id of ['1intro','-intro'])assert.equal(validateUxArchitecture({sections:[{...section,id}]}).valid,false);
+ assert.equal(validateUxArchitecture({sections:[{...section,contentKeys:Array.from({length:17},(_,i)=>'key'+i)}]}).valid,false);
+});
