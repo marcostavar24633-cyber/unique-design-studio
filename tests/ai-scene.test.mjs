@@ -22,3 +22,10 @@ test('octahedron survives generation and has a faceted fallback',async()=>{
  const {renderSceneFallback}=await import('../src/engine/ai-scene-preview.js');
  assert.equal((renderSceneFallback(result.scene).match(/<path /g)||[]).length,2);
 });
+
+test('knot survives generation and has a curved offline fallback',async()=>{
+ const result=await generateScene({}, {request:async()=>({...scene,objects:[{...object,geometry:'knot'}]})});
+ assert.equal(result.source,'ai');assert.equal(result.scene.objects[0].geometry,'knot');
+ const {renderSceneFallback}=await import('../src/engine/ai-scene-preview.js');
+ assert.match(renderSceneFallback(result.scene),/stroke-linecap="round"/);
+});
