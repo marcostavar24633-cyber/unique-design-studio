@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T00:05:53.053Z
+Время обновления: 2026-12-12T00:12:29.804Z
 Ветка: main
-Последний commit: 4e7da4c18d87584c7b80d2c9ea2196e79cc123eb
-Дата коммита: 2026-12-12T04:05:40+04:00
-Сообщение: fix: normalize imported reference visual traits (#290)
+Последний commit: 2c254d82a9aa277263940f56dc22797971c56522
+Дата коммита: 2026-12-12T04:12:16+04:00
+Сообщение: fix: clarify AI image generation availability (#291)
 
 Последние коммиты:
+- 2c254d8 · 2026-12-12 · fix: clarify AI image generation availability (#291)
+- d24d00a · 2026-12-12 · docs: refresh project handoff
 - 4e7da4c · 2026-12-12 · fix: normalize imported reference visual traits (#290)
 - 500331e · 2026-12-12 · docs: refresh project handoff
 - 7443881 · 2026-12-12 · fix: accurate reference stylesheet discovery (#287)
 - 9025d24 · 2026-12-12 · docs: refresh project handoff
 - 15e22b6 · 2026-12-12 · fix: clear all temporary visual preview frames (#289)
 - f60ba9e · 2026-12-12 · docs: refresh project handoff
-- 5b6008f · 2026-12-12 · feat: bounded recovery policy for health monitor (#288)
-- 83b1a8c · 2026-12-11 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
