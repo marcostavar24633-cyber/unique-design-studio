@@ -6,6 +6,7 @@ import {createSceneAutosave} from '../src/engine/ai-scene-autosave.js';
 import {createBrowserSceneProjectStore} from '../src/engine/ai-scene-project-store.js';
 import {exportSceneProject,importSceneProject} from '../src/engine/ai-scene-project.js';
 
+const physicalPresets={glass:{transmission:1,ior:1.5,thickness:.3},frosted:{transmission:.85,ior:1.45,thickness:.5},lacquer:{clearcoat:1,clearcoatRoughness:.1}};
 const $=id=>document.getElementById(id);
 let initial={background:'#111827',camera:[0,1.5,7],objects:[{geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#7189ff',roughness:.45,metalness:.15}]};
 const store=createBrowserSceneProjectStore();
@@ -27,7 +28,7 @@ function syncRenderer(){
   renderer.setScene(snap);
   return;
  }
- snap.objects.forEach((o,i)=>renderer.updateObject(i,o,{notify:false}));
+ snap.objects.forEach((o,i)=>renderer.updateObject(i,{...o,physical:o.physical},{notify:false}));
 }
 function refresh(){
  const scene=session.snapshot().scene;selected=session.select(Math.min(session.snapshot().selectedIndex??0,scene.objects.length-1));
@@ -38,7 +39,7 @@ function refresh(){
  $('geometry').value=o.geometry;$('color').value=o.color;
  ['x','y','z'].forEach((a,i)=>{$('p'+a).value=o.position[i];$('r'+a).value=o.rotation[i];});
  $('scale').value=o.scale;$('scale-value').value=Number(o.scale).toFixed(1);
- $('materialPreset').value='';$('roughness').value=o.roughness;$('metalness').value=o.metalness;
+ $('physicalPreset').value=o.physical?Object.keys(physicalPresets).find(k=>JSON.stringify(physicalPresets[k])===JSON.stringify(o.physical))??'custom':'';$('materialPreset').value='';$('roughness').value=o.roughness;$('metalness').value=o.metalness;
  $('undo').disabled=!session.snapshot().canUndo;$('redo').disabled=!session.snapshot().canRedo;
 }
 function choose(index){selected=session.select(Number(index))??0;refresh();}
@@ -55,11 +56,11 @@ async function startViewport(){
  hint.textContent='Загружаем 3D. Пока доступен упрощённый просмотр.';
  syncRenderer();
  try{
-  const [THREE,{OrbitControls}]=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js')]);
+  const [THREE,{OrbitControls},environmentModule]=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('three/addons/environments/RoomEnvironment.js').catch(()=>null)]);
   if(closed)return;
   viewport.replaceChildren();
   renderer=mountInteractiveScene(viewport,session.snapshot().scene,{
-   THREE,OrbitControls,lightingProfile:$('lighting-profile').value,
+   THREE,OrbitControls,RoomEnvironment:environmentModule?.RoomEnvironment,lightingProfile:$('lighting-profile').value,quality:$('render-quality').value,
    onSelect:index=>{if(index!==null)choose(index);},
    onSceneChange:change=>{if(change.index!==undefined){session.select(change.index);session.update({position:change.position});}}
   });
@@ -68,6 +69,8 @@ async function startViewport(){
   hint.textContent=interactiveHint;
  }catch{if(!closed)showFallback();}
 }
+$('exposure').addEventListener('input',e=>{const value=Number(e.target.value);$('exposure-value').textContent=value.toFixed(2);renderer?.setExposure(value);});
+$('render-quality').addEventListener('change',e=>renderer?.setQuality(e.target.value));
 $('lighting-profile').addEventListener('change',e=>renderer?.setLightingProfile(e.target.value));
 $('object').addEventListener('change',e=>choose(e.target.value));
 $('add-object').addEventListener('click',()=>{session.addObject();});
@@ -77,6 +80,7 @@ $('color').addEventListener('change',e=>patch({color:e.target.value}));
 ['px','py','pz','rx','ry','rz'].forEach((id,i)=>$(id).addEventListener('change',e=>{const key=i<3?'position':'rotation',slot=i%3,value=Number(e.target.value);if(!Number.isFinite(value))return;const vector=[...session.snapshot().scene.objects[selected][key]];vector[slot]=value;patch({[key]:vector});}));
 $('scale').addEventListener('input',e=>{$('scale-value').value=Number(e.target.value).toFixed(1);});
 $('scale').addEventListener('change',e=>patch({scale:Number(e.target.value)}));
+$('physicalPreset').addEventListener('change',e=>{const key=e.target.value;if(key==='')patch({physical:undefined});else if(Object.hasOwn(physicalPresets,key))patch({physical:{...physicalPresets[key]},metalness:0,roughness:key==='frosted'?.55:.1});});
 $('materialPreset').addEventListener('change',e=>{const preset=sceneMaterialPreset(e.target.value);if(preset)patch(preset);});
 $('roughness').addEventListener('change',e=>patch({roughness:Number(e.target.value)}));
 $('metalness').addEventListener('change',e=>patch({metalness:Number(e.target.value)}));

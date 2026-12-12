@@ -4,10 +4,10 @@ export function getSelectedObjectProperties(input,index){
  const checked=validateScene(input);
  if(!checked.valid||!Number.isInteger(index)||index<0||index>=checked.scene.objects.length)return null;
  const o=checked.scene.objects[index];
- return {index,geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness};
+ return {index,geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness,...(o.physical?{physical:{...o.physical}}:{})};
 }
 export function updateSelectedObjectProperty(input,index,key,value){
- const allowed=new Set(['geometry','position','rotation','scale','color','roughness','metalness']);
+ const allowed=new Set(['geometry','position','rotation','scale','color','roughness','metalness','physical']);
  if(!allowed.has(key))return {valid:false,scene:null};
  return editSceneObject(input,index,{[key]:value});
 }
