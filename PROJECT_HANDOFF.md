@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T10:01:13.514Z
+Время обновления: 2026-12-12T10:29:03.925Z
 Ветка: main
-Последний commit: ea20c3408bf905e030a1ba10975ad45954a873ea
-Дата коммита: 2026-12-12T14:01:00+04:00
-Сообщение: Merge pull request #351 from marcostavar24633-cyber/codex/procedural-cards
+Последний commit: 4f6b1c8caaee191bc3f44d5129365ced0e950354
+Дата коммита: 2026-12-12T14:28:48+04:00
+Сообщение: Merge pull request #352 from marcostavar24633-cyber/codex/uds-integration-audit
 
 Последние коммиты:
+- 4f6b1c8 · 2026-12-12 · Merge pull request #352 from marcostavar24633-cyber/codex/uds-integration-audit
+- 6a8cc21 · 2026-12-12 · Integrate contextual design, image safeguards and verified motion scoring; restore offline 3D editing
+- e199452 · 2026-12-12 · docs: refresh project handoff
 - ea20c34 · 2026-12-12 · Merge pull request #351 from marcostavar24633-cyber/codex/procedural-cards
 - de27758 · 2026-12-12 · docs: refresh project handoff
 - be122ea · 2026-12-12 · Merge pull request #350 from marcostavar24633-cyber/codex/original-first
 - 08b752d · 2026-12-12 · Calculate responsive card spans and primary button geometry for original sites
 - f5527af · 2026-12-12 · Default new sites to original generation and require one-time library opt-in
-- cb58136 · 2026-12-12 · docs: refresh project handoff
-- b2934a2 · 2026-12-12 · Merge pull request #349 from marcostavar24633-cyber/codex/niche-fill
-- fc514b2 · 2026-12-12 · Fill missing fields from the active niche and avoid unrelated repair sections
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
