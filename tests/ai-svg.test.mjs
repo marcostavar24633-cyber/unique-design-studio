@@ -51,3 +51,10 @@ test('supports safe shape transforms and rejects injected or excessive values',(
  assert.match(renderDecorativeSvg({...scene,shapes:[shape]}),/transform="translate\(10 -20\) scale\(2 0.5\) rotate\(45\)"/);
  for(const transform of ['rotate(1)',{translate:[0,Infinity]},{scale:[0,1]},{rotate:'45" onload="bad'},{rotate:361}])assert.throws(()=>renderDecorativeSvg({...scene,shapes:[{...shape,transform}]}));
 });
+
+test('supports bounded stroke detail',()=>{
+ const shape={...scene.shapes[0],stroke:'#123456',strokeLinecap:'round',strokeLinejoin:'bevel',strokeDasharray:[4,2]};
+ const svg=renderDecorativeSvg({...scene,shapes:[shape]});
+ assert.match(svg,/stroke-linecap="round" stroke-linejoin="bevel" stroke-dasharray="4 2"/);
+ for(const patch of [{strokeLinecap:'bad'},{strokeLinejoin:'bad'},{strokeDasharray:[0,0]},{strokeDasharray:[Infinity]},{strokeDasharray:['bad']}])assert.throws(()=>renderDecorativeSvg({...scene,shapes:[{...shape,...patch}]}));
+});
