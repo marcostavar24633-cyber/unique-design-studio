@@ -20,6 +20,7 @@ export function renderSceneFallback(input){
  const {x,y,r,color}=o;
  if(o.geometry==='sphere')return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'"/>';
  if(o.geometry==='torus')return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="none" stroke="'+color+'" stroke-width="'+r*.45+'"/>';
+ if(o.geometry==='octahedron')return '<path d="M '+x+' '+(y-r)+' L '+(x+r)+' '+y+' L '+x+' '+(y+r)+' L '+(x-r)+' '+y+' Z" fill="'+color+'"/><path d="M '+x+' '+(y-r)+' L '+x+' '+(y+r)+' L '+(x+r)+' '+y+' Z" fill="#ffffff" opacity=".2"/>';
  if(o.geometry==='cylinder')return '<rect x="'+(x-r)+'" y="'+(y-r*.7)+'" width="'+2*r+'" height="'+1.4*r+'" fill="'+color+'"/><ellipse cx="'+x+'" cy="'+(y-r*.7)+'" rx="'+r+'" ry="'+r*.3+'" fill="'+color+'" stroke="#ffffff" stroke-opacity=".3"/><ellipse cx="'+x+'" cy="'+(y+r*.7)+'" rx="'+r+'" ry="'+r*.3+'" fill="'+color+'"/>';
  if(o.geometry==='cone')return '<path d="M '+x+' '+(y-r)+' L '+(x+r)+' '+(y+r)+' L '+(x-r)+' '+(y+r)+' Z" fill="'+color+'"/>';
  return '<rect x="'+(x-r)+'" y="'+(y-r)+'" width="'+2*r+'" height="'+2*r+'" fill="'+color+'"/>';
