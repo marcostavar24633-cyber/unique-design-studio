@@ -39,10 +39,49 @@ const networkNotice = document.createElement('p');
 networkNotice.id = 'network-offline';
 networkNotice.setAttribute('role', 'status');
 networkNotice.textContent = 'Нет сети. Можно редактировать локально. Для AI нужно подключение.';
+networkNotice.hidden = true;
 document.body.prepend(networkNotice);
-function updateNetworkNotice() {
-  networkNotice.hidden = navigator.onLine;
+let networkCheck = 0;
+let retryTimer;
+async function updateNetworkNotice() {
+  const revision = ++networkCheck;
+  clearTimeout(retryTimer);
+  if (!navigator.onLine) {
+    networkNotice.hidden = false;
+    return;
+  }
+  if (!navigator.serviceWorker?.controller) {
+    networkNotice.hidden = true;
+    return;
+  }
+
+  // A connected interface does not guarantee that the studio is reachable.
+  // HEAD bypasses the GET-only shell cache and sends no account credentials.
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  let reachable = false;
+  try {
+    const response = await fetch('./manifest.webmanifest', {
+      method: 'HEAD', credentials: 'omit', cache: 'no-store',
+      redirect: 'error', signal: controller.signal
+    });
+    reachable = response.ok;
+  } catch {
+    // Stay editable while the origin is unavailable.
+  } finally {
+    clearTimeout(timeout);
+  }
+  if (revision !== networkCheck) return;
+  networkNotice.hidden = reachable;
+  if (!reachable) {
+    networkNotice.textContent = 'Нет связи со студией. Можно редактировать локально.';
+    if (!document.hidden) retryTimer = setTimeout(updateNetworkNotice, 15000);
+  }
 }
 window.addEventListener('online', updateNetworkNotice);
 window.addEventListener('offline', updateNetworkNotice);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) updateNetworkNotice();
+  else clearTimeout(retryTimer);
+});
 updateNetworkNotice();

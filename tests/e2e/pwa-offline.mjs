@@ -9,7 +9,9 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 execFileSync(process.execPath,['scripts/build.mjs'],{cwd:root,stdio:'inherit'});
 const dist=resolve(root,'dist');
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
+let originUnavailable=false;
 const server=createServer((req,res)=>{
+ if (originUnavailable) { res.destroy(); return; }
  try{
   let pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
   if(pathname.endsWith('/'))pathname+='index.html';
@@ -42,13 +44,20 @@ try{
  assert.ok(before.every(url => !/[?]|\/(api|projects|private)\//.test(url)));
  await page.evaluate(() => Promise.all(['../api/user','./projects/test.json','./studio.js?private=1'].map(url => fetch(url))));
  assert.deepEqual(await cacheKeys(), before);
+ originUnavailable=true;
  await context.setOffline(true);
  await page.locator('#network-offline').waitFor({state:'visible'});
  await page.reload({waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelector('#form [data-path="brand"]')?.value==='OFFLINE E2E');
  assert.equal(await page.locator('#form [data-path="brand"]').inputValue(),'OFFLINE E2E');
  assert.ok(await page.evaluate(() => document.styleSheets.length > 0));
+ await page.locator('#network-offline').waitFor({state:'visible'});
  await context.setOffline(false);
+ await page.evaluate(() => window.dispatchEvent(new Event('online')));
+ await page.waitForFunction(()=>document.querySelector('#network-offline').textContent.includes('Нет связи'));
+ assert.equal(await page.locator('#network-offline').isVisible(),true);
+ originUnavailable=false;
+ await page.evaluate(() => window.dispatchEvent(new Event('online')));
  await page.locator('#network-offline').waitFor({state:'hidden'});
  await context.close();
  console.log('PWA offline reload and local project restoration passed');
