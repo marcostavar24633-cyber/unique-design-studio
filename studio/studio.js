@@ -1,3 +1,5 @@
+import { createSiteZip } from '../src/engine/site-zip.js';
+import { createSeoArtifacts } from '../src/engine/seo-artifacts.js';
 import { demoFields } from './demo-fields.js';
 import { compareDirections } from './ai-ranking.js';
 import { directions } from './ai-directions.js';
@@ -1337,7 +1339,7 @@ function renderPublishManager() {
   host.innerHTML = '<section class="publish-manager"><header class="pm-head"><div><span class="pm-eyebrow">PRODUCTION CONTROL</span><h2>Центр публикации</h2><p>Подготовка проекта, проверка аудита и локальная история фактических deployment.</p></div><span class="pm-state ' + (ready ? 'is-ready' : 'is-blocked') + '">' + (ready ? 'Готов к передаче' : 'Требует внимания') + '</span></header>' +
     '<div class="pm-checks"><div><b>' + (result.html ? '✓' : '!') + ' HTML сформирован</b><small>Текущий проект: ' + publishEscape(result.project.id) + '</small></div><div><b>' + (result.audit?.ok ? '✓' : '!') + ' Аудит ' + (result.audit?.ok ? 'пройден' : 'не пройден') + '</b><small>' + (result.audit?.errors?.length || 0) + ' ошибок · ' + (result.audit?.warnings?.length || 0) + ' предупреждений</small></div></div>' +
     '<div class="pm-settings"><label>Cloudflare Pages project name<input id="pm-project-name" value="' + publishEscape(projectName) + '" maxlength="63" autocomplete="off"></label><label>Ветка deployment<select id="pm-branch"><option value="production"' + (branch === 'production' ? ' selected' : '') + '>production</option><option value="preview/review"' + (branch === 'preview/review' ? ' selected' : '') + '>preview/review</option><option value="preview/staging"' + (branch === 'preview/staging' ? ' selected' : '') + '>preview/staging</option></select></label></div>' +
-    '<div class="pm-actions"><button type="button" id="pm-save-settings">Сохранить настройки</button><button type="button" id="pm-download-json">Скачать JSON проекта</button><button type="button" id="pm-download-html">Скачать HTML</button><button type="button" id="pm-copy-command" ' + (ready ? '' : 'disabled') + '>Копировать команду</button></div>' +
+    '<div class="pm-actions"><button type="button" id="pm-save-settings">Сохранить настройки</button><button type="button" id="pm-download-json">Скачать JSON проекта</button><button type="button" id="pm-download-html">Скачать HTML</button><button type="button" id="pm-download-zip">Скачать ZIP сайта</button><button type="button" id="pm-copy-command" ' + (ready ? '' : 'disabled') + '>Копировать команду</button></div>' +
     '<div class="pm-command"><b>Команда для локального терминала</b><code>' + publishEscape(command) + '</code><p>Скачайте JSON под именем <code>uds-project.json</code>, поместите его в корень локальной копии репозитория. Нужны Node.js 20+, созданный Pages project и авторизация <code>npx wrangler login</code>. Команда остановится, если аудит проекта не пройден.</p></div>' +
     '<p class="pm-note">Панель не подключается к Cloudflare и не публикует сайт сама. URL можно добавить в историю только после успешного завершения Wrangler и отдельного подтверждения ниже. История хранится только в localStorage этого браузера.</p>' +
     '<section class="pm-history"><h3>История публикаций</h3><p>До 50 записей. Проверка URL выполняется из браузера; CORS и сетевые ограничения отображаются как «ответ не прочитан», а не как отказ сайта.</p>' +
@@ -1361,6 +1363,21 @@ $('#view-publish')?.addEventListener('click', async event => {
   if (button.id === 'pm-download-json') {
     const exported = {...(result.exported || result.project), __udsAnalysis: currentAnalysis() ? {data:currentAnalysis()} : null};
     download('uds-project.json', JSON.stringify(exported,null,2)+'\n', 'application/json'); return;
+  }
+  if (button.id === 'pm-download-zip') {
+    try {
+      renderPendingChanges();
+      const files = {'index.html': result.html};
+      const configured = String(state.raw.canonicalUrl || '').trim();
+      if (configured) {
+        const url = new URL(configured);
+        if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash || url.username || url.password) throw new Error('Для ZIP главной страницы укажите корневой HTTPS-адрес сайта.');
+        Object.assign(files, createSeoArtifacts({origin: url.origin}).files);
+      }
+      download((result.project.id || 'site') + '.zip', createSiteZip(files), 'application/zip');
+      if (!result.audit.ok) toast('ZIP скачан, но аудит сайта не пройден.');
+    } catch (error) { toast('Не удалось создать ZIP: ' + error.message); }
+    return;
   }
   if (button.id === 'pm-download-html') { download((result.project.id || 'site')+'.html',result.html,'text/html'); return; }
   if (button.id === 'pm-copy-command') {
