@@ -1,4 +1,5 @@
 import {validateScene} from './ai-scene.js';
+import {editSceneObject} from './ai-scene-editor.js';
 export function mountInteractiveScene(container,input,{THREE,OrbitControls,onSelect=()=>{},onSceneChange=()=>{}}={}){
  const checked=validateScene(input);
  if(!checked.valid||!container||!THREE||!OrbitControls)return null;
@@ -38,6 +39,6 @@ export function mountInteractiveScene(container,input,{THREE,OrbitControls,onSel
  renderer.domElement.setAttribute('aria-label','Interactive decorative 3D scene');
  container.appendChild(renderer.domElement);
  observer=new ResizeObserver(resize);observer.observe(container);resize();
- return {dispose,getSelectedIndex:()=>selectedIndex,clearSelection:()=>{selectedIndex=null;highlight();onSelect(null);render();},getScene:()=>({background:data.background,camera:[camera.position.x,camera.position.y,camera.position.z],objects:meshes.map((mesh,i)=>({...data.objects[i],position:[mesh.position.x,mesh.position.y,mesh.position.z]}))})};
+ return {dispose,getSelectedIndex:()=>selectedIndex,updateObject:(index,patch)=>{const current={background:data.background,camera:data.camera,objects:meshes.map((mesh,i)=>({...data.objects[i],position:[mesh.position.x,mesh.position.y,mesh.position.z],rotation:[mesh.rotation.x,mesh.rotation.y,mesh.rotation.z],scale:mesh.scale.x}))};const result=editSceneObject(current,index,patch);if(!result.valid)return false;const o=result.scene.objects[index],mesh=meshes[index];mesh.position.set(...o.position);mesh.rotation.set(...o.rotation);mesh.scale.setScalar(o.scale);mesh.material.color.set(o.color);mesh.material.roughness=o.roughness;mesh.material.metalness=o.metalness;data.objects[index]=o;onSceneChange({index,object:{...o}});render();return true;},clearSelection:()=>{selectedIndex=null;highlight();onSelect(null);render();},getScene:()=>({background:data.background,camera:[camera.position.x,camera.position.y,camera.position.z],objects:meshes.map((mesh,i)=>({...data.objects[i],position:[mesh.position.x,mesh.position.y,mesh.position.z]}))})};
  }catch{dispose();return null;}
 }
