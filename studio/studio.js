@@ -4689,7 +4689,25 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiSaveDraft.type='button'; aiSaveDraft.textContent='Сохранить ИИ-композицию';
  const aiRestoreDraft=document.createElement('button');
  aiRestoreDraft.type='button'; aiRestoreDraft.textContent='Восстановить ИИ-композицию';
- aiEditPanel.append(aiSaveDraft);
+ const aiExportDraft=document.createElement('button');
+ aiExportDraft.type='button'; aiExportDraft.textContent='Скачать ИИ-сайт (HTML)';
+ aiEditPanel.append(aiSaveDraft,aiExportDraft);
+ aiExportDraft.addEventListener('click',async()=>{
+   const draft=aiDraft;
+   if(!draft || draft.projectId!==result.project.id) return;
+   try {
+     const {renderAiComposition}=await import('../src/engine/ai-composition-render.js');
+     const rendered=renderAiComposition(draft.composition,draft.content);
+     if(aiDraft!==draft || result.project.id!==draft.projectId) return;
+     const html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Индивидуальный сайт</title><style>body{margin:0}'+rendered.css+'</style></head><body>'+rendered.html+'</body></html>';
+     const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+     const link=document.createElement('a');
+     link.href=url; link.download='ai-site.html';
+     document.body.append(link);
+     try {link.click();} finally {link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+     aiPreviewStatus.textContent='HTML подготовлен к скачиванию.';
+   } catch {aiPreviewStatus.textContent='Не удалось экспортировать ИИ-композицию.';}
+ });
  function aiDraftKey(){return 'uds.ai-composition.v1:'+result.project.id;}
  aiSaveDraft.addEventListener('click',()=>{
    if(!aiDraft || aiDraft.projectId!==result.project.id){aiPreviewStatus.textContent='Сначала создайте композицию для текущего проекта.';return;}
