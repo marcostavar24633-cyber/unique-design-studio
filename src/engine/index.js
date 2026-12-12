@@ -165,4 +165,3 @@ export { createSceneAutosave } from './ai-scene-autosave.js';
 
 export { createProjectAutosave } from './ai-scene-project-autosave.js';
 
-export { editAiComposition } from './ai-composition-edit.js';
