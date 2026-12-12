@@ -1,3 +1,5 @@
+import { compareDirections } from './ai-ranking.js';
+import { directions } from './ai-directions.js';
 import { changeContent, createDraftHistory } from './ai-draft.js';
 import { selectProjects, previewDocument } from './project-library.js';
 import { setupWorkspace } from './workspace.js';
@@ -4884,6 +4886,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  copyHint.setAttribute('role','status');
  let dirtyCopy = false;
  for (const input of [copyInput,linkInput]) input.oninput = () => {
+   resetDirections();
    dirtyCopy = true;
    copyHint.textContent = 'При смене элемента текст применится к макету.';
  };
@@ -4929,6 +4932,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    if (record) draftHistory.record(aiDraft);
    const id = aiSectionSelect.value;
    const index = aiElementSelect.value;
+   resetDirections();
    aiDraft = next;
    showAiPreview(rendered);
    refreshAiSectionSelect(id);
@@ -4948,6 +4952,95 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  function showAiPreview(rendered) {
    aiPreviewFrame.srcdoc = '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+rendered.html+'</html>';
  }
+ const choices = document.createElement('section');
+ choices.className = 'ai-directions';
+ choices.setAttribute('aria-label','AI Design Director');
+ const directionStatus = document.createElement('p');
+ directionStatus.setAttribute('role','status');
+ const cards = document.createElement('div');
+ const compare = draftButton('Сравнить 3 варианта дизайна', async () => {
+   if (dirtyCopy && !applyContent()) return;
+   const draft = aiDraft;
+   if (!currentDraft(draft)) return;
+   cards.replaceChildren();
+   compare.disabled = true;
+   directionStatus.textContent = 'Проверяем варианты на четырёх ширинах…';
+   try {
+     const options = directions(draft.composition, result.project.niche);
+     const active = () => currentDraft(draft) && !dirtyCopy;
+     const ranked = await compareDirections(draft, options, active);
+     if (!active() || !ranked.length) return;
+     for (const [index,entry] of ranked.entries()) {
+       const {option,candidate,issues,before,views,broken,hidden,sparse,actions} = entry;
+       const card = document.createElement('article');
+       const summary = document.createElement('small');
+       const rows = candidate.composition.sections.reduce((n,s) => n + new Set(s.elements.map(e=>e.row)).size,0);
+       summary.textContent = 'Рядов в сетке: ' + rows + ' · Замечаний: ' + issues.length;
+       const title = document.createElement('strong');
+       title.textContent = (index+1) + '. ' + option.name;
+       if (!index && !broken && !hidden && !sparse) title.textContent += ' · Рекомендуем';
+       const note = document.createElement('small');
+       note.textContent = 'Первый экран · заголовок виден на ' + (2-hidden) + ' из 2, ссылка на ' + actions + ' из 2.';
+       if (sparse) note.textContent += ' Мало видимых деталей на экране.';
+       if (before > issues.length) note.textContent += ' После коррекции замечаний стало меньше: ' + before + ' → ' + issues.length + '.';
+       const crop = document.createElement('div');
+       if (views.every(v=>v.shot)) {
+         const [mobile,desktop] = views.map(v=>v.shot.canvas);
+         for (const canvas of [desktop,mobile]) {
+           canvas.setAttribute('role','img');
+           canvas.setAttribute('aria-label',option.name + ' · ' + canvas.width + ' × ' + canvas.height);
+         }
+         const toggle = draftButton('Показать на телефоне', () => {
+           const phone = crop.firstChild === desktop;
+           crop.replaceChildren(phone ? mobile : desktop);
+           toggle.textContent = phone ? 'Показать на компьютере' : 'Показать на телефоне';
+         });
+         crop.replaceChildren(desktop);
+         card.append(title,crop,toggle);
+       } else {
+         const {html,css} = renderDraft(candidate);
+         const preview = document.createElement('iframe');
+         preview.title = option.name + ' · миниатюра';
+         preview.tabIndex = -1;
+         preview.setAttribute('sandbox','');
+         preview.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><style>body{margin:0}'+css+'*{animation:none!important}</style>'+html;
+         crop.append(preview);
+         card.append(title,crop);
+       }
+       const select = draftButton('Применить · ' + option.name, () => {
+         if (!currentDraft(draft) || dirtyCopy) return;
+         commitDraft(candidate, {issues});
+         compare.focus();
+       });
+       card.append(summary,note);
+       if (issues.length) {
+         const details = document.createElement('details');
+         const caption = document.createElement('summary');
+         caption.textContent = 'Что проверить';
+         details.append(caption);
+         for (const issue of issues) {
+           const item = document.createElement('p');
+           item.textContent = [issue.width + ' px',issue.sectionId,issue.message].filter(Boolean).join(' · ');
+           details.append(item);
+         }
+         card.append(details);
+       }
+       card.append(select);
+       cards.append(card);
+     }
+     directionStatus.textContent = options[0].profile + (ranked[0].pixels ? ' · Снимки 390 и 1280 px.' : ' · Сравнение без анализа пикселей.') + ' Сначала учитываем переполнение и размер ссылок, затем видимость заголовка, замечания и наполнение первого экрана. Проверено на ' + widths.join(', ') + ' px. Внешние фото в миниатюрах отключены.';
+   } catch {
+     if (currentDraft(draft)) directionStatus.textContent = 'Не удалось сравнить все варианты. Попробуйте ещё раз.';
+   } finally {
+     compare.disabled = false;
+   }
+ });
+ function resetDirections() {
+   cards.replaceChildren();
+   directionStatus.textContent = '';
+ }
+ choices.append(compare,directionStatus,cards);
+ controls.after(choices);
  const layoutSummary = document.createElement('p');
  layoutSummary.setAttribute('role','status');
  const findings = document.createElement('ul');
@@ -4964,6 +5057,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  const currentDraft = draft => draft === aiDraft && draft?.projectId === result.project.id;
 
  async function reviewDraft() {
+   resetDirections();
    const draft = aiDraft;
    repairVersion = null;
    repair.hidden = undoRepair.hidden = true;

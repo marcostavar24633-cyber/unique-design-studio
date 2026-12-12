@@ -254,3 +254,18 @@ body.dashboard-mode .toast {background:var(--sea-accent);color:var(--sea-on)}
 .ai-draft fieldset button {grid-column:1/-1}
 .ai-draft fieldset label {min-width:0}
 .ai-draft .draft-copy small {color:var(--sea-muted);font-size:13px}
+
+.ai-directions > div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
+.ai-directions p {font-size:13px;color:var(--sea-muted)}
+.ai-directions p:empty {display:none}
+.ai-directions article {display:grid;gap:8px;min-width:0;padding:10px;border:1px solid var(--sea-line);border-radius:14px;background:var(--sea-raised)}
+.ai-directions article > div {overflow:hidden;aspect-ratio:2/1;border-radius:8px;background:white;container-type:inline-size}
+.ai-directions article iframe {display:block;width:1000px;height:500px;max-width:none;transform-origin:top left;transform:scale(calc(100cqw / 1000px));border:0;pointer-events:none}
+.ai-directions article small {color:var(--sea-muted)}
+.ai-directions details {font-size:13px;overflow-wrap:anywhere;max-height:12rem;overflow:auto}
+.ai-directions summary {cursor:pointer;color:var(--sea-soft)}
+.ai-directions article button {align-self:end}
+.ai-directions article > div:has(canvas) {aspect-ratio:auto;align-self:start}
+.ai-directions canvas {display:block;width:100%;height:auto;max-height:440px;object-fit:contain}
+.ai-directions article strong {overflow-wrap:anywhere;color:var(--sea-soft)}
+.ai-directions > div {align-items:start}
