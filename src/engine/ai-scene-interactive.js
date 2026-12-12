@@ -1,9 +1,10 @@
+import {scenePixelRatio} from './ai-scene-quality.js';
 import {mountSceneEnvironment} from './ai-scene-environment.js';
 import {createPhysicalSceneMaterial} from './ai-scene-physical-materials.js';
 import {createSceneLights} from './ai-scene-lighting.js';
 import {validateScene} from './ai-scene.js';
 import {editSceneObject} from './ai-scene-editor.js';
-export function mountInteractiveScene(container,input,{THREE,OrbitControls,RoomEnvironment,lightingProfile='studio',onSelect=()=>{},onSceneChange=()=>{}}={}){
+export function mountInteractiveScene(container,input,{THREE,OrbitControls,RoomEnvironment,lightingProfile='studio',quality='cinematic',onSelect=()=>{},onSceneChange=()=>{}}={}){
  const checked=validateScene(input);
  if(!checked.valid||!container||!THREE||!OrbitControls)return null;
  let renderer,controls,observer,environment,disposed=false,selectedIndex=null,drag=null;
@@ -37,7 +38,7 @@ export function mountInteractiveScene(container,input,{THREE,OrbitControls,RoomE
  const finishDrag=event=>{if(!drag||event.pointerId!==drag.pointerId)return;const mesh=meshes[drag.index];onSceneChange({index:drag.index,position:[mesh.position.x,mesh.position.y,mesh.position.z]});drag=null;controls.enabled=true;};
  onPointerUp=event=>finishDrag(event);
  onPointerCancel=event=>finishDrag(event);
- const resize=()=>{if(disposed)return;const w=Math.max(1,container.clientWidth),h=Math.max(1,container.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,2,2048/Math.max(w,h),Math.sqrt(3000000/(w*h))));renderer.setSize(w,h,false);render();};
+ const resize=()=>{if(disposed)return;const w=Math.max(1,container.clientWidth),h=Math.max(1,container.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setPixelRatio(scenePixelRatio(w,h,globalThis.devicePixelRatio,quality));renderer.setSize(w,h,false);render();};
  controls.update();
  controls.addEventListener('change',render);
  renderer.domElement.addEventListener('webglcontextlost',onLost);renderer.domElement.addEventListener('pointerdown',onPointerDown);renderer.domElement.addEventListener('pointermove',onPointerMove);renderer.domElement.addEventListener('pointerup',onPointerUp);renderer.domElement.addEventListener('pointercancel',onPointerCancel);
