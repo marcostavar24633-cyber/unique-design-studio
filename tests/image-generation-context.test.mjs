@@ -17,3 +17,18 @@ test('switch during visual hints prevents image requests', async () => {
  await assert.rejects(generate('https://example.test/api/generate-landing','original'), /Проект изменён/);
  assert.equal(calls,1);
 });
+
+test('switch during retry delay prevents a second image request', async () => {
+ const state = {raw:{id:'original'}};
+ let calls = 0;
+ const generate = vm.runInNewContext('('+fn+')', {
+  state, result:{project:{niche:'coffee'},concept:{visualSystem:{graphicDirection:'test'}}}, URL, location:{href:'https://example.test/'},
+  imageSlots:()=>({slots:[{id:'hero',role:'hero',filled:false}]}),
+  MAX_SERVICE_PHOTOS:6,GALLERY_FRAMES:8,CASE_IMAGE_LIMIT:3,IMAGE_CONCURRENCY:1,
+  currentAnalysis:()=>({}),photoPrompt:()=> 'fixture',
+  setTimeout:resolve=>{state.raw={id:'different'};resolve();},
+  fetch:async()=>{calls++;return calls===1?{ok:true,json:async()=>({})}:{ok:false,status:503,headers:{get:()=>null},json:async()=>({})};}
+ });
+ await assert.rejects(generate('https://example.test/api/generate-landing','original'), /Проект изменён/);
+ assert.equal(calls,2);
+});
