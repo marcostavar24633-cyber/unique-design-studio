@@ -51,14 +51,19 @@ try {
   await page.waitForFunction(() => document.querySelector('#form [data-demo-fill]'), null, { timeout: 20000 });
   await page.locator('#ptab-editor').click();
   await page.locator('[data-demo-fill]').click();
-  await page.waitForFunction(() => {
-    const html = document.querySelector('#frame')?.getAttribute('srcdoc') || '';
-    return html.includes('id="pricing"') && html.includes('id="cases"') && html.includes('data-uds-quiz');
-  }, null, { timeout: 20000 });
-  let html = await page.locator('#frame').getAttribute('srcdoc');
-  assert.match(html, /демонстрац/i, 'пример явно отмечен как демонстрационный');
-  assert.match(html, /15 000 ₽/, 'демо-тариф показан в сгенерированной странице');
-  assert.doesNotMatch(html, /class="uds-testimonial"/, 'пример не создаёт фиктивные отзывы');
+  await page.locator('[data-demo-ack]').waitFor();
+  await page.waitForFunction(()=>document.querySelector('#frame')?.srcdoc.includes('E2E'));
+  const unwanted=/id="(?:beforeAfter|calculator|pricing|cases|metrics|comparisons|team|stats)"|data-uds-quiz|15 000 ₽|демонстрационные ставки|Иллюстративная схема|demo@example.invalid/;
+  assert.doesNotMatch(await page.locator('#frame').getAttribute('srcdoc'),unwanted);
+  const legacy=JSON.parse(readFileSync(root+'tests/fixtures/legacy-interior.json','utf8'));
+  await page.locator('#file').setInputFiles({name:'legacy.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({...legacy,id:'legacy',niche:'Дизайн интерьера',brand:'Архив',title:'Проект из архива'}))});
+  await page.waitForFunction(()=>document.querySelector('#frame')?.srcdoc.includes('Проект из архива'));
+  assert.doesNotMatch(await page.locator('#frame').getAttribute('srcdoc'),unwanted);
+  await page.click('#ptab-editor');
+  await page.locator('[data-demo-fill]').click();
+  await page.waitForFunction(()=>document.querySelector('#frame')?.srcdoc.includes('Общий свет'));
+  assert.doesNotMatch(await page.locator('#frame').getAttribute('srcdoc'),unwanted);
 
   // A second business in the same session must not inherit the interior demo.
   await page.locator('#file').setInputFiles({name:'cafe.json',mimeType:'application/json',

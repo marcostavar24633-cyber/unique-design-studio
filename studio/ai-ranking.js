@@ -65,6 +65,7 @@ export async function compareDirections(draft, options, active, inspect = inspec
   for (const option of options) {
     if (!active()) return [];
     let candidate = {...draft,composition:option.composition};
+    if (Object.hasOwn(option,'assets')) candidate.assets = option.assets;
     let views = [];
     async function measure(doc,width) {
       if (width !== 390 && width !== 1280) return;

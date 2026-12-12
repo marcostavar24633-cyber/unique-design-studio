@@ -1,5 +1,6 @@
 import { generateEnrichedDesign } from '../src/engine/ai-design-enrichment.js';
-import { buildAiCompositionPrompt, validateAiComposition } from '../src/engine/ai-composition.js';
+import { designBudget } from './design-budget.js';
+import { buildAiCompositionPrompt, generateAiComposition } from '../src/engine/ai-composition.js';
 import { IMAGE_LIMIT, NO_THINKING, modelOutput, MAX_OUTPUT_TOKENS, RETRY_NOTE, missingFields, aboutNiche, allowRequest, usageOf, addUsage, FORMAT_NOTE } from './ai-utils.js';
 import { runTextModel, DEFAULT_NVIDIA_MODEL, isFreeAiMode, isNvidiaFallbackEnabled } from './nvidia.js';
 import { gatewayStatus, isGatewayConfigured } from './gateway.js';
@@ -325,50 +326,71 @@ export default {
       return json({ error: 'Некорректный JSON' }, 400, origin);
     }
 
-    if (input?.task === 'ai-design-pipeline') {
-      const brief=input.brief;
-      if(!brief || !brief.content || typeof brief.content!=='object' || Array.isArray(brief.content))return json({error:'Invalid design brief'},400,origin);
-      const keys=Object.keys(brief.content);
-      if(!keys.length || keys.length>240 || !Array.isArray(brief.requiredKeys) || brief.requiredKeys.some(k=>typeof k!=='string'||!keys.includes(k)))return json({error:'Invalid content keys'},400,origin);
-      const usage=[];
-      const design=await generateEnrichedDesign(brief,{
-        svg:input.svg===true,motion:input.motion===true,scene:input.scene===true,variants:input.compare===true?2:1,refine:input.refine===true,signal:request.signal,
-        request:async(prompt,{stage})=>{
-          const {result,provider,model}=await runTextModel(env,MODEL,{messages:[{role:'user',content:prompt}],max_tokens:MAX_OUTPUT_TOKENS,temperature:0.5,...NO_THINKING});
-          usage.push({stage,provider,model,usage:usageOf(result)});
-          return extractJson(modelOutput(result));
-        }
-      });
-      if(design.source!=='ai')return json({error:'AI design generation failed',stage:design.stage,usage},502,origin);
-      return json({design,usage},200,origin);
-    }
-
-    if (input?.task === 'ai-composition') {
+    if (input?.task === 'ai-design-pipeline' || input?.task === 'ai-composition') {
+      const pipeline = input.task === 'ai-design-pipeline';
       const brief = input.brief;
-      if (!brief || !brief.content || typeof brief.content !== 'object' || Array.isArray(brief.content)) return json({error:'Invalid composition brief'},400,origin);
+      if (!brief?.content || typeof brief.content !== 'object' || Array.isArray(brief.content)) return json({error:'Invalid design brief'},400,origin);
       const keys = Object.keys(brief.content);
-      if (!keys.length || keys.length > 240) return json({error:'Invalid content keys'},400,origin);
-      const required = Array.isArray(brief.requiredKeys) ? brief.requiredKeys : [];
-      if (required.some(key=>typeof key!=='string'||!keys.includes(key))) return json({error:'Invalid required content keys'},400,origin);
-      try {
-        let feedback='';
-        for(let attempt=0;attempt<2;attempt++){
-          const {result,provider,model}=await runTextModel(env,MODEL,{
-            messages:[{role:'user',content:buildAiCompositionPrompt(brief)+(feedback?'\nCorrect the previous validation errors: '+feedback:'')}],
-            max_tokens:MAX_OUTPUT_TOKENS,temperature:attempt?0.3:0.65,...NO_THINKING,
-          });
-          let checked;
-          try {checked=validateAiComposition(extractJson(modelOutput(result)));} catch {feedback='Return valid JSON.';continue;}
-          if(!checked.valid){feedback=checked.errors.slice(0,10).join('; ');continue;}
-          const used=new Set(checked.composition.sections.flatMap(s=>s.elements.map(e=>e.contentKey)));
-          const missing=required.filter(key=>!used.has(key));
-          if([...used].some(key=>!keys.includes(key))){feedback='Use only the supplied content keys.';continue;}
-          if(missing.length){feedback='Missing required keys: '+missing.join(', ');continue;}
-          return json({composition:checked.composition,provider,model,usage:usageOf(result),attempts:attempt+1},200,origin);
+      const required = !pipeline && brief.requiredKeys === undefined ? [] : brief.requiredKeys;
+      if (!keys.length || keys.length > 240 || keys.some(k => !/^[a-zA-Z0-9_.-]{1,100}$/.test(k))
+        || !Array.isArray(required) || required.some(k => typeof k !== 'string' || !keys.includes(k))) {
+        return json({error:'Invalid content keys'},400,origin);
+      }
+
+      // Up to three variants with two UI attempts, two refinements and three assets.
+      const ceiling = pipeline ? 3 * 4 + 2 + 3 : 2;
+      const { maxCalls = ceiling } = input;
+      if (!Number.isInteger(maxCalls) || maxCalls < 0 || maxCalls > ceiling) {
+        return json({error:'Invalid maxCalls', maxAllowed:ceiling},400,origin);
+      }
+      const { signal } = request;
+      const budget = designBudget(maxCalls, signal);
+      const reply = (data, status) => {
+        const stats = budget.snapshot();
+        const accounting = pipeline ? { usage: budget.usage } : {
+          stageUsage: budget.usage,
+          usage: budget.usage.reduce((total, entry) => addUsage(total, entry.usage), null),
+        };
+        if (signal?.aborted) {
+          status = 499;
+          data = { code:'cancelled', error:'Design request cancelled' };
+        } else if (status !== 200 && stats.blocked) {
+          status = 429;
+          data = { code:'call_budget_exhausted', error:'Insufficient design call budget', stage:data.stage };
         }
-        return json({error:'AI returned invalid composition after correction'},502,origin);
+        return json({ ...data, ...accounting, budget:stats }, status, origin);
+      };
+      const call = (prompt, stage, temperature) => runTextModel(env, MODEL, {
+        messages:[{role:'user', content:prompt}], max_tokens:MAX_OUTPUT_TOKENS, temperature, ...NO_THINKING,
+      }, budget.forStage(stage));
+
+      if (pipeline) {
+        const design = await generateEnrichedDesign(brief, {
+          svg:input.svg === true, motion:input.motion === true, scene:input.scene === true,
+          variants:input.compare === true ? 2 : 1, refine:input.refine === true, signal,
+          request: async (prompt, { stage }) => {
+            const { result } = await call(prompt, stage, 0.5);
+            return extractJson(modelOutput(result));
+          },
+        });
+        if (design.source !== 'ai') return reply({error:'AI design generation failed',stage:design.stage},502);
+        return reply({design},200);
+      }
+
+      try {
+        let feedback = '';
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const prompt = buildAiCompositionPrompt(brief) + (feedback ? '\nCorrect the previous validation errors: ' + feedback : '');
+          const {result, provider, model} = await call(prompt, 'ui', attempt ? 0.3 : 0.65);
+          let parsed;
+          try { parsed = extractJson(modelOutput(result)); } catch { feedback = 'Return valid JSON.'; continue; }
+          const checked = await generateAiComposition(brief, { request: async () => parsed });
+          if (checked.source !== 'ai') { feedback = checked.fallbackReason.slice(0, 1000); continue; }
+          return reply({composition:checked.composition, provider, model, attempts:attempt + 1},200);
+        }
+        return reply({error:'AI returned invalid composition after correction'},502);
       } catch {
-        return json({error:'AI composition generation failed'},502,origin);
+        return reply({error:'AI composition generation failed'},502);
       }
     }
 

@@ -798,3 +798,117 @@ test('AI design pipeline rejects invalid brief before model calls',async()=>{
  const env=aiReturning('{}');const res=await worker.fetch(request({task:'ai-design-pipeline',brief:{content:{title:'Offer'},requiredKeys:['missing']}}),env);
  assert.equal(res.status,400);assert.equal(env.calls.length,0);
 });
+
+const designRequest = { task:'ai-design-pipeline', brief:{content:{title:'Offer'},requiredKeys:['title']} };
+const directRequest = { ...designRequest, task:'ai-composition' };
+const directionReply = JSON.stringify({concept:'Original',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']});
+const uxReply = JSON.stringify({sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]});
+const uiReply = JSON.stringify({sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]});
+
+test('design budgets reject malformed limits and avoid starting an unaffordable variant', async () => {
+  const env = aiReturning('{}');
+  for (const [body, ceiling] of [[designRequest,17],[directRequest,2]]) {
+    for (const maxCalls of [null, -1, 0.5, '1', ceiling + 1]) {
+      const response = await worker.fetch(request({...body, maxCalls}), env);
+      assert.equal(response.status, 400);
+    }
+    const zero = await worker.fetch(request({...body, maxCalls:0}), env);
+    assert.equal(zero.status, 429);
+    assert.equal((await zero.json()).code, 'call_budget_exhausted');
+  }
+  const short = await worker.fetch(request({...designRequest,maxCalls:2}), env);
+  assert.equal(short.status, 429);
+  assert.deepEqual((await short.json()).budget, {limit:2,used:0,remaining:2,blocked:true});
+  assert.equal(env.calls.length, 0);
+});
+
+test('one budget covers variant ranking, extra attempts and concurrent optional assets', async () => {
+  const svg = JSON.stringify({width:100,height:100,shapes:[{type:'circle',cx:50,cy:50,r:20,fill:'#123456'}]});
+  const env = aiReturning(directionReply,uxReply,uiReply,directionReply,uxReply,uiReply,svg);
+  const response = await worker.fetch(request({...designRequest, maxCalls:7, compare:true, svg:true, motion:true, scene:true}),env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(env.calls.length, 7);
+  assert.deepEqual(body.budget, {limit:7,used:7,remaining:0,blocked:true});
+  assert.deepEqual(body.usage.map(item => item.stage), ['creative','ux','ui','creative','ux','ui','svg']);
+  assert.equal(body.design.ranking.length, 2);
+  assert.equal(body.design.assets.graphic.source, 'ai');
+  assert.equal(body.design.assets.animation.source, 'unavailable');
+  assert.equal(body.design.assets.spatial.source, 'unavailable');
+});
+
+test('composition aggregates usage for rejected and accepted UI attempts, checking content roles', async () => {
+  const invalid = uiReply.replace('"heading"', '"image"');
+  const env = {AI:{run:async (_,options) => ({
+    response: options.temperature > 0.5 ? invalid : uiReply,
+    usage:{prompt_tokens:2, completion_tokens:1},
+  })}};
+  const response = await worker.fetch(request(directRequest), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.attempts, 2);
+  assert.deepEqual(body.budget, {limit:2,used:2,remaining:0,blocked:false});
+  assert.deepEqual(body.usage, {inputTokens:4,outputTokens:2,totalTokens:6});
+  assert.deepEqual(body.stageUsage.map(item => item.usage.totalTokens), [3,3]);
+  const failure = await worker.fetch(request({...directRequest,maxCalls:1}),env);
+  assert.equal(failure.status, 429);
+  assert.equal((await failure.json()).usage.totalTokens, 3);
+});
+
+test('gateway and direct fallback consume separate calls and never exceed maxCalls', async () => {
+  for (const maxCalls of [1,2]) {
+    const seen = [];
+    const env = {...aiReturning(uiReply), GATEWAY_TOKEN:'mock', GATEWAY:gatewayReturning(503, {}, seen)};
+    const response = await worker.fetch(request({...directRequest,maxCalls}),env);
+    const body = await response.json();
+    assert.equal(response.status, maxCalls === 1 ? 429 : 200);
+    assert.equal(seen.length, 1);
+    assert.equal(env.calls.length, maxCalls - 1);
+    assert.equal(body.budget.used, maxCalls);
+    assert.deepEqual(body.stageUsage.map(item => item.provider), ['gateway','cloudflare'].slice(0,maxCalls));
+  }
+});
+
+test('a quota fallback cannot bypass the last call allocation', async () => {
+  const previous = globalThis.fetch;
+  let external = 0;
+  globalThis.fetch = async () => { external++; throw Error('unexpected fallback'); };
+  try {
+    const env = {...aiReturning(new Error('429')), AI_BILLING_MODE:'paid', NVIDIA_NIM_ENABLED:'true', NVIDIA_API_KEY:'mock'};
+    const response = await worker.fetch(request({...directRequest,maxCalls:1}),env);
+    assert.equal(response.status, 429);
+    assert.equal((await response.json()).budget.used, 1);
+    assert.equal(external, 0);
+  } finally { globalThis.fetch = previous; }
+});
+
+test('cancellation before or during a design dispatch prevents retries and drops late results', {timeout:2000}, async () => {
+  for (const input of [directRequest,designRequest]) {
+    for (const route of ['pre','gateway','binding']) {
+      const controller = new AbortController();
+      const req = new Request(request(input), {signal:controller.signal});
+      const calls = [];
+      const never = name => {
+        calls.push(name);
+        controller.abort();
+        return new Promise(() => {});
+      };
+      const env = {AI:{run:() => never('binding')}};
+      if (route === 'gateway') {
+        env.GATEWAY_TOKEN = 'mock';
+        env.GATEWAY = {fetch: (_,init) => {
+          assert.equal(init.signal, req.signal);
+          return never('gateway');
+        }};
+      }
+      if (route === 'pre') controller.abort();
+      const response = await worker.fetch(req,env);
+      const body = await response.json();
+      assert.equal(response.status, 499);
+      assert.equal(body.code, 'cancelled');
+      assert.deepEqual(calls, route === 'pre' ? [] : [route]);
+      assert.equal(body.budget.used, calls.length);
+      assert.ok(!body.design && !body.composition);
+    }
+  }
+});

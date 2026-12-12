@@ -79,45 +79,80 @@ export async function generateAiPreview(input, options = {}) {
       if (item.image) content[key+'.image']={src:item.image,alt:item.alt || item.title || ''};
     });
   }
-  const brief = {brand:project.brand,niche:project.niche,audience:project.targetAudience,content,requiredKeys:Object.keys(content).filter(k=>['title','description','cta'].includes(k)||k.startsWith('services.')&&!k.endsWith('.image'))};
+  const brief = {brand:project.brand,niche:project.niche,audience:project.targetAudience,
+    goal:project.primaryGoal,offer:project.mainOffer,tier:project.tier,character:project.brandCharacter,
+    visualDirection:project.visualDirection,language:project.lang,content,requiredKeys:Object.keys(content).filter(k=>['title','description','cta'].includes(k)||k.startsWith('services.')&&!k.endsWith('.image'))};
   const modelBrief = {...brief,content:Object.fromEntries(Object.entries(content).map(([key,value])=>[
     key,value && typeof value==='object' && !Array.isArray(value)
       ? {role:Object.hasOwn(value,'src')?'image':'action',label:value.label,alt:value.alt}:value
   ]))};
-  const request = options.request || (options.endpoint ? async () => {
-    const response = await (options.fetch || globalThis.fetch)(options.endpoint, {
-      method:'POST', headers:{'Content-Type':'application/json',Accept:'application/json'},
-      body:JSON.stringify({task:'ai-composition',brief:modelBrief}),
-      signal:options.signal,
+  let budget, failureCode, stageUsage=[];
+  async function send(task, settings={}) {
+    const response=await (options.fetch||globalThis.fetch)(options.endpoint,{
+      method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+      body:JSON.stringify({task,brief:modelBrief,maxCalls:options.maxCalls,...settings}),signal:options.signal
     });
-    if (!response.ok) throw new Error('AI composition HTTP '+response.status);
-    return (await response.json()).composition;
-  } : undefined);
+    const payload=await response.json();
+    budget=payload?.budget;
+    const entries=payload?.stageUsage ?? payload?.usage;
+    if(Array.isArray(entries)) stageUsage=entries.slice(0,17);
+    if(!response.ok){
+      failureCode=payload?.code;
+      throw new Error('AI design HTTP '+response.status);
+    }
+    return payload;
+  }
+  const request=options.request || (options.endpoint ? async()=> (await send('ai-composition')).composition : undefined);
   let result;
   if(options.pipeline && options.endpoint){
     try{
-      const response=await (options.fetch||globalThis.fetch)(options.endpoint,{
-        method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
-        body:JSON.stringify({task:'ai-design-pipeline',brief:modelBrief,svg:options.svg===true,motion:options.motion===true,scene:options.scene===true,compare:options.compare===true,refine:options.refine===true}),signal:options.signal
+      const payload=await send('ai-design-pipeline',{
+        svg:options.svg===true,motion:options.motion===true,scene:options.scene===true,
+        compare:options.compare===true,refine:options.refine===true
       });
-      if(!response.ok)throw new Error('AI pipeline HTTP '+response.status);
-      const payload=await response.json();
       const design=payload.design;
       if(design?.source!=='ai')throw new Error('AI pipeline unavailable');
       const checked=await generateAiComposition(modelBrief,{request:async()=>design.composition});
-      result={...checked,direction:design.direction,architecture:design.architecture,warnings:design.warnings,assets:design.assets,ranking:design.ranking,refinement:design.refinement,usage:payload.usage};
+      if(checked.source!=='ai')throw new Error('Invalid design');
+      const {validateCreativeDirection}=await import('./ai-creative-direction.js');
+      const direction=validateCreativeDirection(design.direction).direction;
+      const variant=Number.isInteger(design.variant)&&design.variant>0&&design.variant<=3?design.variant:1;
+      const alternatives=[];
+      if(options.compare && Array.isArray(design.alternatives)){
+        const {layoutSignature}=await import('./ai-design-ranking.js');
+        const seen=new Set([layoutSignature(checked.composition)]);
+        const ids=new Set([variant]);
+        for(const entry of design.alternatives.slice(0,2)){
+          if(!Number.isInteger(entry?.variant)||entry.variant<1||entry.variant>3||ids.has(entry.variant))continue;
+          const alt=await generateAiComposition(modelBrief,{request:async()=>entry.composition});
+          if(alt.source!=='ai')continue;
+          const review=reviewAiComposition(alt.composition,modelBrief);
+          if(review.issues.some(i=>['critical','high'].includes(i.severity)))continue;
+          const key=layoutSignature(alt.composition);
+          if(seen.has(key))continue;
+          ids.add(entry.variant);
+          seen.add(key);
+          alternatives.push({variant:entry.variant,composition:alt.composition,review,
+            direction:validateCreativeDirection(entry.direction).direction});
+        }
+      }
+      result={...checked,direction,variant,alternatives,architecture:design.architecture,
+        warnings:Array.isArray(design.warnings)?design.warnings:[],assets:design.assets,
+        ranking:design.ranking,refinement:design.refinement,usage:payload.usage};
     }catch{result={source:'unavailable',fallbackReason:'AI pipeline failed'};}
   }else result=await generateAiComposition(modelBrief,{request});
+  if(options.signal?.aborted)return {source:'cancelled',budget,stageUsage};
+  const diagnostics={budget,stageUsage,failureCode};
   if (result.source === 'ai') {
     try {
       const base=renderAiComposition(result.composition,content);
       const rendered=result.assets?(await import('./ai-enrichment-render.js')).renderEnrichment(base,result.composition,result.assets):base;
-      return {...result,...rendered,warnings:[...(result.warnings??[]),...(rendered.warnings??[])],review:reviewAiComposition(result.composition,modelBrief),project,content};
+      return {...result,...rendered,...diagnostics,warnings:[...(result.warnings??[]),...(rendered.warnings??[])],review:reviewAiComposition(result.composition,modelBrief),project,content};
     } catch {
-      return {source:'library',fallbackReason:'AI rendering failed',generated:generate(input,options)};
+      return {...diagnostics,source:'library',fallbackReason:'AI rendering failed',generated:generate(input,options)};
     }
   }
-  return {source:'library',fallbackReason:result.fallbackReason,generated:generate(input,options)};
+  return {...diagnostics,source:'library',fallbackReason:result.fallbackReason,generated:generate(input,options)};
 }
 
 /** Compare a bounded set of design alternatives without mutating the source or registry. */

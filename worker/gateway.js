@@ -43,9 +43,10 @@ export async function gatewayStatus(env) {
  * Возвращает результат в формате Workers AI ({ response, usage }), чтобы остальной код студии
  * (modelOutput, usageOf) работал без изменений.
  */
-export async function runViaGateway(env, model, options) {
+export async function runViaGateway(env, model, options, signal) {
   const response = await env.GATEWAY.fetch(GATEWAY_URL, {
     method: 'POST',
+    signal,
     headers: { Authorization: `Bearer ${env.GATEWAY_TOKEN}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       provider: 'cloudflare',
