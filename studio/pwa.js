@@ -21,7 +21,7 @@ window.addEventListener('appinstalled', () => {
 });
 
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('./sw.js', {scope:'./'}).then(registration => {
+  navigator.serviceWorker.register('./sw.js', {scope:'./',updateViaCache:'none'}).then(registration => {
     const showUpdate = () => {
       if (!registration.waiting || !navigator.serviceWorker.controller || document.getElementById('pwa-update')) return;
       const notice = document.createElement('p');
@@ -31,6 +31,12 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
       document.body.prepend(notice);
     };
     showUpdate();
+    let lastCheck = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden || !navigator.onLine || Date.now() - lastCheck < 60000) return;
+      lastCheck = Date.now();
+      registration.update().catch(() => {});
+    });
     registration.addEventListener('updatefound', () => {
       const worker = registration.installing;
       worker?.addEventListener('statechange', showUpdate);
