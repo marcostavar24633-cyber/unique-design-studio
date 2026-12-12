@@ -97,21 +97,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T04:51:13.653Z
+Время обновления: 2026-12-12T04:54:31.910Z
 Ветка: main
-Последний commit: 221c74d4d7968b4e5bb6cb289f39257d0541f27e
-Дата коммита: 2026-12-12T08:50:59+04:00
-Сообщение: Improve mobile previews, persistence and AI composition quality (#340)
+Последний commit: 28634391915a64e1d793758a1e4b98e162408f7e
+Дата коммита: 2026-12-12T08:54:14+04:00
+Сообщение: Check studio reachability after offline reload (#341)
 
 Последние коммиты:
+- 2863439 · 2026-12-12 · Check studio reachability after offline reload (#341)
+- 080fd3b · 2026-12-12 · docs: refresh project handoff
 - 221c74d · 2026-12-12 · Improve mobile previews, persistence and AI composition quality (#340)
 - d2f6eb3 · 2026-12-12 · docs: refresh project handoff
 - 006ca0a · 2026-12-12 · Build and verify a debug Android launcher for Unique Studio (#339)
+- 0fc06c0 · 2026-12-12 · Group connectivity diagnostics with the PWA release checklist
+- 7025fd2 · 2026-12-12 · Verify origin reachability after offline reload when Chromium reports online
 - d3a9d1c · 2026-12-12 · Merge remote-tracking branch 'origin/main' into codex/mobile-project-recovery
-- 608f1d7 · 2026-12-12 · Validate AI content roles and retry missing page hierarchy before exporting accessible layouts
-- 8508fd7 · 2026-12-12 · Resolve sdkmanager from the hosted Android SDK
-- 83b8c85 · 2026-12-12 · docs: refresh project handoff
-- 62fdb9a · 2026-12-12 · Installable studio with offline recovery and isolated shell caching (#338)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
