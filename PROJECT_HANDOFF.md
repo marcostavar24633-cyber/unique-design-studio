@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T09:30:30.673Z
+Время обновления: 2026-12-12T09:35:11.095Z
 Ветка: main
-Последний commit: a80a0044c3a078a64059a1c4be6aebbf67d78399
-Дата коммита: 2026-12-12T13:30:13+04:00
-Сообщение: Merge pull request #346 from marcostavar24633-cyber/codex/studio-cobalt-recovery
+Последний commit: 4ef3bbe6af326e16f1f396a3a41ad4a47e1b03cd
+Дата коммита: 2026-12-12T13:34:57+04:00
+Сообщение: Merge pull request #347 from marcostavar24633-cyber/codex/director-layouts
 
 Последние коммиты:
+- 4ef3bbe · 2026-12-12 · Merge pull request #347 from marcostavar24633-cyber/codex/director-layouts
+- 1a5bcad · 2026-12-12 · docs: refresh project handoff
+- 0589a5e · 2026-12-12 · Merge remote-tracking branch 'origin/main' into codex/director-layouts
 - a80a004 · 2026-12-12 · Merge pull request #346 from marcostavar24633-cyber/codex/studio-cobalt-recovery
 - 5283fcd · 2026-12-12 · Merge pull request #348 from marcostavar24633-cyber/codex/pwa-dark-update
 - 8ced3f2 · 2026-12-12 · Refresh the installed dark PWA when the asset manifest changes
+- 5f54a5f · 2026-12-12 · Keep AI comparison controls on the dark PWA palette
 - 9f5e3f5 · 2026-12-12 · docs: refresh project handoff
-- 2922aa4 · 2026-12-12 · Keep the dark graphite PWA theme and turquoise controls
-- dd993c5 · 2026-12-12 · Merge pull request #345 from marcostavar24633-cyber/codex/ai-draft-editor
-- dc17476 · 2026-12-12 · Use an ivory and cobalt dashboard, navy editor and matching PWA artwork
-- d8c1197 · 2026-12-12 · Preserve the newest readable snapshot under quota pressure and test renderer crashes
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
