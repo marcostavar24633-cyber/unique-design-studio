@@ -100,5 +100,13 @@ try{
  await reopened.waitForFunction(()=>document.querySelector('#form [data-path="brand"]')?.value==='OFFLINE E2E');
  assert.equal(await reopened.locator('#dashboard').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(13, 20, 22)');
  await context.close();
+ const apple = await browser.newContext({userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',isMobile:true,hasTouch:true});
+ const applePage = await apple.newPage();
+ await applePage.goto(base+'/studio/');
+ await applePage.waitForFunction(()=>!document.querySelector('#ws-install').hidden);
+ await applePage.locator('#ws-install').evaluate(button=>button.click());
+ await applePage.locator('#pwa-apple-help').waitFor({state:'visible'});
+ assert.match(await applePage.locator('#pwa-apple-help').textContent(),/На экран Домой/);
+ await apple.close();
  console.log('PWA offline reload and local project restoration passed');
 }finally{await browser?.close();server.close();}
