@@ -28,7 +28,7 @@ function syncRenderer(){
   renderer.setScene(snap);
   return;
  }
- snap.objects.forEach((o,i)=>renderer.updateObject(i,o,{notify:false}));
+ snap.objects.forEach((o,i)=>renderer.updateObject(i,{...o,physical:o.physical},{notify:false}));
 }
 function refresh(){
  const scene=session.snapshot().scene;selected=session.select(Math.min(session.snapshot().selectedIndex??0,scene.objects.length-1));
@@ -60,7 +60,7 @@ async function startViewport(){
   if(closed)return;
   viewport.replaceChildren();
   renderer=mountInteractiveScene(viewport,session.snapshot().scene,{
-   THREE,OrbitControls,RoomEnvironment:environmentModule?.RoomEnvironment,lightingProfile:$('lighting-profile').value,
+   THREE,OrbitControls,RoomEnvironment:environmentModule?.RoomEnvironment,lightingProfile:$('lighting-profile').value,quality:$('render-quality').value,
    onSelect:index=>{if(index!==null)choose(index);},
    onSceneChange:change=>{if(change.index!==undefined){session.select(change.index);session.update({position:change.position});}}
   });
@@ -69,6 +69,7 @@ async function startViewport(){
   hint.textContent=interactiveHint;
  }catch{if(!closed)showFallback();}
 }
+$('render-quality').addEventListener('change',e=>renderer?.setQuality(e.target.value));
 $('lighting-profile').addEventListener('change',e=>renderer?.setLightingProfile(e.target.value));
 $('object').addEventListener('change',e=>choose(e.target.value));
 $('add-object').addEventListener('click',()=>{session.addObject();});
