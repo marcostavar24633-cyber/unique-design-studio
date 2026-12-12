@@ -174,17 +174,13 @@ let userStartedProject = false;
 let contentPrompt = () => '';
 
 let localSavedAt = 0;
-let localStorageWritable = true;
-try {
-  const probeKey = 'uds:storage-probe';
-  localStorage.setItem(probeKey, '1');
-  localStorage.removeItem(probeKey);
-} catch { localStorageWritable = false; }
+// Quota limits writes, but a readable local snapshot can still be the newest.
+const validSnapshot = saved => saved?.raw && typeof saved.raw === 'object' && !Array.isArray(saved.raw);
 try {
   const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
-  if (saved && saved.raw) {
+  if (validSnapshot(saved)) {
     state = { raw: saved.raw, library: Array.isArray(saved.library) ? saved.library : [], analysis: saved.analysis || null };
-    localSavedAt = localStorageWritable ? (Number(saved._udsSavedAt) || 0) : 0;
+    localSavedAt = Number.isSafeInteger(saved._udsSavedAt) ? Math.max(0, saved._udsSavedAt) : 0;
   }
 } catch { /* хранилище недоступно — попробуем восстановить IndexedDB */ }
 // Если localStorage переполнен, изменения сохраняются в отдельной резервной базе IndexedDB.
@@ -218,13 +214,13 @@ const persist = () => {
     persistBackupFailed = false;
     backupNoticeShown = false;
     scheduleEmergencyBackup(state, savedAt).then(backup => {
-      if (backup.savedAt >= savedAt && backup.savedAt >= localSavedAt) {
-        persistFailed = false;
-        persistBackupFailed = false;
-        if (!backupNoticeShown) {
-          backupNoticeShown = true;
-          toast('Основное хранилище заполнено. Изменения сохранены в резервной базе IndexedDB.');
-        }
+      if (revision !== persistRevision) return;
+      if (backup.savedAt !== savedAt) throw new Error('В IndexedDB уже есть более свежая копия');
+      persistFailed = false;
+      persistBackupFailed = false;
+      if (!backupNoticeShown) {
+        backupNoticeShown = true;
+        toast('Основное хранилище заполнено. Изменения сохранены в резервной базе IndexedDB.');
       }
     }).catch(() => {
       if (revision !== persistRevision || savedAt < localSavedAt) return;
@@ -252,7 +248,7 @@ function restoreEmergencyBackupIfNewer() {
   if (!emergencyRestorePromise) emergencyRestorePromise = (async () => {
     try {
       const backup = await loadEmergencyBackup();
-      if (!backup || backup.savedAt <= localSavedAt || !backup.state?.raw) return false;
+      if (!backup || backup.savedAt <= localSavedAt || !validSnapshot(backup.state)) return false;
       state = {
         raw: backup.state.raw,
         library: Array.isArray(backup.state.library) ? backup.state.library : [],

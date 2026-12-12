@@ -27,9 +27,15 @@ try {
   const context = await browser.newContext();
   await context.addInitScript(() => {
     const original = Storage.prototype.setItem;
-    Storage.prototype.setItem = function(key, value) {
+    // Seed a readable primary snapshot before simulating a full storage area.
+    if (location.pathname === '/studio/index.html' && location.search === '?full') {
+      const newer = JSON.parse(sessionStorage.getItem('fixture'));
+      localStorage.setItem('uds:studio:v1', JSON.stringify(newer));
+    }
+
+    Storage.prototype.setItem = function() {
+      if (this === sessionStorage) return original.apply(this, arguments);
       throw new DOMException('Quota exceeded', 'QuotaExceededError');
-      return original.call(this, key, value);
     };
   });
   const page = await context.newPage();
@@ -83,6 +89,37 @@ try {
     throw new Error('Восстановление после перезагрузки не завершилось: ' + JSON.stringify(debug) + '; ' + error.message);
   }
   check(await page.locator('#form [data-path="brand"]').inputValue() === 'BACKUP E2E', 'после перезагрузки не восстановлен бренд из IndexedDB');
+  await page.evaluate(async () => {
+    const { loadEmergencyBackup } = await import('/studio/project-storage.js');
+    const { state, savedAt } = await loadEmergencyBackup();
+    state.raw.brand = 'NEWER LOCAL';
+    sessionStorage.setItem('fixture', JSON.stringify({ ...state, _udsSavedAt: savedAt + 60000 }));
+  });
+  await page.goto(base + '/studio/index.html?full', { waitUntil: 'networkidle' });
+  check(await page.locator('#form [data-path="brand"]').inputValue() === 'NEWER LOCAL',
+    'при переполнении устаревшая копия IndexedDB заменила более свежий локальный проект');
+  await page.locator('#form [data-path="brand"]').evaluate(input => {
+    input.value = 'LAST EDIT';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.evaluate(async () => {
+    const { loadEmergencyBackup } = await import('/studio/project-storage.js');
+    for (let i = 0; i < 100; i++) {
+      if ((await loadEmergencyBackup())?.state.raw.brand === 'LAST EDIT') return;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    throw new Error('Последняя правка не записана в IndexedDB');
+  });
+  const session = await context.newCDPSession(page);
+  const crashed = page.waitForEvent("crash");
+  session.send("Page.crash").catch(() => {});
+  await crashed;
+  await page.close();
+  const reopened = await context.newPage();
+  reopened.on('pageerror', error => errors.push(error.message));
+  await reopened.goto(base + '/studio/index.html', { waitUntil: 'networkidle' });
+  check(await reopened.locator('#form [data-path="brand"]').inputValue() === 'LAST EDIT',
+    'в новой вкладке не восстановлена последняя подтверждённая правка из IndexedDB');
   check(errors.length === 0, 'ошибки JavaScript: ' + errors.join('; '));
   await context.close();
 } finally {
