@@ -157,7 +157,7 @@ export { createSceneEditorSession } from './ai-scene-session.js';
 
 export { exportSceneProject, importSceneProject } from './ai-scene-project.js';
 
-export { createSceneProjectStore } from './ai-scene-project-store.js';
+export { createSceneProjectStore, createBrowserSceneProjectStore } from './ai-scene-project-store.js';
 
 export { createSceneAutosave } from './ai-scene-autosave.js';
 
