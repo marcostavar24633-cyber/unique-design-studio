@@ -157,11 +157,6 @@ export function chooseTypography(project = {}, options = {}) {
     const readable = styles.filter(id => !['oversized', 'condensed-stack', 'caps-wide', 'tight-display'].includes(id));
     styles = readable.length ? readable : ['compact', 'tall-leading'];
   }
-  const headline = typeof project.title === 'string' ? project.title.trim() : '';
-  if (headline.length > 85 || headline.split(/\s+/).some(word => word.length > 24)) {
-    const readable = styles.filter(id => !['oversized','condensed-stack','caps-wide','tight-display'].includes(id));
-    styles = readable.length ? readable : ['compact','tall-leading'];
-  }
   const texts = calm ? ['tracking-in', 'blur-in', 'underline-draw', 'none'] : ['tracking-in', 'blur-in', 'highlight-sweep', 'underline-draw', 'rise-headings', 'typewriter-kicker', 'skew-headings', 'none'];
   const buttons = calm ? ['lift', 'border-draw', 'underline-grow', 'none'] : ['pulse', 'shine', 'ripple', 'nudge', 'border-draw', 'lift', 'press', 'glow-breath', 'jelly', 'none'];
   const choose = (key, dict, pool, name) => (f[key] === 'none' || Object.hasOwn(dict, f[key]) ? f[key] : pick(stream(seed, name), pool));
