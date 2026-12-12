@@ -3,7 +3,7 @@ import { normalizeProject } from './project.js';
 
 function parseTags(html) {
   const tags = [];
-  const body = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, m => m.replace(/[^\n]/g, ' ').replace(/^ {2,}/, ''));
+  const body = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, m => m.replace(/[^\n]/g, ' '));
   const re = /<([a-z][a-z0-9]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
   let m;
   while ((m = re.exec(body))) {
@@ -110,48 +110,25 @@ export function auditSite(html, concept, input) {
   const holes = [...new Set(visible.match(/\[[А-ЯЁа-яё][^\]\n]{2,120}\]/g) || [])];
   test(!holes.length, 'placeholders', 'Незаполненных заготовок нет', `На странице остались заготовки — замените их фактами: ${holes.slice(0, 4).join(', ')}${holes.length > 4 ? ` и ещё ${holes.length - 4}` : ''}`, 'warn');
 
-  // Доступные имена интерактивных элементов и безопасное открытие внешних вкладок.
-  const textFor = tag => {
-    const close = new RegExp('</' + tag.name + '\\s*>', 'i');
-    const tail = html.slice(tag.index);
-    const end = close.exec(tail);
-    return end ? tail.slice(tail.indexOf('>') + 1, end.index).replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/\s+/g, ' ').trim() : '';
-  };
-  const idText = new Map(tags.filter(t=>t.attrs.id).map(t=>[t.attrs.id,textFor(t)]));
-  const named = tag => {
-    const a=tag.attrs;
-    if(a['aria-label']?.trim() || a.title?.trim()) return true;
-    if(a['aria-labelledby']?.split(/\s+/).some(id=>idText.get(id)?.trim())) return true;
-    if(tag.name==='a' || tag.name==='button') return Boolean(textFor(tag) || /<img\b[^>]*\\balt=(?:"[^"]+"|'[^']+')/i.test(html.slice(tag.index, html.indexOf('</'+tag.name+'>',tag.index)+tag.name.length+3)));
-    return false;
-  };
-  const unnamed = tags.filter(t=>['a','button'].includes(t.name) && !named(t));
-  test(!unnamed.length,'interactive-names',`Все ссылки и кнопки имеют доступные имена (${of('a').length+of('button').length})`,`Без доступного имени: ${unnamed.length} ссылок/кнопок`,'warn');
-  const unsafeBlank = links.filter(a=>a.attrs.target==='_blank' && !/\bnoopener\b/i.test(a.attrs.rel||''));
-  test(!unsafeBlank.length,'external-target-rel','Внешние вкладки защищены rel="noopener"',`У ${unsafeBlank.length} ссылок target="_blank" отсутствует rel="noopener"`,'warn');
-  const headingLevels=tags.filter(t=>/^h[1-6]$/.test(t.name)).map(t=>Number(t.name[1]));
-  const skipped=headingLevels.some((level,i)=>i>0&&level>headingLevels[i-1]+1);
-  test(!skipped,'heading-order','Иерархия заголовков не пропускает уровни','В иерархии заголовков пропущен один или несколько уровней','warn');
-
   // Доступные имена ссылок и кнопок, безопасность внешних вкладок и порядок заголовков.
   const textFor = tag => {
     const tail = html.slice(tag.index);
     const openEnd = tail.indexOf('>');
     const closeAt = tail.toLowerCase().indexOf('</' + tag.name + '>', openEnd + 1);
     if (openEnd < 0 || closeAt < 0) return '';
-    return tail.slice(openEnd + 1, closeAt).replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/\\s+/g, ' ').trim();
+    return tail.slice(openEnd + 1, closeAt).replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/\s+/g, ' ').trim();
   };
   const idText = new Map(tags.filter(tag => tag.attrs.id).map(tag => [tag.attrs.id, textFor(tag)]));
   const hasName = tag => {
     const a = tag.attrs;
     if (a['aria-label']?.trim() || a.title?.trim()) return true;
-    if (a['aria-labelledby']?.split(/\\s+/).some(id => idText.get(id)?.trim())) return true;
+    if (a['aria-labelledby']?.split(/\s+/).some(id => idText.get(id)?.trim())) return true;
     if (textFor(tag)) return true;
-    return /<img\\b[^>]*\\balt=(?:"[^"]+"|'[^']+')/i.test(html.slice(tag.index, html.indexOf('</' + tag.name + '>', tag.index) + tag.name.length + 3));
+    return /<img\b[^>]*\balt=(?:"[^"]+"|'[^']+')/i.test(html.slice(tag.index, html.indexOf('</' + tag.name + '>', tag.index) + tag.name.length + 3));
   };
   const unnamed = tags.filter(tag => ['a', 'button'].includes(tag.name) && !hasName(tag));
   test(!unnamed.length, 'interactive-names', 'Все ссылки и кнопки имеют доступные имена', `Без доступного имени: ${unnamed.length} ссылок/кнопок`, 'warn');
-  const unsafeBlank = links.filter(link => link.attrs.target === '_blank' && !/\\bnoopener\\b/i.test(link.attrs.rel || ''));
+  const unsafeBlank = links.filter(link => link.attrs.target === '_blank' && !/\bnoopener\b/i.test(link.attrs.rel || ''));
   test(!unsafeBlank.length, 'external-target-rel', 'Внешние вкладки защищены rel="noopener"', `У ${unsafeBlank.length} ссылок target="_blank" отсутствует rel="noopener"`, 'warn');
   const headingLevels = tags.filter(tag => /^h[1-6]$/.test(tag.name)).map(tag => Number(tag.name[1]));
   const skippedHeading = headingLevels.some((level, index) => index > 0 && level > headingLevels[index - 1] + 1);
