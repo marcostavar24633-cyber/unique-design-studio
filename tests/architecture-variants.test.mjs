@@ -18,3 +18,9 @@ test('explicit architecture remains locked across variants', () => {
     assert.equal(primary({ ...project, architecture: 'editorial', designVariant }), 'editorial');
   }
 });
+
+test('nonfinite variant identifiers use the original design', () => {
+  for (const designVariant of ['Infinity', '-Infinity', 'NaN']) {
+    assert.deepEqual(buildConcept({ ...project, designVariant }).designDNA, buildConcept(project).designDNA);
+  }
+});
