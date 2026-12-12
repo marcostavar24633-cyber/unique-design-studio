@@ -1,25 +1,97 @@
 import {generateAiComposition} from '../src/engine/ai-composition.js';
 import {renderAiComposition} from '../src/engine/ai-composition-render.js';
+import {renderEnrichment} from '../src/engine/ai-enrichment-render.js';
 import {reviewAiComposition} from '../src/engine/ai-composition-review.js';
 import {reviewAiPreview} from './review-ai-preview.mjs';
-import {applyMotionAudit} from '../src/engine/ai-visual-critic.js';
-export async function refineVisualPreview(design,brief,content,{request,visionRequest,capture,motionAudit,signal}={}){
- let composition=design.composition;
- const inspect=async c=>{const rendered=renderAiComposition(c,content);const review=await reviewAiPreview(rendered,brief,{request:visionRequest,capture,signal});if(review.source!=='ai'||typeof motionAudit!=='function')return review;try{return applyMotionAudit(review,await motionAudit(rendered))??review;}catch{return review;}};
- let visual=await inspect(composition);
- const history=[];
- for(let i=0;i<2&&visual.source==='ai'&&!visual.passed&&!signal?.aborted&&typeof request==='function';i++){
-  const candidate=await generateAiComposition({...brief,creativeDirection:design.direction,uxArchitecture:design.architecture,previousComposition:composition,correction:visual.issues.map(x=>x.message)},{request});
-  if(candidate.source!=='ai'||signal?.aborted)break;
-  const planned=design.architecture?.sections;
-  if(planned&&(planned.length!==candidate.composition.sections.length||planned.some((s,j)=>s.id!==candidate.composition.sections[j].id||s.contentKeys.some(k=>!candidate.composition.sections[j].elements.some(e=>e.contentKey===k))))){history.push({accepted:false,reason:'architecture drift'});continue;}
-  const structural=reviewAiComposition(candidate.composition,brief);
-  if(structural.issues.some(x=>['critical','high'].includes(x.severity))){history.push({accepted:false,reason:'structural gate'});continue;}
-  const next=await inspect(candidate.composition);
-  const severe=(v,level)=>v.issues.filter(x=>x.severity===level).length;
-  const accepted=next.source==='ai'&&!signal?.aborted&&next.score>visual.score&&severe(next,'critical')<=severe(visual,'critical')&&severe(next,'high')<=severe(visual,'high');
-  history.push({accepted,score:next.score});
-  if(accepted){composition=candidate.composition;visual=next;}
- }
- return {...design,composition,visual,history,publicationApproved:false};
+import {auditPreviewMotion} from './audit-preview-motion.mjs';
+
+const blocking = review => review.issues.some(issue => ['critical','high'].includes(issue.severity));
+const unavailable = reason => ({source:'unavailable', reason, publicationApproved:false});
+
+function gate(design, brief) {
+  const {composition, architecture} = design;
+  if (blocking(reviewAiComposition(composition, brief))) return 'structural gate';
+  const planned = architecture?.sections;
+  if (planned && (planned.length !== composition.sections.length || planned.some((section, index) => {
+    const actual = composition.sections[index];
+    return section.id !== actual.id || section.contentKeys.some(key => !actual.elements.some(e => e.contentKey === key));
+  }))) return 'architecture drift';
+}
+
+// Count calls at the provider boundary. Failed requests consume budget, failed renders do not.
+function createInspector(brief, content, options, maximum) {
+  const {visionRequest, capture, motionAudit = auditPreviewMotion, signal, maxVisionRequests = 3} = options;
+  const limit = Number.isInteger(maxVisionRequests) ? Math.min(maximum, maxVisionRequests) : 0;
+  let calls = 0;
+  const available = () => !signal?.aborted && calls < limit && typeof visionRequest === 'function';
+  const seen = new Set();
+  let conditions;
+  async function inspect(design) {
+    if (!available()) return unavailable('vision unavailable or budget exhausted');
+    try {
+      const reason = gate(design, brief);
+      if (reason) return unavailable(reason);
+      const base = renderAiComposition(design.composition, content);
+      const rendered = design.assets ? renderEnrichment(base, design.composition, design.assets) : base;
+      if (rendered.warnings?.length) return unavailable('invalid enrichment');
+      const key = JSON.stringify([rendered.html, rendered.css]);
+      if (seen.has(key)) return unavailable('duplicate render');
+      seen.add(key);
+      const visual = await reviewAiPreview(rendered, brief, {
+        capture, motionAudit, signal,
+        request(payload, context) {
+          if (!available()) throw new Error('Vision unavailable');
+          calls++;
+          return visionRequest(payload, context);
+        }
+      });
+      if (visual.source !== 'ai' || !visual.motionVerified || signal?.aborted) return unavailable('incomplete verification');
+      const current = JSON.stringify([visual.viewports, [...visual.limitations].sort(), visual.motionAuditMethod]);
+      conditions ??= current;
+      if (conditions !== current) return unavailable('incomparable evidence');
+      return visual;
+    } catch {
+      return unavailable('invalid preview');
+    }
+  }
+  return {inspect, available, get calls() { return calls; }};
+}
+
+// Takes rankAiDesigns(...).candidates in structural preference order, including its optional fourth attempt.
+export async function rankVisualPreviews(candidates, brief, content, options = {}) {
+  const reviewer = createInspector(brief, content, options, 4);
+  const results = [];
+  for (const candidate of candidates.slice(0, 4)) {
+    if (options.signal?.aborted) break;
+    const visual = await reviewer.inspect(candidate.design);
+    results.push({...candidate, visual});
+  }
+  const verified = results.filter(c => c.visual.source === 'ai');
+  const eligible = verified.filter(c => !blocking(c.visual)).sort((a,b) => b.visual.score - a.visual.score);
+  const cancelled = options.signal?.aborted;
+  const recommended = !cancelled && verified.length >= 2 ? eligible[0] ?? null : null;
+  return {source:cancelled ? 'cancelled' : recommended ? 'ai' : 'unavailable', method:'visual',
+    recommended, candidates:results, visionRequests:reviewer.calls, publicationApproved:false};
+}
+
+export async function refineVisualPreview(design, brief, content, options = {}) {
+  const {request, signal} = options;
+  const reviewer = createInspector(brief, content, options, 3);
+  let composition = design.composition;
+  let visual = await reviewer.inspect(design);
+  const history = [];
+  for (let i=0; i<2 && reviewer.available() && visual.source === 'ai' && !visual.passed && typeof request === 'function'; i++) {
+    const candidate = await generateAiComposition({...brief, creativeDirection:design.direction,
+      uxArchitecture:design.architecture, previousComposition:composition, correction:visual.issues.map(x=>x.message)},
+      {request:prompt => request(prompt, {stage:'refine', signal})});
+    if (candidate.source !== 'ai' || signal?.aborted) break;
+    const next = await reviewer.inspect({...design, composition:candidate.composition});
+    const accepted = next.source === 'ai' && !signal?.aborted && !blocking(next) && next.score > visual.score;
+    history.push({accepted, score:next.score, reason:next.reason});
+    if (accepted) {
+      composition = candidate.composition;
+      visual = next;
+    }
+  }
+  return {...design, composition, visual, history, visionRequests:reviewer.calls, publicationApproved:false};
 }

@@ -1,3 +1,6 @@
+import {readFileSync} from 'node:fs';
+import {generate} from '../src/engine/index.js';
+
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {demoFields} from '../studio/demo-fields.js';
@@ -18,4 +21,32 @@ test('industry-specific defaults respect an explicit niche',()=>{
   assert.equal(demoFields({niche:'ремонт велосипедов'}).servicesTitle,'Что ремонтируем');
   assert.equal(demoFields({niche:'ремонт квартир'}).services[0][0],'Замер и смета');
   assert.equal(draftFromNiche({niche:'кофейня',details:'Сервисный центр, ремонт телефонов, ремонт смартфонов, автосервис'}).analysis.profileId,'cafe');
+});
+
+test('interior autofill adds no fake photos, rates, claims, contacts or optional widgets',()=>{
+  for(const niche of ['Студия интерьера','Дизайн интерьера','Интерьерный дизайн']){
+    const sample=demoFields({niche});
+    for(const key of ['calculator','beforeAfter','comparisons','pricing','cases','metrics','stats','team','contacts','quiz']){
+      assert.ok(!Object.hasOwn(sample,key),key);
+    }
+    assert.doesNotMatch(JSON.stringify(sample),/демонстрац|пример|замените|₽|data:image/i);
+  }
+});
+
+test('legacy placeholders are omitted in HTML and JSON while custom rates and photos survive',()=>{
+  const legacy=JSON.parse(readFileSync(new URL('./fixtures/legacy-interior.json',import.meta.url)));
+  const input={...legacy,niche:'Дизайн интерьера',brand:'Архив',sectionOrder:['beforeAfter','calculator','contact']};
+  const clean=generate(input);
+  assert.doesNotMatch(clean.html,/id="(?:beforeAfter|calculator)"|Иллюстративная схема|демонстрационные ставки/);
+  assert.deepEqual(clean.exported.beforeAfter,[]);
+  assert.equal(clean.exported.calculator.perUnit,null);
+  assert.equal(input.beforeAfter.length,1);
+  const pair=['https://example.org/a.jpg','https://example.org/b.jpg','Кухня','Фотографии'];
+  const mixed=generate({...input,beforeAfter:[...input.beforeAfter,pair],calculator:{...input.calculator,perUnit:3100,unitLabel:'м²'}});
+  const restored=generate(mixed.exported);
+  assert.deepEqual(restored.exported.beforeAfter.map(row=>row.slice(0,4)),[pair]);
+  assert.equal(restored.exported.calculator.perUnit,3100);
+  assert.match(restored.html,/id="beforeAfter"/);
+  assert.match(restored.html,/id="calculator"/);
+  assert.doesNotMatch(restored.html,/Иллюстративная схема|демонстрационные ставки/);
 });

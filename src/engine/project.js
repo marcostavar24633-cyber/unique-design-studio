@@ -166,6 +166,7 @@ export function normalizeProject(raw = {}) {
   const currencies = new Set(['RUB', 'USD', 'EUR', 'KZT', 'BYN', 'GBP']);
   const requestedCurrency = str(calculatorRaw.currency).toUpperCase();
   p.calculator = { base: calculatorNumber(calculatorRaw.base), perUnit: calculatorNumber(calculatorRaw.perUnit), unitLabel: str(calculatorRaw.unitLabel).slice(0, 60), currency: currencies.has(requestedCurrency) ? requestedCurrency : (p.lang.startsWith('ru') ? 'RUB' : 'USD'), max: calculatorNumber(calculatorRaw.max) };
+  removeLegacyIllustrations(p);
   p.categories = [...new Set((Array.isArray(raw.categories) ? raw.categories : typeof raw.categories === 'string' ? raw.categories.split(/[\r\n,;]/) : [])
     .map(value => str(value && typeof value === 'object' ? value.name ?? value.title ?? value.label : value)).filter(Boolean))].slice(0, 50);
   // Каталог с корзиной-заявкой: true — включить, false — выключить, иначе решает движок по нише и ценам.
@@ -234,6 +235,26 @@ export function normalizeProject(raw = {}) {
   p.passthrough = Object.fromEntries(Object.entries(raw).filter(([k]) => !known.has(k)));
   NORMALIZED_PROJECTS.add(p);
   return p;
+}
+
+const legacyIllustration = (label, tone) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${tone}"/><stop offset="1" stop-color="#171a1e"/></linearGradient></defs><rect width="800" height="600" fill="url(#g)"/><rect x="120" y="110" width="560" height="380" rx="26" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="4"/><text x="400" y="315" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="42">${label}</text><text x="400" y="370" text-anchor="middle" fill="#fff" fill-opacity=".8" font-family="Arial,sans-serif" font-size="22">ИЛЛЮСТРАТИВНЫЙ ПРИМЕР</text></svg>`)}`;
+const oldBefore = legacyIllustration('ДО', '#74675b');
+const oldAfter = legacyIllustration('ПОСЛЕ', '#9b8061');
+
+// Exact signatures from the retired interior autofill. Keep edited rows and rates.
+function removeLegacyIllustrations(p) {
+  if (p.beforeAfterTitle === 'Схема «до и после» — заменить реальными фото') p.beforeAfterTitle = '';
+  p.beforeAfter = p.beforeAfter.filter(row => !(
+    row.title === 'Иллюстративная схема, не фотография выполненной работы' &&
+    row.alt === 'Демо-схема до и после' &&
+    row.before === oldBefore && row.after === oldAfter
+  ));
+  const c = p.calculator;
+  const demoTitle = p.calculatorTitle === 'Предварительный расчёт — демонстрационные ставки';
+  if (demoTitle) p.calculatorTitle = '';
+  if (demoTitle && c.unitLabel === 'м² · пример' && c.base === 15000 && c.perUnit === 2500 && c.currency === 'RUB' && c.max === 500) {
+    p.calculator = {base:null, perUnit:null, unitLabel:'', currency:'RUB', max:null};
+  }
 }
 
 // The eighth tuple slot is ignored by older Landing Studio imports and preserves IDs in round trips.

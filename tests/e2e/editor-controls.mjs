@@ -669,6 +669,7 @@ try {
   check(aiHtml.includes('--ai-mobile-size:28px') && aiHtml.includes('--ai-font:48px'),'Export lost responsive typography');
   check(aiHtml.includes('<title>Новая версия &lt;тест&gt;</title>') && aiHtml.includes('<h1>Новая версия &lt;тест&gt;</h1>') && aiHtml.includes('#eeeeee'), 'AI HTML lost title or edited style');
   await page.unroute('https://example.test/api/generate-landing');
+  await (await import('./design-pipeline.mjs')).testDesignPipeline(page);
   await page.click('#ptab-editor');
 
   // Publish Manager только подготавливает команду и ведёт локальную историю: реальный deploy не запускается.

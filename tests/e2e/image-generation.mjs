@@ -210,6 +210,24 @@ try {
   check(imageRequests.length === snapshot.imageJournal.length, 'перезагрузка неожиданно вызвала повторную генерацию изображений');
   check(restored.imageJournal.length === snapshot.imageJournal.length, 'AI journal потерял записи после перезагрузки');
   check(restored.imageJournal.every(matchesImageJournal), 'AI journal потерял model/route/provider/usage после перезагрузки');
+  // The dialog edits one slot without regenerating the project or requesting hints.
+  await page.click('[data-dash="create"]', { timeout: 5000 });
+  await page.click('#tab-audit', { timeout: 5000 });
+  const heroButton = page.locator('[data-generate-slot="hero"]');
+  await heroButton.locator('..').locator('summary').click({ timeout: 5000 });
+  await heroButton.click();
+  const dialog = page.locator('#image-prompt-dialog');
+  check((await dialog.locator('textarea').inputValue()).length > 0, 'нет исходного промпта');
+  const prompt = 'Warm morning in a quiet seaside cafe';
+  await dialog.locator('textarea').fill(prompt);
+  await dialog.locator('form').evaluate(form => { form.requestSubmit(); form.requestSubmit(); });
+  await dialog.waitFor({ state: 'detached', timeout: 5000 });
+  await page.waitForFunction(old => JSON.parse(localStorage.getItem('uds:studio:v1')).raw.images.hero !== old, snapshot.hero, { timeout: 5000 });
+  const updated = await page.evaluate(() => JSON.parse(localStorage.getItem('uds:studio:v1')).raw);
+  check(imageRequests.length === snapshot.imageJournal.length + 1 && imageRequests.at(-1).prompt === prompt && hintRequests === 1,
+    'повторный запрос или неверный промпт при замене фото');
+  check(JSON.stringify(updated.gallery.map(item => item.src)) === JSON.stringify(snapshot.gallerySources),
+    'при замене главного фото изменилась галерея');
   check(appErrors.length === 0, 'ошибки JavaScript студии: ' + appErrors.join('; '));
 
   await context.close();

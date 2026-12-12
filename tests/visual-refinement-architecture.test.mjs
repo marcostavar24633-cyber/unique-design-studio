@@ -1,4 +1,5 @@
 import test from 'node:test';
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
 import assert from 'node:assert/strict';
 import {refineVisualPreview} from '../scripts/refine-visual-preview.mjs';
 test('visual refinement rejects renamed planned sections before screenshot review',async()=>{
@@ -7,7 +8,8 @@ test('visual refinement rejects renamed planned sections before screenshot revie
  const design={composition,architecture:{sections:[{id:'intro',contentKeys:['title']}]}};
  let captures=0,requests=0;
  const result=await refineVisualPreview(design,{content:{title:'Offer'},requiredKeys:['title']},{title:'Offer'},{
- capture:async()=>{captures++;return {desktop:Buffer.from('a'),mobile:Buffer.from('b')}},
+ motionAudit:async()=>({method:'computed-style',reducedMotionViolations:[]}),
+ capture:async()=>{captures++;return {desktop:png,mobile:png}},
  visionRequest:async()=>({scores:{originality:10,composition:10,business:10,typography:5,color:5,imagery:5,mobile:5,ux:3,motion:0},issues:[{severity:'medium',message:'Improve hierarchy'}]}),
  request:async()=>{requests++;return {sections:[{id:'changed',purpose:'Offer',elements}]}}
  });

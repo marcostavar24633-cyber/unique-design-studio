@@ -54,3 +54,22 @@ test('switch during a request skips the queue, rate-limit delay and writes', asy
   assert.equal(waits, 0);
   assert.deepEqual(state.raw, { id: 'different' });
 });
+
+test('individual generation preserves a manual edit made during the request', async () => {
+  const state = { raw: { id: 'a', images: { hero: 'original' } } };
+  const single = { slotId: 'hero', prompt: 'custom', snapshot: JSON.stringify(state.raw), signal: new AbortController().signal };
+  const requests = [];
+  const generate = vm.runInNewContext('(' + fn + ')', {
+    state, result: { project: {}, concept: {} }, URL, location: { href: 'https://example.test/' },
+    imageSlots: () => ({ slots: [{ id: 'hero', filled: true, aspect: '3:2' }] }),
+    MAX_SERVICE_PHOTOS: 6, GALLERY_FRAMES: 8, CASE_IMAGE_LIMIT: 3, IMAGE_CONCURRENCY: 1,
+    fetch: async (url, init) => {
+      requests.push([url, JSON.parse(init.body)]);
+      state.raw.images.hero = 'manual';
+      return { ok: true, json: async () => ({ image: 'late result' }) };
+    }
+  });
+  await assert.rejects(generate('/api/generate-landing', 'a', undefined, single), /Проект изменился/);
+  assert.deepEqual(requests, [['https://example.test/api/generate-image', { prompt: 'custom', aspect: '3:2' }]]);
+  assert.equal(state.raw.images.hero, 'manual');
+});

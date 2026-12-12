@@ -6,11 +6,15 @@ import {generateMotionPlan} from './ai-motion.js';
 import {generateScene} from './ai-scene.js';
 export async function generateEnrichedDesign(brief,{request,signal,svg=true,motion=true,scene=false,variants=1,refine=false}={}){
  let design;
- let ranking;
+ let ranking,variant,alternatives;
  if(variants>1){
   const ranked=await rankAiDesigns(brief,{request,signal,count:variants});
   if(!ranked.recommended)return {source:'unavailable',stage:'ranking',composition:null};
   design=ranked.recommended.design;
+  variant=ranked.recommended.variant;
+  // Assets belong only to the selected architecture. Keep alternatives unadorned.
+  alternatives=ranked.candidates.filter(c=>c!==ranked.recommended&&!c.duplicate).slice(0,2)
+   .map(c=>({variant:c.variant,composition:c.design.composition,direction:c.design.direction}));
   ranking=ranked.candidates.map(c=>({variant:c.variant,score:c.review.score,duplicate:c.duplicate,similarity:c.similarity}));
  }else design=await generateAiDesign(brief,{request,signal});
  if(design.source==='ai'&&refine===true)design=await refineAiDesign(design,brief,{request,signal});
@@ -29,5 +33,5 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
   scene?generateScene(context,{request:call('scene')}):{source:'disabled',scene:null}
  ]);
  if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
- return {...design,ranking,assets:{graphic,animation,spatial},warnings:Object.entries({graphic,animation,spatial}).filter(([,v])=>v.source==='unavailable').map(([key])=>key+' unavailable')};
+ return {...design,ranking,variant,alternatives,assets:{graphic,animation,spatial},warnings:Object.entries({graphic,animation,spatial}).filter(([,v])=>v.source==='unavailable').map(([key])=>key+' unavailable')};
 }
