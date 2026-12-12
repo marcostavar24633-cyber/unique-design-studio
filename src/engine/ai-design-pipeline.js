@@ -1,3 +1,4 @@
+import {reviewAiComposition} from './ai-composition-review.js';
 import {generateCreativeDirection} from './ai-creative-direction.js';
 import {generateUxArchitecture} from './ai-ux-architecture.js';
 import {generateAiComposition} from './ai-composition.js';
@@ -26,8 +27,14 @@ export async function generateAiDesign(brief,{request,signal}={}){
   if(actual.length!==planned.length||planned.some((s,i)=>s.id!==actual[i].id||s.contentKeys.some(k=>!actual[i].elements.some(e=>e.contentKey===k)))){
    feedback='Preserve planned section IDs, order and content coverage.';continue;
   }
+  const review = reviewAiComposition(result.composition, brief);
+  const blocking = review.issues.filter(issue => ['critical','high'].includes(issue.severity));
+  if (blocking.length) {
+    feedback = blocking.map(issue => issue.message).join('; ');
+    continue;
+  }
   stages.push('ui');
-  return {...result,direction:creative.direction,architecture:ux.architecture,stages,attempts:attempt+1};
+  return {...result,review,direction:creative.direction,architecture:ux.architecture,stages,attempts:attempt+1};
  }
  return fail('ui',[signal?.aborted?'Cancelled':feedback]);
 }
