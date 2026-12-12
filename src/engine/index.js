@@ -56,3 +56,24 @@ export { ART_DIRECTION_PRESETS, ART_DIRECTION_PRESET_IDS, applyArtDirectionPrese
 export { validateAiComposition, buildAiCompositionPrompt, generateAiComposition } from './ai-composition.js';
 
 export { renderAiComposition } from './ai-composition-render.js';
+
+/** Opt-in AI-first preview. Existing generate() remains the production fallback. */
+export async function generateAiPreview(input, options = {}) {
+  const { generateAiComposition } = await import('./ai-composition.js');
+  const { renderAiComposition } = await import('./ai-composition-render.js');
+  const project = normalizeProject(input);
+  const content = { title: project.title, description: project.description, about: project.aboutText };
+  if (project.images?.hero) content.hero = {src:project.images.hero,alt:project.images.heroAlt || ''};
+  if (project.ctaUrl && project.cta) content.cta = {href:project.ctaUrl,label:project.cta};
+  if (project.services?.length) content.services = project.services.map(item=>item.title || item.name || '').filter(Boolean);
+  const brief = {brand:project.brand,niche:project.niche,audience:project.targetAudience,content};
+  const result = await generateAiComposition(brief,{request:options.request});
+  if (result.source === 'ai') {
+    try {
+      return {...result,...renderAiComposition(result.composition,content),project};
+    } catch {
+      return {source:'library',fallbackReason:'AI rendering failed',generated:generate(input,options)};
+    }
+  }
+  return {source:'library',fallbackReason:result.fallbackReason,generated:generate(input,options)};
+}
