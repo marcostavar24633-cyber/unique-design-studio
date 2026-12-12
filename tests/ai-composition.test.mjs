@@ -54,3 +54,17 @@ test('AI layout rejects grid overlap and duplicate mobile order',()=>{
  second.mobileOrder=2;
  assert.equal(validateAiComposition(input).valid,true);
 });
+
+test('structural review penalizes missing required content and missing heading',async()=>{
+ const {reviewAiComposition}=await import('../src/engine/ai-composition-review.js');
+ const input=structuredClone(composition);
+ input.sections[0].elements[0].role='text';
+ const report=reviewAiComposition(input,{requiredKeys:['title','description']});
+ assert.equal(report.score,65);
+ assert.equal(report.method,'structural');
+ assert.equal(report.issues.length,2);
+});
+test('structural review accepts valid basic composition',async()=>{
+ const {reviewAiComposition}=await import('../src/engine/ai-composition-review.js');
+ assert.equal(reviewAiComposition(composition,{requiredKeys:['title']}).score,100);
+});
