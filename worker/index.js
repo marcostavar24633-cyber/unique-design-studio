@@ -332,15 +332,22 @@ export default {
       const required = Array.isArray(brief.requiredKeys) ? brief.requiredKeys : [];
       if (required.some(key=>typeof key!=='string'||!keys.includes(key))) return json({error:'Invalid required content keys'},400,origin);
       try {
-        const {result,provider,model} = await runTextModel(env,MODEL,{
-          messages:[{role:'user',content:buildAiCompositionPrompt(brief)}],
-          max_tokens:MAX_OUTPUT_TOKENS,temperature:0.65,...NO_THINKING,
-        });
-        const checked=validateAiComposition(extractJson(modelOutput(result)));
-        if (!checked.valid || checked.composition.sections.some(s=>s.elements.some(e=>!keys.includes(e.contentKey)))) return json({error:'AI returned invalid composition'},502,origin);
-        const used=new Set(checked.composition.sections.flatMap(s=>s.elements.map(e=>e.contentKey)));
-        if (required.some(key=>!used.has(key))) return json({error:'AI omitted required content'},502,origin);
-        return json({composition:checked.composition,provider,model,usage:usageOf(result)},200,origin);
+        let feedback='';
+        for(let attempt=0;attempt<2;attempt++){
+          const {result,provider,model}=await runTextModel(env,MODEL,{
+            messages:[{role:'user',content:buildAiCompositionPrompt(brief)+(feedback?'\nCorrect the previous validation errors: '+feedback:'')}],
+            max_tokens:MAX_OUTPUT_TOKENS,temperature:attempt?0.3:0.65,...NO_THINKING,
+          });
+          let checked;
+          try {checked=validateAiComposition(extractJson(modelOutput(result)));} catch {feedback='Return valid JSON.';continue;}
+          if(!checked.valid){feedback=checked.errors.slice(0,10).join('; ');continue;}
+          const used=new Set(checked.composition.sections.flatMap(s=>s.elements.map(e=>e.contentKey)));
+          const missing=required.filter(key=>!used.has(key));
+          if([...used].some(key=>!keys.includes(key))){feedback='Use only the supplied content keys.';continue;}
+          if(missing.length){feedback='Missing required keys: '+missing.join(', ');continue;}
+          return json({composition:checked.composition,provider,model,usage:usageOf(result),attempts:attempt+1},200,origin);
+        }
+        return json({error:'AI returned invalid composition after correction'},502,origin);
       } catch {
         return json({error:'AI composition generation failed'},502,origin);
       }
