@@ -114,10 +114,10 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 - e87bf1d · 2026-12-12 · Generate offline static asset allowlist at build time
 <!-- HANDOFF:AUTO:END -->
 
-## PWA — проверка перед релизом
-
-Запускайте `node tests/e2e/pwa-offline.mjs` с Chromium после npm ci и npm run install:e2e-browser. Проверка собирает dist, ждёт управления первой вкладкой, проверяет ключи Cache Storage, восстановление бренда без сети и возврат подключения. В кеш попадают только статические файлы сборки без credentials и редиректов. Проекты остаются в localStorage и IndexedDB. При изменении версии CSS синхронизируйте URL с обработчиком в studio/sw.js.
-
 ## Диагностика подключения PWA
 
 После офлайн-перезагрузки Chromium может вернуть navigator.onLine=true, даже если сеть недоступна. Управляемая вкладка дополнительно проверяет доступность манифеста запросом HEAD без credentials и кеша. При сбое проверка повторяется через 15 секунд в видимой вкладке. Для проверки используйте tests/e2e/pwa-offline.mjs с разрывом соединения на сервере.
+
+## PWA — проверка перед релизом
+
+Запускайте `node tests/e2e/pwa-offline.mjs` с Chromium после npm ci и npm run install:e2e-browser. Проверка собирает dist, ждёт управления первой вкладкой, проверяет ключи Cache Storage, восстановление бренда без сети и возврат подключения. В кеш попадают только статические файлы сборки без credentials и редиректов. Проекты остаются в localStorage и IndexedDB. При изменении версии CSS синхронизируйте URL с обработчиком в studio/sw.js.
