@@ -97,21 +97,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T08:37:23.205Z
+Время обновления: 2026-12-12T08:49:39.320Z
 Ветка: main
-Последний commit: bbe74dd77709c4584408561099d780ee0a62869a
-Дата коммита: 2026-12-12T12:37:10+04:00
-Сообщение: Redesign the studio home, project library, PWA identity and mobile editor navigation (#343)
+Последний commit: c5dc27823d1a8f0f27456247523d1d005db92f16
+Дата коммита: 2026-12-12T12:49:27+04:00
+Сообщение: Add a searchable favorites library, isolated quick preview and saved JSON download (#344)
 
 Последние коммиты:
+- c5dc278 · 2026-12-12 · Add a searchable favorites library, isolated quick preview and saved JSON download (#344)
+- 6b200ed · 2026-12-12 · docs: refresh project handoff
 - bbe74dd · 2026-12-12 · Redesign the studio home, project library, PWA identity and mobile editor navigation (#343)
 - 6a64490 · 2026-12-12 · docs: refresh project handoff
 - 5bee1ae · 2026-12-12 · Measure rendered AI layouts at four widths and verify reversible typography repairs (#342)
 - 6ea4959 · 2026-12-12 · docs: refresh project handoff
 - 2863439 · 2026-12-12 · Check studio reachability after offline reload (#341)
 - 080fd3b · 2026-12-12 · docs: refresh project handoff
-- 221c74d · 2026-12-12 · Improve mobile previews, persistence and AI composition quality (#340)
-- d2f6eb3 · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
