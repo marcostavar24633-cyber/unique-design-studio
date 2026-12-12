@@ -1,0 +1,35 @@
+import { validateAiComposition } from './ai-composition.js';
+
+/** Apply a bounded editor operation without mutating the original composition. */
+export function editAiComposition(input, operation) {
+  const initial = validateAiComposition(input);
+  if (!initial.valid) return initial;
+  const composition = initial.composition;
+  const fail = message => ({valid:false,errors:[message],composition:null});
+  const index = composition.sections.findIndex(section => section.id === operation?.sectionId);
+  if (index < 0) return fail('Unknown section');
+  const section = composition.sections[index];
+  switch (operation.type) {
+    case 'move-section': {
+      if (!Number.isInteger(operation.index) || operation.index < 0 || operation.index >= composition.sections.length) return fail('Invalid section index');
+      composition.sections.splice(index,1);
+      composition.sections.splice(operation.index,0,section);
+      break;
+    }
+    case 'section-style':
+      section.style = {...section.style,...operation.style};
+      break;
+    case 'element-style':
+    case 'element-placement': {
+      if (!Number.isInteger(operation.elementIndex) || !section.elements[operation.elementIndex]) return fail('Unknown element');
+      const element = section.elements[operation.elementIndex];
+      if (operation.type === 'element-style') element.style = {...element.style,...operation.style};
+      else for (const key of ['column','span','row','mobileOrder']) {
+        if (Object.hasOwn(operation,key)) element[key] = operation[key];
+      }
+      break;
+    }
+    default: return fail('Unsupported edit operation');
+  }
+  return validateAiComposition(composition);
+}
