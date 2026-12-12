@@ -1371,7 +1371,7 @@ $('#view-publish')?.addEventListener('click', async event => {
       const configured = String(state.raw.canonicalUrl || '').trim();
       if (configured) {
         const url = new URL(configured);
-        if (url.pathname !== '/' || url.search || url.hash || url.username || url.password) throw new Error('Для ZIP главной страницы укажите корневой HTTPS-адрес сайта.');
+        if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash || url.username || url.password) throw new Error('Для ZIP главной страницы укажите корневой HTTPS-адрес сайта.');
         Object.assign(files, createSeoArtifacts({origin: url.origin}).files);
       }
       download((result.project.id || 'site') + '.zip', createSiteZip(files), 'application/zip');
