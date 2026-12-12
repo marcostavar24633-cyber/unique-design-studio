@@ -17,7 +17,7 @@ export const TRANSITION_IDS = Object.keys(TRANSITIONS);
 export const TRANSITION_LIMITS = Object.freeze({ height: [24, 200], intensity: [0, 100], angle: [0, 360] });
 const DEFAULTS = { height: 72, intensity: 40, angle: 180 };
 
-const clamp = (v, [a, b], fallback) => { const n = Number(v); return Number.isFinite(n) ? Math.min(b, Math.max(a, Math.round(n))) : fallback; };
+const clamp = (v, [a, b], fallback) => { const n = (typeof v === 'number' || (typeof v === 'string' && v.trim())) ? Number(v) : NaN; return Number.isFinite(n) ? Math.min(b, Math.max(a, Math.round(n))) : fallback; };
 
 /**
  * Настройки перехода. Ручные поля проекта (passthrough.transition*) главнее автоматики.
@@ -45,7 +45,7 @@ export function chooseTransition(project = {}, visual = {}) {
 
 /** Разметка перехода между секциями. */
 export function transitionHtml(tr) {
-  if (!tr || tr.type === 'none') return '';
+  if (!tr || tr.type === 'none' || tr.intensity === 0) return '';
   return `<div class="uds-transition uds-transition--${tr.type}" aria-hidden="true"></div>`;
 }
 
@@ -55,14 +55,14 @@ const WAVE = 'M0 60 C150 20 300 20 450 55 S750 95 900 55 S1100 25 1200 45 V100 H
 /** CSS перехода. Цвета: заданные владельцем или акцент/поверхность палитры.
  *  Слой занимает нулевое место в потоке и мягко перекрывает стык соседних секций. */
 export function transitionCss(tr, sectionLayout = '') {
-  if (!tr || tr.type === 'none') return '';
+  if (!tr || tr.type === 'none' || tr.intensity === 0) return '';
   const k = tr.intensity;
   const from = tr.from ? `color-mix(in srgb,${tr.from} ${k}%,transparent)` : `color-mix(in srgb,var(--ds-accent) ${k}%,transparent)`;
-  const to = tr.to ? `color-mix(in srgb,${tr.to} ${Math.min(100, k + 20)}%,transparent)` : `color-mix(in srgb,color-mix(in srgb,var(--ds-accent) 55%,var(--ds-text)) ${Math.round(k * 0.7)}%,transparent)`;
+  const to = tr.to ? `color-mix(in srgb,${tr.to} ${Math.min(100, Math.round(k * 1.2))}%,transparent)` : `color-mix(in srgb,color-mix(in srgb,var(--ds-accent) 55%,var(--ds-text)) ${Math.round(k * 0.7)}%,transparent)`;
   // Градиент лежит поверх стыка, но переход не добавляет секциям пустую полосу в потоке.
   const base = `.uds-transition{display:block;position:relative;z-index:1;width:100%;height:0;pointer-events:none;--ut-from:${from};--ut-to:${to}}.uds-transition::before{content:"";position:absolute;inset-inline:0;top:-${tr.height}px;height:${tr.height * 2}px;pointer-events:none}`;
   const looks = {
-    fade: `.uds-transition--fade::before{background:radial-gradient(ellipse 72% 90% at 50% 50%,var(--ut-from),transparent 72%),radial-gradient(ellipse 46% 78% at 24% 50%,var(--ut-to),transparent 76%);filter:blur(12px)}`,
+    fade: `.uds-transition--fade::before{background:radial-gradient(ellipse 72% 90% at 50% 50%,var(--ut-from),transparent 72%),linear-gradient(${tr.angle}deg,transparent 15%,var(--ut-to) 50%,transparent 85%);filter:blur(12px);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}`,
     glow: `.uds-transition--glow::before{background:radial-gradient(ellipse 55% 60% at 50% 50%,var(--ut-from),var(--ut-to) 55%,transparent 75%)}`,
     diagonal: `.uds-transition--diagonal::before{background:linear-gradient(${tr.angle}deg,var(--ut-from),var(--ut-to));clip-path:polygon(0 35%,100% 0,100% 65%,0 100%)}`,
     wave: `.uds-transition--wave::before{background:linear-gradient(${tr.angle}deg,var(--ut-from),var(--ut-to));-webkit-mask:${svgMask(WAVE)} center/100% 100% no-repeat;mask:${svgMask(WAVE)} center/100% 100% no-repeat}`,
@@ -79,7 +79,7 @@ export function transitionCss(tr, sectionLayout = '') {
 
 /** Краткое описание для концепции и ТЗ. */
 export function describeTransition(tr) {
-  if (!tr || tr.type === 'none') return 'Без перехода между секциями';
+  if (!tr || tr.type === 'none' || tr.intensity === 0) return 'Без перехода между секциями';
   const colors = tr.from || tr.to ? `цвета ${tr.from || 'акцент'} → ${tr.to || 'глубокий акцент'}` : 'цвета палитры';
   return `${TRANSITIONS[tr.type]}: ${colors}, угол ${tr.angle}°, высота ${tr.height} px, интенсивность ${tr.intensity}%`;
 }
