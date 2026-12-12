@@ -8,6 +8,10 @@ const DEFAULT_WORKER_URL = 'https://unique-design-studio-ai.marcostavar24633.wor
 const ORIGIN = 'https://marcostavar24633-cyber.github.io';
 const TIMEOUT_MS = 15_000;
 
+export function isReleaseManifest(value) {
+  return value?.schema === 1 && typeof value.commit === 'string' && /^[a-f0-9]{40}$/i.test(value.commit);
+}
+
 export function isWorkerHealthPayload(value) {
   return value?.ok === true && value?.service === 'unique-design-studio-ai';
 }
@@ -154,6 +158,11 @@ export async function runHealthChecks({ siteUrl = process.env.SITE_URL || DEFAUL
         if (!/<!doctype html|<html/i.test(site.text)) throw new Error('ответ не похож на HTML-страницу');
       }, retryOptions);
       results.push('Studio Pages: OK');
+      try {
+        const release = await requestJson(new URL('release.json', siteUrl.replace(/\/?$/, '/')), { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        if (release.response.ok && isReleaseManifest(release.data)) results.push(`Studio release: ${release.data.commit}`);
+        else results.push('Studio release: UNVERIFIED');
+      } catch { results.push('Studio release: UNVERIFIED'); }
     } catch (error) { failures.push({ label: 'Studio Pages', message: error.message }); }
   }
 
