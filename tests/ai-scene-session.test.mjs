@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSceneEditorSession} from '../src/engine/ai-scene-session.js';
+const scene={background:'#ffffff',camera:[0,0,5],objects:[{geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#123456',roughness:.5,metalness:.2}]};
+test('selected property and gizmo edits share undo redo history',()=>{
+ const changes=[];const s=createSceneEditorSession(scene,{onChange:v=>changes.push(v)});assert.equal(s.select(0),0);
+ assert.equal(s.update({color:'#abcdef'}),true);assert.equal(s.transform({mode:'translate',axis:'x',delta:2}),true);
+ assert.equal(s.snapshot().scene.objects[0].position[0],2);assert.equal(s.undo(),true);assert.equal(s.snapshot().scene.objects[0].position[0],0);assert.equal(s.redo(),true);assert.equal(s.snapshot().scene.objects[0].position[0],2);assert.equal(changes.length,4);
+});
+test('invalid edits and missing selection do not pollute history',()=>{
+ const s=createSceneEditorSession(scene);assert.equal(s.update({scale:2}),false);s.select(0);assert.equal(s.update({scale:99}),false);assert.equal(s.snapshot().length,1);assert.equal(s.reset({...scene,objects:[]}),false);
+});
+test('selection clears when resetting a valid scene',()=>{
+ const s=createSceneEditorSession(scene);s.select(0);assert.equal(s.reset(scene),true);assert.equal(s.snapshot().selectedIndex,null);
+});
