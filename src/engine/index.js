@@ -154,3 +154,5 @@ export { mountInteractiveScene } from './ai-scene-interactive.js';
 export { applySceneGizmo, sceneGizmoModel } from './ai-scene-gizmos.js';
 
 export { createSceneEditorSession } from './ai-scene-session.js';
+
+export { exportSceneProject, importSceneProject } from './ai-scene-project.js';
