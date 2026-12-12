@@ -11,7 +11,7 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
   const ranked=await rankAiDesigns(brief,{request,signal,count:variants});
   if(!ranked.recommended)return {source:'unavailable',stage:'ranking',composition:null};
   design=ranked.recommended.design;
-  ranking=ranked.candidates.map(c=>({variant:c.variant,score:c.review.score,duplicate:c.duplicate}));
+  ranking=ranked.candidates.map(c=>({variant:c.variant,score:c.review.score,duplicate:c.duplicate,similarity:c.similarity}));
  }else design=await generateAiDesign(brief,{request,signal});
  if(design.source==='ai'&&refine===true)design=await refineAiDesign(design,brief,{request,signal});
  if(design.source!=='ai'||signal?.aborted)return signal?.aborted?{source:'unavailable',stage:'cancelled',composition:null}:design;
