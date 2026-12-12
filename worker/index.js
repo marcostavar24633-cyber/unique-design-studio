@@ -1,3 +1,4 @@
+import { buildAiCompositionPrompt, validateAiComposition } from '../src/engine/ai-composition.js';
 import { IMAGE_LIMIT, NO_THINKING, modelOutput, MAX_OUTPUT_TOKENS, RETRY_NOTE, missingFields, aboutNiche, allowRequest, usageOf, addUsage, FORMAT_NOTE } from './ai-utils.js';
 import { runTextModel, DEFAULT_NVIDIA_MODEL, isFreeAiMode, isNvidiaFallbackEnabled } from './nvidia.js';
 import { gatewayStatus, isGatewayConfigured } from './gateway.js';
@@ -321,6 +322,24 @@ export default {
       input = JSON.parse(raw);
     } catch {
       return json({ error: 'Некорректный JSON' }, 400, origin);
+    }
+
+    if (input?.task === 'ai-composition') {
+      const brief = input.brief;
+      if (!brief || !brief.content || typeof brief.content !== 'object' || Array.isArray(brief.content)) return json({error:'Invalid composition brief'},400,origin);
+      const keys = Object.keys(brief.content);
+      if (!keys.length || keys.length > 100) return json({error:'Invalid content keys'},400,origin);
+      try {
+        const {result,provider,model} = await runTextModel(env,MODEL,{
+          messages:[{role:'user',content:buildAiCompositionPrompt(brief)}],
+          max_tokens:MAX_OUTPUT_TOKENS,temperature:0.65,...NO_THINKING,
+        });
+        const checked=validateAiComposition(extractJson(modelOutput(result)));
+        if (!checked.valid || checked.composition.sections.some(s=>s.elements.some(e=>!keys.includes(e.contentKey)))) return json({error:'AI returned invalid composition'},502,origin);
+        return json({composition:checked.composition,provider,model,usage:usageOf(result)},200,origin);
+      } catch {
+        return json({error:'AI composition generation failed'},502,origin);
+      }
     }
 
     if (input.task === 'design-review') {
