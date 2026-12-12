@@ -102,3 +102,4 @@ export async function generateAiPreview(input, options = {}) {
   }
   return {source:'library',fallbackReason:result.fallbackReason,generated:generate(input,options)};
 }
+export { editAiComposition } from './ai-composition-edit.js';
