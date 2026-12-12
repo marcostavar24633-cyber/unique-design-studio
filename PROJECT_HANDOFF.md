@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T00:31:57.960Z
+Время обновления: 2026-12-12T02:06:43.669Z
 Ветка: main
-Последний commit: 3008094a6942b14f52c6aaa6cbfd8fc3d435fdec
-Дата коммита: 2026-12-12T04:31:43+04:00
-Сообщение: fix: detect image replacement and case changes in history (#299)
+Последний commit: 99faa5874afa562dd934a34be4ada705bc712215
+Дата коммита: 2026-12-12T06:06:29+04:00
+Сообщение: fix: validate imported calculator numbers (#303)
 
 Последние коммиты:
+- 99faa58 · 2026-12-12 · fix: validate imported calculator numbers (#303)
+- 2b4673e · 2026-12-12 · test: include generator quiz in full E2E suite (#302)
+- 3246e55 · 2026-12-12 · docs: refresh project handoff
 - 3008094 · 2026-12-12 · fix: detect image replacement and case changes in history (#299)
 - 4c73245 · 2026-12-12 · docs: refresh project handoff
 - 663927e · 2026-12-12 · feat: integrate published release CI lookup (#298)
 - 0f6ad84 · 2026-12-12 · docs: refresh project handoff
 - fdf255e · 2026-12-12 · feat: classify published release against exact CI (#297)
-- 15ede77 · 2026-12-12 · docs: refresh project handoff
-- 4ef8444 · 2026-12-12 · feat: observe published release in health monitor (#296)
-- 9ca80aa · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
