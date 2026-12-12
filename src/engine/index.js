@@ -76,7 +76,7 @@ export async function generateAiPreview(input, options = {}) {
       if (item.image) content[key+'.image']={src:item.image,alt:item.alt || item.title || ''};
     });
   }
-  const brief = {brand:project.brand,niche:project.niche,audience:project.targetAudience,content};
+  const brief = {brand:project.brand,niche:project.niche,audience:project.targetAudience,content,requiredKeys:Object.keys(content).filter(k=>['title','description','cta'].includes(k)||k.startsWith('services.')&&!k.endsWith('.image'))};
   const request = options.request || (options.endpoint ? async () => {
     const response = await (options.fetch || globalThis.fetch)(options.endpoint, {
       method:'POST', headers:{'Content-Type':'application/json',Accept:'application/json'},
