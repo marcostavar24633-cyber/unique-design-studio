@@ -67,7 +67,21 @@ export async function generateAiPreview(input, options = {}) {
   if (project.ctaUrl && project.cta) content.cta = {href:project.ctaUrl,label:project.cta};
   if (project.services?.length) content.services = project.services.map(item=>item.title || item.name || '').filter(Boolean);
   const brief = {brand:project.brand,niche:project.niche,audience:project.targetAudience,content};
-  const result = await generateAiComposition(brief,{request:options.request});
+  const request = options.request || (options.endpoint ? async () => {
+    const response = await (options.fetch || globalThis.fetch)(options.endpoint, {
+      method:'POST', headers:{'Content-Type':'application/json',Accept:'application/json'},
+      body:JSON.stringify({task:'ai-composition',brief:{
+        ...brief,content:Object.fromEntries(Object.entries(content).map(([key,value])=>[
+          key, value && typeof value === 'object' && !Array.isArray(value)
+            ? {role:key==='hero'?'image':'action',label:value.label,alt:value.alt} : value
+        ]))
+      }}),
+      signal:options.signal,
+    });
+    if (!response.ok) throw new Error('AI composition HTTP '+response.status);
+    return (await response.json()).composition;
+  } : undefined);
+  const result = await generateAiComposition(brief,{request});
   if (result.source === 'ai') {
     try {
       return {...result,...renderAiComposition(result.composition,content),project};
