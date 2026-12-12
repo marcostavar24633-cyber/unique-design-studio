@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.marcostavar24633_cyber.unique.studio" android:versionCode="1" android:versionName="0.1">
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/>
+    <application android:label="Unique Studio" android:icon="@drawable/studio"
+        android:allowBackup="false" android:theme="@android:style/Theme.NoDisplay">
+        <activity android:name=".StudioActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
