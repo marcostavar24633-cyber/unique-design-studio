@@ -572,6 +572,25 @@ try {
   check((await page.locator('#form [data-path="title"]').inputValue()) === 'Версия после изменений E2E', 'применённая версия не обновила поле проекта');
   await popup.close();
 
+  // AI composition must remain isolated from the editable project.
+  await page.click('#ptab-own');
+  await page.fill('#auto-endpoint','https://example.test/api/generate-landing');
+  const originalHtml=await page.locator('#frame').evaluate(frame=>frame.srcdoc);
+  await page.route('https://example.test/api/generate-landing',async route=>{
+    const headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type'};
+    if(route.request().method()==='OPTIONS') return route.fulfill({status:204,headers});
+    const body=route.request().postDataJSON();
+    const elements=body.brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1}));
+    return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({composition:{sections:[{id:'intro',purpose:'Intro',elements}]}})});
+  });
+  await page.getByRole('button',{name:'ИИ: индивидуальная композиция (предпросмотр)'}).click();
+  const aiFrame=page.locator('iframe[title="Экспериментальная ИИ-композиция"]');
+  await aiFrame.waitFor({state:'visible',timeout:15000});
+  check((await aiFrame.getAttribute('srcdoc')).includes('Версия после изменений E2E'),'AI preview lost project title');
+  check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'AI preview modified main project');
+  await page.unroute('https://example.test/api/generate-landing');
+  await page.click('#ptab-editor');
+
   // Publish Manager только подготавливает команду и ведёт локальную историю: реальный deploy не запускается.
   await page.click('#tab-publish');
   await page.locator('#pm-record-form').waitFor({ state: 'visible' });
