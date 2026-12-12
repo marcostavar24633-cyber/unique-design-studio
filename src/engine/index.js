@@ -152,3 +152,5 @@ export { getSelectedObjectProperties, updateSelectedObjectProperty, createProper
 export { mountInteractiveScene } from './ai-scene-interactive.js';
 
 export { applySceneGizmo, sceneGizmoModel } from './ai-scene-gizmos.js';
+
+export { createSceneEditorSession } from './ai-scene-session.js';
