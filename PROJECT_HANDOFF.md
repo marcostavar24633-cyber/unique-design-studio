@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T12:17:34.417Z
+Время обновления: 2026-12-12T12:21:08.981Z
 Ветка: main
-Последний commit: 618d06a131252214059c78d2b2e189e967c96c4d
-Дата коммита: 2026-12-12T16:17:18+04:00
-Сообщение: SVG engine: detailed safe strokes (#372)
+Последний commit: 206193c793e3d36ba03f682dda30a3eb9009724a
+Дата коммита: 2026-12-12T16:20:54+04:00
+Сообщение: 3D material engine: bounded PBR preset foundation (#374)
 
 Последние коммиты:
+- 206193c · 2026-12-12 · 3D material engine: bounded PBR preset foundation (#374)
+- 8fd5b2a · 2026-12-12 · docs: refresh project handoff
 - 618d06a · 2026-12-12 · SVG engine: detailed safe strokes (#372)
 - d5d08e9 · 2026-12-12 · docs: refresh project handoff
 - 4a0b1f9 · 2026-12-12 · Integrate 3D resource lifecycle with expanded primitives (#371)
 - cb78008 · 2026-12-12 · docs: refresh project handoff
 - ee78113 · 2026-12-12 · SVG transforms integrated with gradient direction (#370)
 - 8310868 · 2026-12-12 · docs: refresh project handoff
-- c3c4a1c · 2026-12-12 · 3D generator: cylinder geometry across editor and fallback (#369)
-- b6981af · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
