@@ -157,7 +157,12 @@ export function normalizeProject(raw = {}) {
     return { id: slugify(str(row.id || (Array.isArray(entry) ? entry[4] : '')) || `before-after-${index + 1}`), title: str(row.title), before: safeUrl(row.before, { image: true }), after: safeUrl(row.after, { image: true }), alt: str(row.alt) };
   }).filter(entry => entry.before && entry.after);
   const calculatorRaw = raw.calculator && typeof raw.calculator === 'object' ? raw.calculator : {};
-  const calculatorNumber = value => value !== '' && value !== null && value !== undefined && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
+  const calculatorNumber = value => {
+    if (typeof value !== 'number' && typeof value !== 'string') return null;
+    if (typeof value === 'string' && !value.trim()) return null;
+    const number = Number(value);
+    return Number.isFinite(number) && number >= 0 ? number : null;
+  };
   const currencies = new Set(['RUB', 'USD', 'EUR', 'KZT', 'BYN', 'GBP']);
   const requestedCurrency = str(calculatorRaw.currency).toUpperCase();
   p.calculator = { base: calculatorNumber(calculatorRaw.base), perUnit: calculatorNumber(calculatorRaw.perUnit), unitLabel: str(calculatorRaw.unitLabel).slice(0, 60), currency: currencies.has(requestedCurrency) ? requestedCurrency : (p.lang.startsWith('ru') ? 'RUB' : 'USD'), max: calculatorNumber(calculatorRaw.max) };
