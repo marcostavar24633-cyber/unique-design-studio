@@ -6,7 +6,7 @@ test('audit checks both preferences and reports violations',async()=>{
  const launch=async()=>({close:async()=>{browserClosed=true;},newContext:async options=>{
   preferences.push(options.reducedMotion);
   assert.equal(options.javaScriptEnabled,false);
-  return {route:async()=>{blocked++;},close:async()=>{closed++;},newPage:async()=>({setContent:async()=>{},locator:()=>({evaluateAll:async()=>[{id:'ai-intro',animation:'ai-motion-0'}]})})};
+  return {route:async()=>{blocked++;},close:async()=>{closed++;},newPage:async()=>({setContent:async()=>{},mouse:{move:async()=>{}},locator:()=>({count:async()=>1,nth:()=>({getAttribute:async()=>'ai-intro',evaluate:async()=>({animation:'ai-motion-0',duration:'300ms'}),boundingBox:async()=>({x:0,y:0,width:100,height:100})})})})};
  }});
  const result=await auditPreviewMotion({html:'<section id="ai-intro"></section>',css:''},{launch});
  assert.deepEqual(preferences,['no-preference','reduce']);
