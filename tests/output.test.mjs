@@ -475,13 +475,12 @@ test('явно заданный heroAlt сохраняет приоритет н
 test('аудит выявляет недоступные имена, небезопасные внешние вкладки и скачки заголовков',()=>{
  const base=generate(full);
  const broken=base.html
-  .replace('<a ', '<a aria-label="">')
-  .replace('<button ', '<button aria-label="">')
-  .replaceAll('target="_blank"','target="_blank" rel="noreferrer"')
+  .replace('</body>', '<button></button><a href="https://example.org" target="_blank">External</a></body>')
   .replace('<h2','<h3');
  const ids=auditSite(broken,base.concept,full).warnings.map(x=>x.id);
  assert.ok(ids.includes('interactive-names'));
  assert.ok(ids.includes('external-target-rel'));
  assert.ok(ids.includes('heading-order'));
 });
+
 
