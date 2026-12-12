@@ -4750,6 +4750,26 @@ $('#view-registry').addEventListener('click', async e => {
       host.innerHTML = '<h4>Сравнение: ' + esc(version.label || 'Сохранённая версия') + ' → текущая</h4>' + (changes.length
         ? '<table><thead><tr><th>Поле</th><th>В версии</th><th>Сейчас</th></tr></thead><tbody>' + changes.map(item => '<tr><td>' + esc(item.field) + '</td><td>' + esc(item.before) + '</td><td>' + esc(item.after) + '</td></tr>').join('') + '</tbody></table>'
         : '<p class="note">В основных полях и количестве материалов отличий нет.</p>');
+      const review = version.visualReview;
+      if (review?.source === 'ai' && Number.isFinite(review.score) && review.score >= 0 && review.score <= 100) {
+        const panel = document.createElement('section');
+        const heading = document.createElement('h4');
+        heading.textContent = 'AI-оценка сохранённой версии: ' + review.score + '/100';
+        panel.append(heading);
+        const status = document.createElement('p');
+        status.textContent = (review.passed === true ? 'Порог проверки пройден. ' : 'Порог проверки не пройден. ') +
+          (review.motionQualityVerified === true ? 'Качество анимации проверено.' : 'Качество анимации не подтверждено.');
+        panel.append(status);
+        const issues = document.createElement('ul');
+        for (const issue of (Array.isArray(review.issues) ? review.issues : []).slice(0,20)) {
+          if (!issue || typeof issue.message !== 'string') continue;
+          const item = document.createElement('li');
+          item.textContent = String(issue.severity || '') + ': ' + issue.message.slice(0,500);
+          issues.append(item);
+        }
+        if (issues.childElementCount) panel.append(issues);
+        host.append(panel);
+      }
       return;
     }
     if (b.dataset.historyRestore) {
