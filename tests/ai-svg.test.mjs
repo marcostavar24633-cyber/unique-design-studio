@@ -15,3 +15,11 @@ test('supports safe curved paths',()=>{
  assert.match(renderDecorativeSvg({...scene,shapes:[shape]}),/d="M 0 0 Q 10 20 30 40 Z"/);
  assert.throws(()=>renderDecorativeSvg({...scene,shapes:[{...shape,commands:[['M',0,0],['L','bad',2]]}]}));
 });
+
+test('renders bounded polygon and polyline geometry without raw markup',()=>{
+ for(const type of ['polygon','polyline']){
+  const shape={type,points:[[0,0],[20,10],[5,30]],stroke:'#123456'};
+  assert.match(renderDecorativeSvg({...scene,shapes:[shape]}),/points="0,0 20,10 5,30"/);
+  for(const points of [[[0,0],['bad',1]],[[0,0],[Infinity,1]],Array.from({length:129},()=>[0,0])])assert.throws(()=>renderDecorativeSvg({...scene,shapes:[{...shape,points}]}));
+ }
+});
