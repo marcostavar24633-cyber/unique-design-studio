@@ -31,6 +31,15 @@ const server = createServer((req, res) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 let browser;
 try {
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  for (const pathname of ['/missing-fixture-uds', '/%ZZ', '/%2e%2e%2foutside-root', '/studio/']) {
+    const response = await fetch(origin + pathname);
+    assert.equal(response.status, 404, `fixture server rejects ${pathname}`);
+    await response.text();
+  }
+  const fixture = await fetch(origin + '/studio/index.html');
+  assert.equal(fixture.status, 200, 'fixture server serves studio HTML');
+  await fixture.text();
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();
   const errors = [];
