@@ -10,10 +10,11 @@ export function renderAiComposition(input, content) {
     const elements = section.elements.map(e => {
       if (!Object.hasOwn(data,e.contentKey)) throw new Error('Missing content: '+e.contentKey);
       const value = data[e.contentKey];
+      if (['heading','text','metric'].includes(e.role) && typeof value !== 'string' && typeof value !== 'number') throw new Error('Expected scalar content');
       let html;
       switch(e.role) {
         case 'heading': { const tag = heading ? 'h2' : 'h1'; heading=true; html='<'+tag+'>'+esc(value)+'</'+tag+'>'; break; }
-        case 'image': { const url=safeUrl(value?.src); if (!url) throw new Error('Invalid image URL'); html='<img src="'+esc(url)+'" alt="'+esc(value?.alt)+'" loading="lazy">'; break; }
+        case 'image': { const url=safeUrl(value?.src, {image:true}); if (!url) throw new Error('Invalid image URL'); html='<img src="'+esc(url)+'" alt="'+esc(value?.alt)+'" loading="lazy">'; break; }
         case 'action': { const url=safeUrl(value?.href); if (!url) throw new Error('Invalid action URL'); html='<a href="'+esc(url)+'">'+esc(value?.label)+'</a>'; break; }
         case 'list': { if (!Array.isArray(value)) throw new Error('Expected list'); html='<ul>'+value.map(v=>'<li>'+esc(v)+'</li>').join('')+'</ul>'; break; }
         default: html='<p>'+esc(value)+'</p>';
