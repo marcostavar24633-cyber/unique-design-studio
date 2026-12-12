@@ -69,6 +69,7 @@ async function startViewport(){
   hint.textContent=interactiveHint;
  }catch{if(!closed)showFallback();}
 }
+$('exposure').addEventListener('input',e=>{const value=Number(e.target.value);$('exposure-value').textContent=value.toFixed(2);renderer?.setExposure(value);});
 $('render-quality').addEventListener('change',e=>renderer?.setQuality(e.target.value));
 $('lighting-profile').addEventListener('change',e=>renderer?.setLightingProfile(e.target.value));
 $('object').addEventListener('change',e=>choose(e.target.value));
