@@ -85,11 +85,16 @@ function seoFix(raw, kind) {
   let text = '';
   for (const s of [...new Set(sentences)]) {
     const next = text ? `${text} ${s}` : s;
-    if (next.length > SEO_DESC.max) break;
+    if (next.length > SEO_DESC.max) continue;
     text = next;
     if (text.length >= SEO_DESC.min) break;
   }
-  if (!text) text = clipWords(pageDescOf(p), SEO_DESC.max);
+  if (text.length < SEO_DESC.min) {
+    const candidates = [pageDescOf(p), ...sentences]
+      .filter(value => value && !/\[[^\]]*\]/.test(value))
+      .map(value => clipWords(value, SEO_DESC.max));
+    text = candidates.find(value => value.length >= SEO_DESC.min && value.length <= SEO_DESC.max) || text;
+  }
   // Предлагаем исправление, только если оно действительно укладывается в норму; иначе — ручная правка.
   const fits = text.length >= SEO_DESC.min && text.length <= SEO_DESC.max;
   return fits && text !== pageDescOf(p) ? { seoDescription: text } : null;
@@ -117,10 +122,13 @@ export function qualityReport(generated) {
 
   const auditErrors = Array.isArray(generated.audit?.errors) ? generated.audit.errors : [];
   const auditWarnings = Array.isArray(generated.audit?.warnings) ? generated.audit.warnings : [];
-  for (const c of [...auditErrors, ...auditWarnings].filter(check => check && typeof check === 'object')) {
+  for (const [checks, level] of [[auditErrors, 'error'], [auditWarnings, 'warning']]) {
+  for (const c of checks.filter(check => check && typeof check === 'object')) {
     const checkId = typeof c.id === 'string' ? c.id : 'unknown';
     const hasFix = Object.hasOwn(AUTO_FIXES, checkId) && Boolean(AUTO_FIXES[checkId](project));
-    add({ id: `audit:${checkId}`, source: 'audit', category: categoryOfAudit(checkId), severity: severityOfAudit(c), message: String(c.message || 'Проверка вернула неполные данные.'), autoFix: hasFix });
+    add({ id: `audit:${checkId}`, source: 'audit', category: categoryOfAudit(checkId), severity: severityOfAudit({ ...c, id: checkId, level }), message: String(c.message || 'Проверка вернула неполные данные.'), autoFix: hasFix });
+  }
+
   }
 
   const images = reviewImageSet(project, generated.concept);
@@ -137,6 +145,7 @@ export function qualityReport(generated) {
     const similarity = Number(entry?.similarity);
     return Number.isFinite(similarity) ? Math.max(max, Math.min(1, Math.max(0, similarity))) : max;
   }, 0);
+  if (u?.templateReuseDetected === true) add({ id: 'uniqueness:unresolved', source: 'uniqueness', category: 'uniqueness', severity: 'high', message: 'Не удалось устранить повторение ключевой композиции. Требуется проверка дизайна перед публикацией.' });
   if (closest >= 0.75) add({ id: 'uniqueness:similar', source: 'uniqueness', category: 'uniqueness', severity: 'medium', message: `Сайт похож на один из прошлых проектов на ${Math.round(closest * 100)}% — проверьте первый экран и порядок секций.` });
   if (detectNiche(project).id === 'generic') add({ id: 'niche:generic', source: 'niche', category: 'niche', severity: 'medium', message: 'Ниша не распознана: структура и тексты собраны по универсальному профилю. Уточните нишу или добавьте описание бизнеса.' });
 
@@ -186,12 +195,19 @@ export function fixAndRecheck(raw, regenerate, options = {}) {
   let report = qualityReport(generated);
   const before = report;
   const passes = [];
+  let rejected = false;
   for (let i = 0; i < passLimit; i++) {
     const { project: next, applied } = applyAutoFixes(project, report.findings);
     if (!applied.length) break;
+    const candidate = regenerate(next);
+    const after = qualityReport(candidate);
+    // Never trade a critical or high-priority regression for cosmetic improvements.
+    if (after.counts.critical > report.counts.critical || after.counts.high > report.counts.high || after.score < report.score) {
+      rejected = true;
+      break;
+    }
     project = next;
-    generated = regenerate(project);
-    const after = qualityReport(generated);
+    generated = candidate;
     passes.push({ applied, before: report.counts, after: after.counts });
     report = after;
   }
@@ -199,6 +215,6 @@ export function fixAndRecheck(raw, regenerate, options = {}) {
     const id = typeof f?.id === 'string' ? f.id.replace(/^audit:/, '') : '';
     return Boolean(f?.autoFix) && Object.hasOwn(AUTO_FIXES, id);
   });
-  const stoppedBy = actionable && passes.length >= passLimit ? 'limit' : 'nothing-to-fix';
+  const stoppedBy = rejected ? 'regression' : actionable && passes.length >= passLimit ? 'limit' : 'nothing-to-fix';
   return { project, generated, before, after: report, passes, stoppedBy };
 }
