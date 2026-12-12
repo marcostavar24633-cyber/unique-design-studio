@@ -18,3 +18,43 @@ test('emergency storage reports unavailable IndexedDB instead of silently discar
   await assert.rejects(loadEmergencyBackup(), /IndexedDB недоступен/);
   await assert.rejects(scheduleEmergencyBackup({ raw: { brand: 'test' } }, 1), /IndexedDB недоступен/);
 });
+
+test('queued emergency backup retains the newest timestamp even if an older caller arrives last', async () => {
+  let written;
+  const db = {
+    close() {},
+    transaction() {
+      const tx = {
+        objectStore() {
+          return {
+            get() {
+              const request = {};
+              queueMicrotask(() => request.onsuccess());
+              return request;
+            },
+            put(record) {
+              written = record;
+              queueMicrotask(() => tx.oncomplete());
+            }
+          };
+        }
+      };
+      return tx;
+    }
+  };
+  globalThis.indexedDB = {
+    open() {
+      const request = { result: db };
+      queueMicrotask(() => request.onsuccess());
+      return request;
+    }
+  };
+  try {
+    const newest = scheduleEmergencyBackup({ raw: { brand: 'new' } }, 200);
+    const older = scheduleEmergencyBackup({ raw: { brand: 'old' } }, 100);
+    assert.deepEqual(await Promise.all([newest, older]), [{ savedAt: 200 }, { savedAt: 200 }]);
+    assert.equal(written.state.raw.brand, 'new');
+  } finally {
+    delete globalThis.indexedDB;
+  }
+});
