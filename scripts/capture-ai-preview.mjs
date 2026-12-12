@@ -1,6 +1,6 @@
-import {chromium} from 'playwright';
 export async function captureAiPreview({html,css}){
  if(typeof html!=='string'||typeof css!=='string'||html.length+css.length>1000000)throw new Error('Invalid preview');
+ const {chromium}=await import('playwright');
  const browser=await chromium.launch({headless:true});
  try{
   const images={};
