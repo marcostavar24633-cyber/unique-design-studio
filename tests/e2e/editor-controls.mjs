@@ -609,13 +609,30 @@ try {
   await repairType.click();
   await undoType.waitFor();
   check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'Review changed main project');
+  const draftHeading = page.locator('.draft-copy textarea');
+  const applyCopy = page.getByRole('button',{name:'Применить текст',exact:true});
+  await draftHeading.fill('Новая версия <тест>');
+  await applyCopy.click();
+  check((await aiFrame.getAttribute('srcdoc')).includes('Новая версия &lt;тест&gt;'),'Draft text was not escaped');
+  await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
+  check((await draftHeading.inputValue())==='Версия после изменений E2E','Undo lost previous title');
+  await page.getByRole('button',{name:'Повторить правку',exact:true}).click();
+  check((await draftHeading.inputValue())==='Новая версия <тест>','Redo lost edited title');
+  await page.getByRole('button',{name:'Сохранить ИИ-композицию',exact:true}).click();
+  await page.getByRole('button',{name:'Восстановить ИИ-композицию',exact:true}).click();
+  await page.getByText('Сохранённая ИИ-композиция восстановлена.',{exact:true}).waitFor();
+  check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'Content edits modified main project');
+  await page.route('https://example.test/api/generate-landing',route=>route.abort());
+  await page.getByRole('button',{name:'ИИ: индивидуальная композиция (предпросмотр)'}).click();
+  await aiFrame.waitFor({state:'visible', timeout:10000});
+  check(await draftHeading.inputValue()==='Новая версия <тест>', 'Failed regeneration discarded draft');
   const [aiDownload] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button',{name:'Скачать ИИ-сайт (HTML)',exact:true}).click()
   ]);
   const aiHtml = readFileSync(await aiDownload.path(),'utf8');
   check(aiHtml.includes('--ai-mobile-size:28px') && aiHtml.includes('--ai-font:48px'),'Export lost responsive typography');
-  check(aiHtml.includes('<title>Версия после изменений E2E</title>') && aiHtml.includes('#eeeeee'), 'AI HTML lost title or edited style');
+  check(aiHtml.includes('<title>Новая версия &lt;тест&gt;</title>') && aiHtml.includes('<h1>Новая версия &lt;тест&gt;</h1>') && aiHtml.includes('#eeeeee'), 'AI HTML lost title or edited style');
   await page.unroute('https://example.test/api/generate-landing');
   await page.click('#ptab-editor');
 
