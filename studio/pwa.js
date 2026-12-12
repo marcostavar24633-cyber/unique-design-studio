@@ -1,20 +1,23 @@
-const install = document.getElementById('pwa-install');
+const installButtons = document.querySelectorAll('#pwa-install, #ws-install');
+function showInstall(visible) {
+  for (const button of installButtons) button.hidden = !visible;
+}
 let promptEvent;
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault();
   promptEvent = event;
-  if (install) install.hidden = false;
+  showInstall(true);
 });
-install?.addEventListener('click', async () => {
+for (const button of installButtons) button.addEventListener('click', async () => {
   const event = promptEvent;
   if (!event) return;
   promptEvent = null;
-  install.hidden = true;
+  showInstall(false);
   try { await event.prompt(); await event.userChoice; } catch { /* Browser may revoke the prompt. */ }
 });
 window.addEventListener('appinstalled', () => {
   promptEvent = null;
-  if (install) install.hidden = true;
+  showInstall(false);
 });
 
 if ('serviceWorker' in navigator && window.isSecureContext) {

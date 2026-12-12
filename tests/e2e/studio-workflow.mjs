@@ -59,6 +59,16 @@ try {
   await menuToggle.click();
   check(await menuToggle.getAttribute('aria-expanded') === 'false', 'мобильная навигация не сворачивается повторным нажатием');
 
+  await page.click('#ws-health');
+  check(await page.locator('.dash-right').isVisible(), 'не открылась диагностика на телефоне');
+  await page.keyboard.press('Escape');
+  await page.click('#ws-find');
+  await page.fill('#ws-query','Мои проекты');
+  await page.keyboard.press('Enter');
+  check(!await page.locator('#quick-start').isVisible(), 'раздел проектов не открылся');
+  await page.click('.dash-brand');
+  check(await page.locator('#quick-start').isVisible(), 'возврат на главную не сработал');
+
   // Контрольные ширины главной панели: телефон, узкий телефон, планшет и компактный ноутбук.
   for (const width of [320, 375, 390, 768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
@@ -123,6 +133,12 @@ try {
   check(await page.locator("#frame").evaluate(frame => frame.getBoundingClientRect().width === 1280), "actual size preview");
   await page.check("#preview-scale");
   await page.click('.sizes button[data-w=""]');
+  for (const jump of ['audit', 'publish', 'editor', 'preview']) {
+    await page.click('[data-jump="' + jump + '"]');
+    const target = jump === 'editor' ? '#ptab-editor' : '#tab-' + jump;
+    check(await page.locator(target).getAttribute('aria-selected') === 'true', 'переход не сработал ' + jump);
+  }
+  await page.click('#ptab-ai');
   const mobileToolbar = await page.locator('body:not(.dashboard-mode) > .top .top__actions').evaluate(node => ({
     overflowX: getComputedStyle(node).overflowX,
     scrollWidth: node.scrollWidth,
@@ -277,6 +293,14 @@ try {
   check(!await page.evaluate(() => document.body.classList.contains('dashboard-mode')), '«Открыть редактор» не открыл рабочую область');
   await page.click('#dashboard-back');
 
+  await page.click('#ws-list');
+  check(await page.locator('#dash-projects.ws-rows').count() === 1, 'не включён список проектов');
+  await page.keyboard.press('Control+k');
+  await page.fill('#ws-query','LUMEN');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  check(!await page.locator('#dashboard').isVisible(), 'поиск не открыл проект');
+  await page.click('#dashboard-back');
   // Поиск главной панели должен находить сохранённые проекты без демо-карточек.
   await page.fill('#dash-search', 'LUMEN');
   check((await page.textContent('#dash-projects')).includes('LUMEN E2E'), 'поиск не нашёл сохранённый проект');
