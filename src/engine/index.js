@@ -54,3 +54,5 @@ export { SCENE_PROFILES } from './cinematic/scene-profiles.js';
 export { ART_DIRECTION_PRESETS, ART_DIRECTION_PRESET_IDS, applyArtDirectionPreset, validateArtDirectionPresets } from './art-direction-presets.js';
 
 export { validateAiComposition, buildAiCompositionPrompt, generateAiComposition } from './ai-composition.js';
+
+export { renderAiComposition } from './ai-composition-render.js';
