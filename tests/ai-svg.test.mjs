@@ -15,3 +15,24 @@ test('supports safe curved paths',()=>{
  assert.match(renderDecorativeSvg({...scene,shapes:[shape]}),/d="M 0 0 Q 10 20 30 40 Z"/);
  assert.throws(()=>renderDecorativeSvg({...scene,shapes:[{...shape,commands:[['M',0,0],['L','bad',2]]}]}));
 });
+
+test('renders bounded polygon and polyline geometry without raw markup',()=>{
+ for(const type of ['polygon','polyline']){
+  const shape={type,points:[[0,0],[20,10],[5,30]],stroke:'#123456'};
+  assert.match(renderDecorativeSvg({...scene,shapes:[shape]}),/points="0,0 20,10 5,30"/);
+  for(const points of [[[0,0],['bad',1]],[[0,0],[Infinity,1]],Array.from({length:129},()=>[0,0])])assert.throws(()=>renderDecorativeSvg({...scene,shapes:[{...shape,points}]}));
+ }
+});
+
+test('renders safe internal linear and radial gradients',()=>{
+ const stops=[{offset:0,color:'#123456'},{offset:1,color:'#abcdef',opacity:.5}];
+ for(const type of ['linear','radial']){
+  const input={...scene,gradients:[{type,stops}],shapes:[{...scene.shapes[0],fillGradient:0}]};
+  const svg=renderDecorativeSvg(input);
+  assert.match(svg,new RegExp('<'+type+'Gradient'));
+  assert.match(svg,/fill="url\(#uds-gradient-0\)"/);
+  assert.throws(()=>renderDecorativeSvg({...input,shapes:[{...input.shapes[0],fillGradient:1}]}));
+  assert.throws(()=>renderDecorativeSvg({...input,gradients:[{type,stops:[...stops].reverse()}]}));
+  assert.throws(()=>renderDecorativeSvg({...input,gradients:[{type,stops:[stops[0],{offset:1,color:'url(https://example.com)'}]}]}));
+ }
+});
