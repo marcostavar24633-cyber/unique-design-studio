@@ -112,7 +112,7 @@ export async function generateAiPreview(input, options = {}) {
     try {
       const base=renderAiComposition(result.composition,content);
       const rendered=result.assets?(await import('./ai-enrichment-render.js')).renderEnrichment(base,result.composition,result.assets):base;
-      return {...result,...rendered,warnings:[...(result.warnings??[]),...(rendered.warnings??[])],review:reviewAiComposition(result.composition,modelBrief),project};
+      return {...result,...rendered,warnings:[...(result.warnings??[]),...(rendered.warnings??[])],review:reviewAiComposition(result.composition,modelBrief),project,content};
     } catch {
       return {source:'library',fallbackReason:'AI rendering failed',generated:generate(input,options)};
     }
@@ -142,3 +142,5 @@ export function rankDesignVariants(input, options = {}) {
     || a.similarity - b.similarity || a.variant - b.variant);
   return { recommended: variants[0], variants };
 }
+
+export { editAiComposition } from './ai-composition-edit.js';
