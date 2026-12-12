@@ -323,7 +323,8 @@ export function buildConcept(input, options = {}) {
   const ranked = rankArchetypes(project, profile, s, refs);
   // Повторная генерация может осознанно запросить новый дизайн, сохраняя его номер в экспорте.
   // Без designVariant старые проекты остаются полностью воспроизводимыми.
-  const designVariant = Math.max(0, Math.min(1_000_000, Math.trunc(Number(project.passthrough?.designVariant) || 0)));
+  const requestedVariant = Number(project.passthrough?.designVariant);
+  const designVariant = Number.isFinite(requestedVariant) ? Math.max(0, Math.min(1_000_000, Math.trunc(requestedVariant))) : 0;
   // Explicit variants can rotate among similarly suitable architectures, not just colors.
   // Keep manually selected architectures and art-direction presets authoritative.
   if (designVariant && project.architecture.mode !== 'exact' && !artDirectionFor(project)) {
