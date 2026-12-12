@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T14:41:32.005Z
+Время обновления: 2026-12-12T14:44:15.770Z
 Ветка: main
-Последний commit: 8e67cac30bd948d625520bd731924298c6619d57
-Дата коммита: 2026-12-12T18:41:18+04:00
-Сообщение: Deepen generated-site accessibility audit (#387)
+Последний commit: 38f7629e27ceedd6df034d5c6f9c6c5e6770b2f4
+Дата коммита: 2026-12-12T18:44:02+04:00
+Сообщение: Include SEO artifacts in CLI generation (#389)
 
 Последние коммиты:
+- 38f7629 · 2026-12-12 · Include SEO artifacts in CLI generation (#389)
+- 5c7a6b3 · 2026-12-12 · docs: refresh project handoff
 - 8e67cac · 2026-12-12 · Deepen generated-site accessibility audit (#387)
 - 6c4c627 · 2026-12-12 · docs: refresh project handoff
 - ea50a56 · 2026-12-12 · Generate safe sitemap.xml and robots.txt artifacts (#388)
 - 8afb91b · 2026-12-12 · docs: refresh project handoff
 - 45eab83 · 2026-12-12 · Bounded SVG polygon to 3D extrusion foundation (#384)
 - 35441b0 · 2026-12-12 · docs: refresh project handoff
-- c5dc80c · 2026-12-12 · Connect optional bloom to interactive renderer (#383)
-- 9ecd674 · 2026-12-12 · Integrate graphics director on cinematic engine main (#382)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
