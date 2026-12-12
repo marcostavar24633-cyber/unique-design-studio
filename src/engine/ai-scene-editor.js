@@ -15,7 +15,7 @@ export function editSceneObject(input,index,patch){
    }else if(key==='scale'||key==='roughness'||key==='metalness'){
     const [min,max]=limits[key];if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max)return null;
    }else if(key==='color'&&!(typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)))return null;
-   else if(key==='geometry'&&!['box','sphere','torus','cone','cylinder','octahedron'].includes(value))return null;
+   else if(key==='geometry'&&!['box','sphere','torus','cone','cylinder','octahedron','knot'].includes(value))return null;
    next[key]=Array.isArray(value)?[...value]:value;
   }
   return next;
