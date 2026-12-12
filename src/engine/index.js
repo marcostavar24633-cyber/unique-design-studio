@@ -52,3 +52,53 @@ export { TYPE_STYLES, TYPE_STYLE_IDS, SECTION_LAYOUTS, SECTION_LAYOUT_IDS, TEXT_
 export { directScene } from './cinematic/scene-director.js';
 export { SCENE_PROFILES } from './cinematic/scene-profiles.js';
 export { ART_DIRECTION_PRESETS, ART_DIRECTION_PRESET_IDS, applyArtDirectionPreset, validateArtDirectionPresets } from './art-direction-presets.js';
+
+export { validateAiComposition, buildAiCompositionPrompt, generateAiComposition } from './ai-composition.js';
+
+export { renderAiComposition } from './ai-composition-render.js';
+export { reviewAiComposition } from './ai-composition-review.js';
+
+/** Opt-in AI-first preview. Existing generate() remains the production fallback. */
+export async function generateAiPreview(input, options = {}) {
+  const { generateAiComposition } = await import('./ai-composition.js');
+  const { renderAiComposition } = await import('./ai-composition-render.js');
+  const { reviewAiComposition } = await import('./ai-composition-review.js');
+  const project = normalizeProject(input);
+  const content = Object.fromEntries(Object.entries({title:project.title,description:project.description,about:project.aboutText}).filter(([,v])=>typeof v==='string' && v.trim()));
+  if (project.images?.hero) content.hero = {src:project.images.hero,alt:project.images.heroAlt || ''};
+  if (project.ctaUrl && project.cta) content.cta = {href:project.ctaUrl,label:project.cta};
+  for (const group of ['services','advantages','process','faqs']) {
+    const items = project[group];
+    if (!Array.isArray(items)) continue;
+    items.slice(0,12).forEach((item,i)=>{
+      const key=group+'.'+i;
+      if (item.title) content[key+'.title']=item.title;
+      if (item.text) content[key+'.text']=item.text;
+      if (item.price) content[key+'.price']=item.price;
+      if (item.image) content[key+'.image']={src:item.image,alt:item.alt || item.title || ''};
+    });
+  }
+  const brief = {brand:project.brand,niche:project.niche,audience:project.targetAudience,content,requiredKeys:Object.keys(content).filter(k=>['title','description','cta'].includes(k)||k.startsWith('services.')&&!k.endsWith('.image'))};
+  const modelBrief = {...brief,content:Object.fromEntries(Object.entries(content).map(([key,value])=>[
+    key,value && typeof value==='object' && !Array.isArray(value)
+      ? {role:Object.hasOwn(value,'src')?'image':'action',label:value.label,alt:value.alt}:value
+  ]))};
+  const request = options.request || (options.endpoint ? async () => {
+    const response = await (options.fetch || globalThis.fetch)(options.endpoint, {
+      method:'POST', headers:{'Content-Type':'application/json',Accept:'application/json'},
+      body:JSON.stringify({task:'ai-composition',brief:modelBrief}),
+      signal:options.signal,
+    });
+    if (!response.ok) throw new Error('AI composition HTTP '+response.status);
+    return (await response.json()).composition;
+  } : undefined);
+  const result = await generateAiComposition(modelBrief,{request});
+  if (result.source === 'ai') {
+    try {
+      return {...result,...renderAiComposition(result.composition,content),review:reviewAiComposition(result.composition,modelBrief),project};
+    } catch {
+      return {source:'library',fallbackReason:'AI rendering failed',generated:generate(input,options)};
+    }
+  }
+  return {source:'library',fallbackReason:result.fallbackReason,generated:generate(input,options)};
+}

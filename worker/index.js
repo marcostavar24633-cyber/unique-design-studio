@@ -1,3 +1,4 @@
+import { buildAiCompositionPrompt, validateAiComposition } from '../src/engine/ai-composition.js';
 import { IMAGE_LIMIT, NO_THINKING, modelOutput, MAX_OUTPUT_TOKENS, RETRY_NOTE, missingFields, aboutNiche, allowRequest, usageOf, addUsage, FORMAT_NOTE } from './ai-utils.js';
 import { runTextModel, DEFAULT_NVIDIA_MODEL, isFreeAiMode, isNvidiaFallbackEnabled } from './nvidia.js';
 import { gatewayStatus, isGatewayConfigured } from './gateway.js';
@@ -321,6 +322,35 @@ export default {
       input = JSON.parse(raw);
     } catch {
       return json({ error: 'Некорректный JSON' }, 400, origin);
+    }
+
+    if (input?.task === 'ai-composition') {
+      const brief = input.brief;
+      if (!brief || !brief.content || typeof brief.content !== 'object' || Array.isArray(brief.content)) return json({error:'Invalid composition brief'},400,origin);
+      const keys = Object.keys(brief.content);
+      if (!keys.length || keys.length > 240) return json({error:'Invalid content keys'},400,origin);
+      const required = Array.isArray(brief.requiredKeys) ? brief.requiredKeys : [];
+      if (required.some(key=>typeof key!=='string'||!keys.includes(key))) return json({error:'Invalid required content keys'},400,origin);
+      try {
+        let feedback='';
+        for(let attempt=0;attempt<2;attempt++){
+          const {result,provider,model}=await runTextModel(env,MODEL,{
+            messages:[{role:'user',content:buildAiCompositionPrompt(brief)+(feedback?'\nCorrect the previous validation errors: '+feedback:'')}],
+            max_tokens:MAX_OUTPUT_TOKENS,temperature:attempt?0.3:0.65,...NO_THINKING,
+          });
+          let checked;
+          try {checked=validateAiComposition(extractJson(modelOutput(result)));} catch {feedback='Return valid JSON.';continue;}
+          if(!checked.valid){feedback=checked.errors.slice(0,10).join('; ');continue;}
+          const used=new Set(checked.composition.sections.flatMap(s=>s.elements.map(e=>e.contentKey)));
+          const missing=required.filter(key=>!used.has(key));
+          if([...used].some(key=>!keys.includes(key))){feedback='Use only the supplied content keys.';continue;}
+          if(missing.length){feedback='Missing required keys: '+missing.join(', ');continue;}
+          return json({composition:checked.composition,provider,model,usage:usageOf(result),attempts:attempt+1},200,origin);
+        }
+        return json({error:'AI returned invalid composition after correction'},502,origin);
+      } catch {
+        return json({error:'AI composition generation failed'},502,origin);
+      }
     }
 
     if (input.task === 'design-review') {
