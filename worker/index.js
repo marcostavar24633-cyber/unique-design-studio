@@ -328,7 +328,9 @@ export default {
       const brief = input.brief;
       if (!brief || !brief.content || typeof brief.content !== 'object' || Array.isArray(brief.content)) return json({error:'Invalid composition brief'},400,origin);
       const keys = Object.keys(brief.content);
-      if (!keys.length || keys.length > 100) return json({error:'Invalid content keys'},400,origin);
+      if (!keys.length || keys.length > 240) return json({error:'Invalid content keys'},400,origin);
+      const required = Array.isArray(brief.requiredKeys) ? brief.requiredKeys : [];
+      if (required.some(key=>typeof key!=='string'||!keys.includes(key))) return json({error:'Invalid required content keys'},400,origin);
       try {
         const {result,provider,model} = await runTextModel(env,MODEL,{
           messages:[{role:'user',content:buildAiCompositionPrompt(brief)}],
@@ -336,6 +338,8 @@ export default {
         });
         const checked=validateAiComposition(extractJson(modelOutput(result)));
         if (!checked.valid || checked.composition.sections.some(s=>s.elements.some(e=>!keys.includes(e.contentKey)))) return json({error:'AI returned invalid composition'},502,origin);
+        const used=new Set(checked.composition.sections.flatMap(s=>s.elements.map(e=>e.contentKey)));
+        if (required.some(key=>!used.has(key))) return json({error:'AI omitted required content'},502,origin);
         return json({composition:checked.composition,provider,model,usage:usageOf(result)},200,origin);
       } catch {
         return json({error:'AI composition generation failed'},502,origin);
