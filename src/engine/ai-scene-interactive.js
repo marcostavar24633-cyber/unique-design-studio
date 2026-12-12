@@ -1,12 +1,13 @@
+import {mountSceneEnvironment} from './ai-scene-environment.js';
 import {validateScene} from './ai-scene.js';
 import {editSceneObject} from './ai-scene-editor.js';
-export function mountInteractiveScene(container,input,{THREE,OrbitControls,onSelect=()=>{},onSceneChange=()=>{}}={}){
+export function mountInteractiveScene(container,input,{THREE,OrbitControls,RoomEnvironment,onSelect=()=>{},onSceneChange=()=>{}}={}){
  const checked=validateScene(input);
  if(!checked.valid||!container||!THREE||!OrbitControls)return null;
- let renderer,controls,observer,disposed=false,selectedIndex=null,drag=null;
+ let renderer,controls,observer,environment,disposed=false,selectedIndex=null,drag=null;
  let onPointerDown,onPointerMove,onPointerUp,onPointerCancel;
  const geometries=[],materials=[],meshes=[];
- const dispose=()=>{if(disposed)return;disposed=true;observer?.disconnect();renderer?.setAnimationLoop(null);controls?.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());renderer?.dispose();renderer?.domElement.removeEventListener('webglcontextlost',onLost);if(onPointerDown)renderer?.domElement.removeEventListener('pointerdown',onPointerDown);if(onPointerMove)renderer?.domElement.removeEventListener('pointermove',onPointerMove);if(onPointerUp)renderer?.domElement.removeEventListener('pointerup',onPointerUp);if(onPointerCancel)renderer?.domElement.removeEventListener('pointercancel',onPointerCancel);renderer?.domElement.remove();};
+ const dispose=()=>{if(disposed)return;disposed=true;observer?.disconnect();renderer?.setAnimationLoop(null);controls?.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());environment?.dispose();renderer?.dispose();renderer?.domElement.removeEventListener('webglcontextlost',onLost);if(onPointerDown)renderer?.domElement.removeEventListener('pointerdown',onPointerDown);if(onPointerMove)renderer?.domElement.removeEventListener('pointermove',onPointerMove);if(onPointerUp)renderer?.domElement.removeEventListener('pointerup',onPointerUp);if(onPointerCancel)renderer?.domElement.removeEventListener('pointercancel',onPointerCancel);renderer?.domElement.remove();};
  const onLost=event=>{event.preventDefault();dispose();};
  try{
  const data=checked.scene,scene=new THREE.Scene(),raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
@@ -14,6 +15,7 @@ export function mountInteractiveScene(container,input,{THREE,OrbitControls,onSel
  const camera=new THREE.PerspectiveCamera(45,1,.1,100);
  camera.position.set(...data.camera);
  renderer=new THREE.WebGLRenderer({antialias:true});
+ environment=mountSceneEnvironment(THREE,renderer,scene,RoomEnvironment);
  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,2));
  const factories={box:()=>new THREE.BoxGeometry(1,1,1),sphere:()=>new THREE.SphereGeometry(.5,32,24),torus:()=>new THREE.TorusGeometry(.4,.15,16,32),cone:()=>new THREE.ConeGeometry(.5,1,32),cylinder:()=>new THREE.CylinderGeometry(.5,.5,1,32),octahedron:()=>new THREE.OctahedronGeometry(.65)};
  for(const o of data.objects){
