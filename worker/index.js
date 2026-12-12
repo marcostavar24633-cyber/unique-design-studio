@@ -1,3 +1,4 @@
+import { generateEnrichedDesign } from '../src/engine/ai-design-enrichment.js';
 import { buildAiCompositionPrompt, validateAiComposition } from '../src/engine/ai-composition.js';
 import { IMAGE_LIMIT, NO_THINKING, modelOutput, MAX_OUTPUT_TOKENS, RETRY_NOTE, missingFields, aboutNiche, allowRequest, usageOf, addUsage, FORMAT_NOTE } from './ai-utils.js';
 import { runTextModel, DEFAULT_NVIDIA_MODEL, isFreeAiMode, isNvidiaFallbackEnabled } from './nvidia.js';
@@ -322,6 +323,24 @@ export default {
       input = JSON.parse(raw);
     } catch {
       return json({ error: 'Некорректный JSON' }, 400, origin);
+    }
+
+    if (input?.task === 'ai-design-pipeline') {
+      const brief=input.brief;
+      if(!brief || !brief.content || typeof brief.content!=='object' || Array.isArray(brief.content))return json({error:'Invalid design brief'},400,origin);
+      const keys=Object.keys(brief.content);
+      if(!keys.length || keys.length>240 || !Array.isArray(brief.requiredKeys) || brief.requiredKeys.some(k=>typeof k!=='string'||!keys.includes(k)))return json({error:'Invalid content keys'},400,origin);
+      const usage=[];
+      const design=await generateEnrichedDesign(brief,{
+        svg:input.svg===true,motion:input.motion===true,scene:input.scene===true,signal:request.signal,
+        request:async(prompt,{stage})=>{
+          const {result,provider,model}=await runTextModel(env,MODEL,{messages:[{role:'user',content:prompt}],max_tokens:MAX_OUTPUT_TOKENS,temperature:0.5,...NO_THINKING});
+          usage.push({stage,provider,model,usage:usageOf(result)});
+          return extractJson(modelOutput(result));
+        }
+      });
+      if(design.source!=='ai')return json({error:'AI design generation failed',stage:design.stage,usage},502,origin);
+      return json({design,usage},200,origin);
     }
 
     if (input?.task === 'ai-composition') {
