@@ -825,7 +825,7 @@ export function buildProfile(pages) {
 export function stylesheetLinks(html, url) {
   const root = parseHtml(html);
   const out = [];
-  for (const n of findAll(root, n => n.tag === 'link' && /stylesheet/i.test(n.attrs.rel || '') && n.attrs.href)) {
+  for (const n of findAll(root, n => n.tag === 'link' && /(?:^|\s)stylesheet(?:\s|$)/i.test(n.attrs.rel || '') && n.attrs.href)) {
     try { const u = new URL(n.attrs.href, url).href; if (/^https?:/i.test(u) && !FONT_HOST.test(u) && !out.includes(u)) out.push(u); } catch { /* некорректная ссылка */ }
   }
   return out;
