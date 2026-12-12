@@ -699,6 +699,12 @@ export function renderSite(input, concept) {
   const sceneLayer = sceneMarkup(scene, cinematicLightMarkup(vs.cinematicLayers) + heroEffectMarkup(vs.effects, project));
   const desc = project.seoDescription || project.description || project.mainOffer || '';
   const pageTitle = project.seoTitle || (c.title === c.brand ? c.brand : `${c.title} — ${c.brand}`);
+  // Only an explicitly configured absolute HTTPS page URL is canonical.
+  let canonical = '';
+  try {
+    const url = new URL(project.passthrough.canonicalUrl);
+    if (url.protocol === 'https:' && !url.username && !url.password && !url.hash && !url.search) canonical = url.href;
+  } catch { /* No canonical URL configured. */ }
   // Пользовательские блоки остаются между разделами; визуальные разделители секций отключены.
   const anchors = ['hero', ...c.order, 'contact'];
   const availableAnchors = new Set(anchors);
@@ -738,6 +744,7 @@ ${desc ? `<meta name="description" content="${esc(desc)}">` : ''}
 <meta property="og:title" content="${esc(pageTitle)}">
 ${desc ? `<meta property="og:description" content="${esc(desc)}">` : ''}
 <meta property="og:type" content="website">
+${canonical ? `<link rel="canonical" href="${esc(canonical)}">\n<meta property="og:url" content="${esc(canonical)}">` : ''}
 ${shareImage ? `<meta property="og:image" content="${esc(shareImage)}">` : ''}
 <meta name="theme-color" content="${vs.palette.bg}">
 <meta name="generator" content="Unique Design Studio">
