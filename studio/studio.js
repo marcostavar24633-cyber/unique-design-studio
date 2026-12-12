@@ -4631,11 +4631,39 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiApplyStyle.type='button'; aiApplyStyle.textContent='Применить оформление секции';
  aiEditPanel.prepend(aiSectionSelect,aiMoveUp,aiMoveDown);
  aiEditPanel.append(aiApplyStyle);
+ const aiElementSelect=document.createElement('select');
+ aiElementSelect.setAttribute('aria-label','Элемент ИИ-секции');
+ aiEditPanel.append(aiElementSelect);
+ const aiTypeFields={};
+ for(const [key,label,min,max] of [['fontSize','Шрифт ПК',12,112],['mobileFontSize','Шрифт телефона',12,64],['fontWeight','Насыщенность',100,900]]) {
+   const field=document.createElement('label');
+   field.textContent=label+' ';
+   const input=document.createElement('input');
+   input.type='number'; input.min=min; input.max=max; input.step=1;
+   field.append(input); aiEditPanel.append(field); aiTypeFields[key]=input;
+ }
+ function syncAiElementFields(){
+   const element=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.elements[Number(aiElementSelect.value)];
+   for(const [key,input] of Object.entries(aiTypeFields)) input.value=element?.style[key]??'';
+ }
+ function refreshAiElements(){
+   const elements=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.elements || [];
+   aiElementSelect.replaceChildren(...elements.map((e,i)=>new Option(e.role+' — '+e.contentKey,String(i))));
+   syncAiElementFields();
+ }
+ aiElementSelect.addEventListener('change',syncAiElementFields);
+ const aiApplyType=document.createElement('button');
+ aiApplyType.type='button'; aiApplyType.textContent='Применить типографику';
+ aiApplyType.addEventListener('click',()=>{
+   const style=Object.fromEntries(Object.entries(aiTypeFields).filter(([,input])=>input.value!=='').map(([key,input])=>[key,input.valueAsNumber]));
+   applyAiEdit({type:'element-style',sectionId:aiSectionSelect.value,elementIndex:Number(aiElementSelect.value),style});
+ });
+ aiEditPanel.append(aiApplyType);
  function syncAiStyleFields(){
    const style=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.style || {};
    for(const [key,value] of Object.entries({background:'#ffffff',foreground:'#111111',gap:24,padding:48})) aiStyleFields[key].value=style[key]??value;
  }
- aiSectionSelect.addEventListener('change',syncAiStyleFields);
+ aiSectionSelect.addEventListener('change',()=>{syncAiStyleFields();refreshAiElements();});
  aiApplyStyle.addEventListener('click',()=>{
    const style=Object.fromEntries(Object.entries(aiStyleFields).map(([key,input])=>[key,input.type==='number'?input.valueAsNumber:input.value]));
    applyAiEdit({type:'section-style',sectionId:aiSectionSelect.value,style});
@@ -4645,6 +4673,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    aiSectionSelect.replaceChildren(...aiDraft.composition.sections.map(s=>new Option(s.purpose,s.id)));
    aiSectionSelect.value=selected || aiDraft.composition.sections[0].id;
    syncAiStyleFields();
+   refreshAiElements();
  }
  async function moveAiSection(delta) {
    if(!aiDraft) return;
