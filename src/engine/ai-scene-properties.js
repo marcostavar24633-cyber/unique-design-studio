@@ -23,7 +23,7 @@ export function createPropertyControlModel(input,index){
    {key:'color',label:'Color',type:'color'},
    {key:'roughness',label:'Roughness',type:'number',min:0,max:1,step:.05},
    {key:'metalness',label:'Metalness',type:'number',min:0,max:1,step:.05},
-   {key:'geometry',label:'Geometry',type:'select',options:['box','sphere','torus','cone']}
+   {key:'geometry',label:'Geometry',type:'select',options:['box','sphere','torus','cone','cylinder','octahedron']}
   ]
  };
 }
