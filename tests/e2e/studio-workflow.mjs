@@ -293,6 +293,19 @@ try {
   check(!await page.evaluate(() => document.body.classList.contains('dashboard-mode')), '«Открыть редактор» не открыл рабочую область');
   await page.click('#dashboard-back');
 
+  await page.click('#dash-projects [data-star]');
+  check(await page.locator('#dash-projects [data-star]').getAttribute('aria-pressed') === 'true', 'проект не отмечен избранным');
+  await page.click('#library-stars');
+  await page.selectOption('#library-order','name');
+  await page.click('#dash-projects [data-peek]');
+  const frame = page.frameLocator('#library-preview iframe');
+  await frame.locator('body').waitFor();
+  check(await frame.locator('script').count() === 0, 'просмотр содержит скрипты');
+  await page.click('#library-phone');
+  check((await page.locator('#library-preview iframe').boundingBox()).width <= 390, 'не включена мобильная ширина');
+  const [backup] = await Promise.all([page.waitForEvent('download'),page.click('#library-json')]);
+  check(JSON.parse(readFileSync(await backup.path(),'utf8')).brand === 'LUMEN E2E', 'скачан другой проект');
+  await page.keyboard.press('Escape');
   await page.click('#ws-list');
   check(await page.locator('#dash-projects.ws-rows').count() === 1, 'не включён список проектов');
   await page.keyboard.press('Control+k');
@@ -313,6 +326,7 @@ try {
   // Перезагрузка должна восстановить проект и реестр из localStorage.
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForFunction(() => document.querySelector('#dash-project-count').textContent === '1');
+  check(await page.locator('#dash-projects [data-star]').getAttribute('aria-pressed') === 'true', 'избранное потеряно при перезагрузке');
   check((await page.textContent('#dash-projects')).includes('LUMEN E2E'), 'проект или реестр потерян после перезагрузки');
 
   // Повторное открытие записи должно вернуть рабочую область с тем же проектом.
