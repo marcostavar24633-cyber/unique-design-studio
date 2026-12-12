@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T00:31:07.626Z
+Время обновления: 2026-12-12T00:31:57.960Z
 Ветка: main
-Последний commit: 663927e164b54161718e7398548881e5ae64a7d3
-Дата коммита: 2026-12-12T04:30:55+04:00
-Сообщение: feat: integrate published release CI lookup (#298)
+Последний commit: 3008094a6942b14f52c6aaa6cbfd8fc3d435fdec
+Дата коммита: 2026-12-12T04:31:43+04:00
+Сообщение: fix: detect image replacement and case changes in history (#299)
 
 Последние коммиты:
+- 3008094 · 2026-12-12 · fix: detect image replacement and case changes in history (#299)
+- 4c73245 · 2026-12-12 · docs: refresh project handoff
 - 663927e · 2026-12-12 · feat: integrate published release CI lookup (#298)
 - 0f6ad84 · 2026-12-12 · docs: refresh project handoff
 - fdf255e · 2026-12-12 · feat: classify published release against exact CI (#297)
 - 15ede77 · 2026-12-12 · docs: refresh project handoff
 - 4ef8444 · 2026-12-12 · feat: observe published release in health monitor (#296)
 - 9ca80aa · 2026-12-12 · docs: refresh project handoff
-- 935b533 · 2026-12-12 · feat: publish static build release provenance (#295)
-- 22f2c08 · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
