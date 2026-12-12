@@ -9,6 +9,10 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 execFileSync(process.execPath,['scripts/build.mjs'],{cwd:root,stdio:'inherit'});
 const dist=resolve(root,'dist');
 const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml'};
+const manifest = readFileSync(resolve(dist,'studio/pwa-assets.js'),'utf8');
+const worker = readFileSync(resolve(dist,'studio/sw.js'),'utf8');
+assert.ok(worker.includes(manifest));
+let previous = true;
 let originUnavailable=false;
 const server=createServer((req,res)=>{
  if (originUnavailable) { res.destroy(); return; }
@@ -17,6 +21,14 @@ const server=createServer((req,res)=>{
   if(pathname.endsWith('/'))pathname+='index.html';
   const file=resolve(dist,'.'+pathname);
   if(!file.startsWith(dist+sep)||!statSync(file).isFile())throw Error('not found');
+  if (previous && pathname === '/studio/sw.js') {
+    res.writeHead(200,{'Content-Type':'text/javascript'});
+    return res.end(worker.replace(manifest,"importScripts('./pwa-assets.js');"));
+  }
+  if (previous && pathname === '/studio/pwa-assets.js') {
+    res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'max-age=86400'});
+    return res.end(manifest.replace(/"([a-f0-9]{24})"/,'"previous"'));
+  }
   res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream'});res.end(readFileSync(file));
  }catch{res.writeHead(404);res.end();}
 });
@@ -59,6 +71,16 @@ try{
  originUnavailable=false;
  await page.evaluate(() => window.dispatchEvent(new Event('online')));
  await page.locator('#network-offline').waitFor({state:'hidden'});
+ assert.ok(await page.evaluate(async () => (await caches.keys()).includes('uds-shell-previous')));
+ previous = false;
+ await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
+ await page.waitForSelector('#pwa-update',{state:'attached'});
+ await page.close();
+ const reopened = await context.newPage();
+ await reopened.goto(base+'/studio/');
+ await reopened.waitForFunction(async () => !(await caches.keys()).includes('uds-shell-previous'));
+ await reopened.waitForFunction(()=>document.querySelector('#form [data-path="brand"]')?.value==='OFFLINE E2E');
+ assert.equal(await reopened.locator('#dashboard').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(13, 20, 22)');
  await context.close();
  console.log('PWA offline reload and local project restoration passed');
 }finally{await browser?.close();server.close();}
