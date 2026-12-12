@@ -4598,3 +4598,32 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
   if (r.right > innerWidth - 8) { menu.style.left = 'auto'; menu.style.right = '0'; }
   else if (r.left < 8) { menu.style.left = '0'; menu.style.right = 'auto'; }
 });
+
+ // Experimental AI preview is isolated from the editable/publishable project.
+ const aiPreviewButton=document.createElement('button');
+ aiPreviewButton.type='button';
+ aiPreviewButton.textContent='ИИ: индивидуальная композиция (предпросмотр)';
+ const aiPreviewStatus=document.createElement('p');
+ aiPreviewStatus.setAttribute('role','status');
+ const aiPreviewFrame=document.createElement('iframe');
+ aiPreviewFrame.title='Экспериментальная ИИ-композиция';
+ aiPreviewFrame.setAttribute('sandbox','');
+ aiPreviewFrame.style.cssText='width:100%;height:420px;border:1px solid #888';
+ aiPreviewFrame.hidden=true;
+ $('#auto-endpoint')?.closest('.field')?.append(aiPreviewButton,aiPreviewStatus,aiPreviewFrame);
+ aiPreviewButton.addEventListener('click',async()=>{
+   const endpoint=($('#auto-endpoint')?.value || getDefaultAiEndpoint()).trim();
+   if (!endpoint) {aiPreviewStatus.textContent='Укажите адрес AI-сервера';return;}
+   aiPreviewButton.disabled=true;
+   aiPreviewFrame.hidden=true;
+   aiPreviewStatus.textContent='ИИ проектирует композицию…';
+   try {
+     const {generateAiPreview}=await import('../src/engine/index.js');
+     const preview=await generateAiPreview(state.raw,{endpoint,signal:AbortSignal.timeout(180000)});
+     if(preview.source!=='ai'){aiPreviewStatus.textContent='ИИ-композиция недоступна. Основной проект не изменён.';return;}
+     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+preview.css+'</style>'+preview.html+'</html>';
+     aiPreviewFrame.hidden=false;
+     aiPreviewStatus.textContent='ИИ-композиция готова. Это отдельный экспериментальный предпросмотр.';
+   } catch {aiPreviewStatus.textContent='Не удалось создать ИИ-композицию.';}
+   finally {aiPreviewButton.disabled=false;}
+ });
