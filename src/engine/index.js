@@ -2,6 +2,7 @@
 import { buildConcept, registryEntry, upsertRegistry } from './concept.js';
 import { renderSite } from './render.js';
 import { auditSite } from './audit.js';
+import { qualityReport } from './quality.js';
 import { exportProject, normalizeProject } from './project.js';
 
 export { applyManualOrder, buildConcept, buildBrandPalette, buildPalette, detectNiche, fingerprintOf, registryEntry, similarity, upsertRegistry } from './concept.js';
@@ -52,3 +53,26 @@ export { TYPE_STYLES, TYPE_STYLE_IDS, SECTION_LAYOUTS, SECTION_LAYOUT_IDS, TEXT_
 export { directScene } from './cinematic/scene-director.js';
 export { SCENE_PROFILES } from './cinematic/scene-profiles.js';
 export { ART_DIRECTION_PRESETS, ART_DIRECTION_PRESET_IDS, applyArtDirectionPreset, validateArtDirectionPresets } from './art-direction-presets.js';
+
+/** Compare a bounded set of design alternatives without mutating the source or registry. */
+export function rankDesignVariants(input, options = {}) {
+  const settings = options && typeof options === 'object' ? options : {};
+  const source = exportProject(normalizeProject(input));
+  const baseVariant = Number(source.designVariant);
+  const start = Number.isFinite(baseVariant) ? Math.max(0, Math.min(999996, Math.trunc(baseVariant))) : 0;
+  const count = Number.isInteger(settings.count) ? Math.max(1, Math.min(5, settings.count)) : 3;
+  const variants = [];
+  for (let offset = 0; offset < count; offset++) {
+    const variant = start + offset;
+    const generated = generate({ ...source, designVariant: variant }, settings);
+    const quality = qualityReport(generated);
+    const compared = generated.concept.uniquenessCheck?.comparedWith;
+    const similarity = (Array.isArray(compared) ? compared : []).reduce((max, entry) => Number.isFinite(entry?.similarity) ? Math.max(max, entry.similarity) : max, 0);
+    variants.push({ variant, generated, quality, similarity });
+  }
+  variants.sort((a, b) => a.quality.counts.critical - b.quality.counts.critical
+    || a.quality.counts.high - b.quality.counts.high
+    || b.quality.score - a.quality.score
+    || a.similarity - b.similarity || a.variant - b.variant);
+  return { recommended: variants[0], variants };
+}
