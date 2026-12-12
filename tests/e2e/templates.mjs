@@ -245,10 +245,21 @@ try {
   check(errors.length === 0, `ошибки скрипта: ${errors.join('; ')}`);
   // --- Генератор студии использует сохранённые профили ---
   await page.evaluate(() => { const k = 'uds:template-library:v1'; const items = JSON.parse(localStorage.getItem(k)); for (const t of items) if (t.profile.blocks.length) { t.category = 'Услуги и бизнес'; t.business = 'мебель на заказ'; } localStorage.setItem(k, JSON.stringify(items)); });
+  await page.evaluate(() => localStorage.setItem('uds:use-library','auto'));
   await page.goto(`${base}/studio/index.html`);
+  check(await page.inputValue('#auto-library') === 'off', 'старый авторежим подключил библиотеку');
+  await page.locator('#auto-library').evaluate(el => { el.value = 'auto'; el.dispatchEvent(new Event('change')); });
+  await page.fill('#qs-niche','мебель на заказ');
+  await page.click('#quick-start [type="submit"]');
+  await page.waitForFunction(()=>document.querySelector('#auto-status').textContent.includes('Собственная генерация'));
+  check(await page.inputValue('#auto-library')==='off','быстрый старт унаследовал источник');
+  check(!(await page.textContent('#view-concept')).includes('Чем проект отличается'),'быстрый старт применил профиль');
+  await page.reload();
   await page.evaluate(() => document.querySelector('.dash-nav [data-dash=create]').click());
   const shell = await page.evaluate(() => ({ dash: getComputedStyle(document.querySelector('#dashboard')).display, h: document.querySelector('.layout').getBoundingClientRect().height }));
   check(shell.dash === 'none' && shell.h > 400, `рабочая область генератора не открывается (панель: ${shell.dash}, высота: ${Math.round(shell.h)})`);
+  check(await page.inputValue('#auto-library')==='off','профиль включён без выбора');
+  await page.selectOption('#auto-library','auto');
   check((await page.textContent('#auto-library-h')).includes('Заполненных профилей: 1'), 'автопилот не видит профили библиотеки');
   // Контакты для заявок — во вкладке «Свои настройки», ниша и запуск — во вкладке «AI-генерация».
   await page.click('#ptab-own'); await page.fill('#auto-email', 'hello@example.com');
@@ -277,7 +288,7 @@ try {
   await page.click('#tab-concept');
   await page.click('#drop-references');
   check(!(await page.textContent('#view-concept')).includes('Чем проект отличается'), 'профили не убираются из проекта');
-  await page.selectOption('#auto-library', 'off');
+  check(await page.inputValue('#auto-library')==='off','выбор библиотеки сохранился на следующий запуск');
   await page.click('#auto-go');
   await page.waitForFunction(() => !document.querySelector('#auto-go').disabled);
   check(!(await page.textContent('#auto-status')).includes('Учтены профили'), 'режим «не использовать» всё равно применил библиотеку');
