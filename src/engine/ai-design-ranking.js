@@ -12,7 +12,7 @@ export async function rankAiDesigns(brief,{request,signal,count=2}={}){
  const candidates=[],failures=[],seen=new Set();
  const limit=Number.isInteger(count)?Math.max(1,Math.min(3,count)):2;
  for(let i=0;i<limit&&!signal?.aborted;i++){
-  const result=await generateAiDesign({...brief,variantInstruction:'Create a distinct original composition, variant '+(i+1)+'. Avoid these previous layout signatures: '+JSON.stringify([...seen])},{request,signal});
+  const result=await generateAiDesign({...brief,variantInstruction:'Create a distinct original composition, variant '+(i+1)+'. Change section geometry, grid placement and mobile hierarchy rather than only wording or colors. Avoid these previous layout signatures: '+JSON.stringify([...seen])},{request,signal});
   if(result.source!=='ai'){failures.push({variant:i+1,stage:result.stage});continue;}
   const key=layoutSignature(result.composition);
   const duplicate=seen.has(key);seen.add(key);
@@ -21,6 +21,6 @@ export async function rankAiDesigns(brief,{request,signal,count=2}={}){
   candidates.push({variant:i+1,design:result,review,duplicate,similarity});
  }
  const severity=(c,s)=>c.review.issues.filter(i=>i.severity===s).length;
- candidates.sort((a,b)=>severity(a,'critical')-severity(b,'critical')||severity(a,'high')-severity(b,'high')||Number(a.duplicate)-Number(b.duplicate)||b.review.score-a.review.score||a.variant-b.variant);
+ candidates.sort((a,b)=>severity(a,'critical')-severity(b,'critical')||severity(a,'high')-severity(b,'high')||Number(a.duplicate)-Number(b.duplicate)||b.review.score-a.review.score||a.similarity-b.similarity||a.variant-b.variant);
  return {source:signal?.aborted?'cancelled':candidates.length?'ai':'unavailable',recommended:signal?.aborted?null:candidates.find(c=>!severity(c,'critical'))??null,candidates,failures,method:'structural'};
 }
