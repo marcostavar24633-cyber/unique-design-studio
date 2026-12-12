@@ -55,12 +55,12 @@ export function directions(input, niche = '') {
 
 export function photoWarnings(width, height, boxWidth, style) {
   const warnings = [];
-  if (!width || !height) return ['файл не удалось прочитать'];
+  if (!width || !height) return [{message:'файл не удалось прочитать'}];
   const [x,y] = style.imageRatio?.split('/').map(Number) || [width,height];
   const crop = (width/height)/(x/y);
   const cover = style.imageFit !== 'contain';
-  if (cover && Math.min(crop,1/crop) < 0.6) warnings.push('обрежется более 40% кадра');
+  if (cover && Math.min(crop,1/crop) < 0.6) warnings.push({message:'обрежется более 40% кадра',cropFix:{imageFit:'contain'}});
   if ((cover ? Math.max : Math.min)(boxWidth/width, boxWidth*y/x/height) > 1.01)
-    warnings.push('недостаточно пикселей для этого размера');
+    warnings.push({message:'недостаточно пикселей для этого размера'});
   return warnings;
 }

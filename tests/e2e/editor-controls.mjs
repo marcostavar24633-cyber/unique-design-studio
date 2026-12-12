@@ -615,8 +615,15 @@ try {
     canvas.width = 80;
     canvas.height = 10;
     const elements = [{role:'image',contentKey:'photo',row:1,column:1,span:12,mobileOrder:1,style:{imageRatio:'1/1'}}];
-    return inspectLayout({composition:{sections:[{id:'image',purpose:'Фото',elements}]},
-      content:{photo:{src:canvas.toDataURL(),alt:''}}});
+    const draft = {composition:{sections:[{id:'image',purpose:'Фото',elements}]},
+      content:{photo:{src:canvas.toDataURL(),alt:''}}};
+    const {compareDirections} = await import('/studio/ai-ranking.js');
+    const [review] = await compareDirections(draft,[{composition:draft.composition}],()=>true);
+    if (review.before !== 9 || review.issues.length !== 5 ||
+        review.candidate.composition.sections[0].elements[0].style.imageFit !== 'contain') {
+      throw new Error('Photo correction was not measured before and after');
+    }
+    return inspectLayout(draft);
   });
   check(photoReview.filter(i=>i.code==='photo').length===8,'Missing crop or resolution warning');
   check(photoReview.filter(i=>i.code==='alt').length===1,'Missing image description warning');
@@ -624,7 +631,11 @@ try {
   await page.getByRole('button',{name:'Сравнить 3 варианта дизайна'}).click();
   const options = page.locator('.ai-directions article');
   await options.nth(2).waitFor();
-  check(await options.first().locator('iframe').evaluate(f=>Math.abs(f.getBoundingClientRect().width-f.parentElement.clientWidth)<2),'Thumbnail does not fit card');
+  const firstCard = options.first();
+  check(await firstCard.locator('canvas').getAttribute('width')==='1280','Desktop snapshot missing');
+  await firstCard.getByText('Показать на телефоне').click();
+  check(await firstCard.locator('canvas').getAttribute('width')==='390','Mobile snapshot missing');
+  check(await firstCard.locator('canvas').evaluate(canvas=>canvas.getBoundingClientRect().width <= canvas.parentElement.clientWidth+1),'Snapshot too wide');
   check(await options.count() === 3,'Expected three directions');
   check(await aiFrame.getAttribute('srcdoc') === beforeDirections,'Comparison changed draft');
   await page.getByRole('button',{name:'Применить · Компактный'}).click();

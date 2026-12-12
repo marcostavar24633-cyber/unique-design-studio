@@ -11,7 +11,7 @@ export function renderDraft(draft) {
 }
 
 // All values come from the validated renderer. Never load a supplied HTML document.
-export async function inspectLayout(draft) {
+export async function inspectLayout(draft, measure) {
   const {html, css} = renderDraft(draft);
   const frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-same-origin');
@@ -45,15 +45,15 @@ export async function inspectLayout(draft) {
           const node = box.firstElementChild;
           const style = frame.contentWindow.getComputedStyle(node);
           const size = parseFloat(style.fontSize);
-          const add = (code, message, fix) => issues.push({
-            width, code, sectionId:id, elementIndex, message:element.contentKey + ' · ' + message, fix
+          const add = (code, message, fix, cropFix) => issues.push({
+            width, code, sectionId:id, elementIndex, message:element.contentKey + ' · ' + message, fix, cropFix
           });
           const mobile = width <= 700;
           if (element.role === 'image') {
             if (width === widths[0] && !node.alt.trim()) add('alt','проверьте, нужно ли описание изображения');
             if (/^data:image\/(png|jpe?g|webp|gif|avif)[;,]/i.test(node.getAttribute('src'))) {
               const warnings = photoWarnings(node.naturalWidth,node.naturalHeight,node.getBoundingClientRect().width,element.style);
-              for (const warning of warnings) add('photo',warning);
+              for (const {message,cropFix} of warnings) add('photo',message,undefined,cropFix);
             }
           }
           if (['text','list'].includes(element.role) && parseFloat(style.lineHeight) < size * 1.3) {
@@ -75,6 +75,7 @@ export async function inspectLayout(draft) {
           if (box.scrollWidth > box.clientWidth + 1) add('clip', 'содержимое выходит за границы');
         });
       });
+      if (measure) await measure(doc,width);
     }
     return issues;
   } finally {
@@ -94,7 +95,7 @@ export function correctTypography(input, issues) {
 }
 
 export function improvesLayout(before, after) {
-  const key = i => JSON.stringify([i.width, i.sectionId, i.elementIndex, i.code]);
+  const key = i => JSON.stringify([i.width, i.sectionId, i.elementIndex, i.code, i.code === 'photo' ? i.message : '']);
   const existing = new Set(before.map(key));
   return after.length < before.length && after.every(issue => existing.has(key(issue)));
 }

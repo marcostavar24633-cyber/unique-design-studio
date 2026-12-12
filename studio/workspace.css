@@ -275,3 +275,7 @@ body.dashboard-mode .toast {background:var(--sea-accent);color:var(--sea-on)}
 .ai-directions details {font-size:13px;overflow-wrap:anywhere;max-height:12rem;overflow:auto}
 .ai-directions summary {cursor:pointer;color:var(--sea-soft)}
 .ai-directions article button {align-self:end}
+.ai-directions article > div:has(canvas) {aspect-ratio:auto;align-self:start}
+.ai-directions canvas {display:block;width:100%;height:auto;max-height:440px;object-fit:contain}
+.ai-directions article strong {overflow-wrap:anywhere;color:var(--sea-soft)}
+.ai-directions > div {align-items:start}
