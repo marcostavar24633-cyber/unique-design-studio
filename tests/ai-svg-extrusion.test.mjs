@@ -10,3 +10,11 @@ test('polygon extrusion normalizes coordinates and centers geometry',()=>{
  assert.equal(createPolygonExtrusion(THREE,[[0,0],[1,1],[2,2]]),null);
  assert.equal(createPolygonExtrusion(THREE,[[0,0],[1,0],[1,1]],Infinity),null);
 });
+
+test('bevel is bounded and crossing contours are rejected',()=>{
+ const p=[[0,0],[100,0],[100,50],[0,50]];
+ const g=createPolygonExtrusion(THREE,p,.3,{bevel:.05});
+ assert.equal(g.options.bevelEnabled,true);assert.equal(g.options.bevelSegments,3);
+ assert.equal(createPolygonExtrusion(THREE,p,.1,{bevel:.08}),null);
+ assert.equal(createPolygonExtrusion(THREE,[[0,0],[3,3],[0,3],[2,0]]),null);
+});
