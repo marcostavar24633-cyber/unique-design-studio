@@ -40,12 +40,20 @@ export function validateAiComposition(input) {
     if (!style) { errors.push('section '+i+': invalid style'); continue; }
     ids.add(s.id);
     const elements = [];
+    const occupied = new Set();
+    const mobileOrders = new Set();
     for (const [j,e] of s.elements.entries()) {
       if (!e || !ROLES.has(e.role) || typeof e.contentKey !== 'string' || !/^[a-zA-Z0-9_.-]{1,100}$/.test(e.contentKey) || !integer(e.column,1,12) || !integer(e.span,1,12) || e.column+e.span>13 || !integer(e.row,1,16) || !integer(e.mobileOrder,1,16)) {
         errors.push('section '+i+' element '+j+': invalid placement'); continue;
       }
       const style = elementStyle(e.style);
       if (!style) { errors.push('section '+i+' element '+j+': invalid typography'); continue; }
+      const cells=Array.from({length:e.span},(_,k)=>e.row+':'+(e.column+k));
+      if(cells.some(cell=>occupied.has(cell)) || mobileOrders.has(e.mobileOrder)){
+        errors.push('section '+i+' element '+j+': overlapping grid or duplicate mobile order');continue;
+      }
+      cells.forEach(cell=>occupied.add(cell));
+      mobileOrders.add(e.mobileOrder);
       elements.push({style,role:e.role,contentKey:e.contentKey,column:e.column,span:e.span,row:e.row,mobileOrder:e.mobileOrder});
     }
     sections.push({id:s.id,purpose:s.purpose.trim(),style,elements});
@@ -57,7 +65,7 @@ export function buildAiCompositionPrompt(brief) {
     'Design an original website composition from the supplied brief, not a named template.',
     'Return JSON only: {sections:[{id,purpose,elements:[{role,contentKey,column,span,row,mobileOrder}]}]}.',
     'Use 1–20 sections and 1–16 elements per section. Roles: heading,text,image,action,list,metric.',
-    'Desktop uses 12 columns; column and span are integers, column+span <= 13. Row and mobileOrder are integers 1–16.',
+    'Desktop uses 12 columns; column and span are integers, column+span <= 13. Row and mobileOrder are integers 1–16. Grid cells must not overlap and mobileOrder must be unique within each section.',
     'Each section may define style: background and foreground as six-digit hex colors, gap 8–64, padding 16–128, radius 0–48 (pixels). Choose readable contrasting colors.',
     'Each element may define style: fontSize 12–112 px, fontWeight 100–900, lineHeight 100–200 percent, letterSpacing -4–12 px, align start/center/end. Use typography to establish hierarchy.',
     'Use only content keys from the brief. Include every key in requiredKeys at least once. Do not invent business facts, URLs, HTML or CSS.',
