@@ -59,7 +59,7 @@ async function startViewport(){
   if(closed)return;
   viewport.replaceChildren();
   renderer=mountInteractiveScene(viewport,session.snapshot().scene,{
-   THREE,OrbitControls,
+   THREE,OrbitControls,lightingProfile:$('lighting-profile').value,
    onSelect:index=>{if(index!==null)choose(index);},
    onSceneChange:change=>{if(change.index!==undefined){session.select(change.index);session.update({position:change.position});}}
   });
@@ -68,6 +68,7 @@ async function startViewport(){
   hint.textContent=interactiveHint;
  }catch{if(!closed)showFallback();}
 }
+$('lighting-profile').addEventListener('change',e=>renderer?.setLightingProfile(e.target.value));
 $('object').addEventListener('change',e=>choose(e.target.value));
 $('add-object').addEventListener('click',()=>{session.addObject();});
 $('remove-object').addEventListener('click',()=>{session.removeSelectedObject();});
