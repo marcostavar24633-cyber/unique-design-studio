@@ -582,6 +582,7 @@ try {
     if(route.request().method()==='OPTIONS') return route.fulfill({status:204,headers});
     const body=route.request().postDataJSON();
     const elements=body.brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1}));
+    elements.find(e=>e.role==='heading').style={mobileFontSize:64,fontSize:48,lineHeight:120};
     return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({composition:{sections:[{id:'intro',purpose:'Intro',elements}]}})});
   });
   await page.getByRole('button',{name:'ИИ: индивидуальная композиция (предпросмотр)'}).click();
@@ -598,11 +599,22 @@ try {
   await page.getByText('Композиция обновлена. Основной проект не изменён.',{exact:true}).waitFor();
   check((await aiFrame.getAttribute('srcdoc')).includes('#eeeeee'),'AI editor did not apply background');
   check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'AI editor modified main project');
+  const repairType = page.getByRole('button',{name:'Исправить типографику',exact:true});
+  await repairType.click({timeout:8000});
+  const undoType = page.getByRole('button',{name:'Отменить исправление',exact:true});
+  await undoType.waitFor({timeout:8000});
+  check((await aiFrame.getAttribute('srcdoc')).includes('--ai-mobile-size:28px'),'Mobile correction missing');
+  await undoType.click();
+  check((await aiFrame.getAttribute('srcdoc')).includes('--ai-mobile-size:64px'),'Undo lost original typography');
+  await repairType.click();
+  await undoType.waitFor();
+  check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'Review changed main project');
   const [aiDownload] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button',{name:'Скачать ИИ-сайт (HTML)',exact:true}).click()
   ]);
   const aiHtml = readFileSync(await aiDownload.path(),'utf8');
+  check(aiHtml.includes('--ai-mobile-size:28px') && aiHtml.includes('--ai-font:48px'),'Export lost responsive typography');
   check(aiHtml.includes('<title>Версия после изменений E2E</title>') && aiHtml.includes('#eeeeee'), 'AI HTML lost title or edited style');
   await page.unroute('https://example.test/api/generate-landing');
   await page.click('#ptab-editor');

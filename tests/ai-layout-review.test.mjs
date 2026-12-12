@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {correctTypography, improvesLayout, renderDraft} from '../studio/ai-layout-review.js';
+const composition={sections:[{id:'intro',purpose:'Offer',elements:[
+  {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{fontSize:64,mobileFontSize:56,lineHeight:120}}
+]}]};
+const issue={sectionId:'intro',elementIndex:0,width:320,code:'heading',fix:{mobileFontSize:28}};
+test('responsive repair preserves the desktop size and original draft',()=>{
+  const edited=correctTypography(composition,[issue]);
+  assert.equal(composition.sections[0].elements[0].style.mobileFontSize,56);
+  assert.deepEqual(edited.sections[0].elements[0].style,{fontSize:64,mobileFontSize:28,lineHeight:120});
+  const {html}=renderDraft({composition:edited,content:{title:'Offer'}});
+  assert.match(html,/line-height:1\.2;/);
+  assert.match(html,/--ai-mobile-size:28px/);
+});
+test('a fix must reduce findings without introducing a different regression',()=>{
+  const before=[issue,{...issue,width:390}];
+  assert.ok(improvesLayout(before,[issue]));
+  assert.ok(!improvesLayout(before,before));
+  assert.ok(!improvesLayout(before,[{...issue,code:'clip'}]));
+  assert.ok(!improvesLayout(before,[{...issue,width:768}]));
+});

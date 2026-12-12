@@ -1,0 +1,89 @@
+import { validateAiComposition } from '../src/engine/ai-composition.js';
+import { renderAiComposition } from '../src/engine/ai-composition-render.js';
+import { renderEnrichment } from '../src/engine/ai-enrichment-render.js';
+
+export const widths = [320, 390, 768, 1280];
+
+export function renderDraft(draft) {
+  const base = renderAiComposition(draft.composition, draft.content);
+  return draft.assets ? renderEnrichment(base, draft.composition, draft.assets) : base;
+}
+
+// All values come from the validated renderer. Never load a supplied HTML document.
+export async function inspectLayout(draft) {
+  const {html, css} = renderDraft(draft);
+  const frame = document.createElement('iframe');
+  frame.setAttribute('sandbox', 'allow-same-origin');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  frame.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;border:0;height:800px;max-width:none';
+  const issues = [];
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Layout timeout')), 5000);
+      frame.onload = () => { clearTimeout(timer); resolve(); };
+      frame.srcdoc = `<!doctype html><html lang="ru"><meta charset="utf-8">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+        <style>body{margin:0}${css}*{animation:none!important}</style><body>${html}</body></html>`;
+      document.body.append(frame);
+    });
+    const doc = frame.contentDocument;
+    const sections = [...doc.querySelectorAll('.ai-section')];
+    if (sections.length !== draft.composition.sections.length) throw new Error('Invalid layout');
+    for (const width of widths) {
+      frame.style.width = width + 'px';
+      frame.getBoundingClientRect();
+      if (doc.documentElement.clientWidth !== width) throw new Error('Unexpected viewport');
+      if (doc.documentElement.scrollWidth > width + 1) {
+        issues.push({width, code:'overflow', message:'Страница шире экрана'});
+      }
+      sections.forEach((section, index) => {
+        const {id, elements} = draft.composition.sections[index];
+        section.querySelectorAll('.ai-element').forEach((box, elementIndex) => {
+          const element = elements[elementIndex];
+          const node = box.firstElementChild;
+          const style = frame.contentWindow.getComputedStyle(node);
+          const size = parseFloat(style.fontSize);
+          const add = (code, message, fix) => issues.push({
+            width, code, sectionId:id, elementIndex, message:element.contentKey + ' · ' + message, fix
+          });
+          const mobile = width <= 700;
+          if (['text','list','action'].includes(element.role) && size < 16) {
+            add('small', 'шрифт ' + size + ' px', mobile ? {mobileFontSize:16} : {fontSize:16});
+          }
+          if (element.role === 'heading' && mobile && size > 28) {
+            const range = doc.createRange();
+            range.selectNodeContents(node);
+            // Four lines can already occupy half a 568px phone screen.
+            const lines = new Set([...range.getClientRects()].map(r => Math.round(r.top))).size;
+            if (lines > 4 || (lines >= 4 && node.getBoundingClientRect().height > 284)) add('heading', 'слишком высокий заголовок (' + lines + ' стр.)', {mobileFontSize:28});
+          }
+          if (element.role === 'action' && node.getBoundingClientRect().width < 44) {
+            add('target', 'ссылка уже 44 px');
+          }
+          if (box.scrollWidth > box.clientWidth + 1) add('clip', 'содержимое выходит за границы');
+        });
+      });
+    }
+    return issues;
+  } finally {
+    frame.remove();
+  }
+}
+
+export function correctTypography(input, issues) {
+  const checked = validateAiComposition(input);
+  if (!checked.valid) throw new Error('Invalid composition');
+  for (const {sectionId, elementIndex, fix} of issues) {
+    if (!fix) continue;
+    const section = checked.composition.sections.find(s => s.id === sectionId);
+    Object.assign(section.elements[elementIndex].style, fix);
+  }
+  return checked.composition;
+}
+
+export function improvesLayout(before, after) {
+  const key = i => JSON.stringify([i.width, i.sectionId, i.elementIndex, i.code]);
+  const existing = new Set(before.map(key));
+  return after.length < before.length && after.every(issue => existing.has(key(issue)));
+}
