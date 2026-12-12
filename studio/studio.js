@@ -4612,6 +4612,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    const wrapper=document.createElement('label');wrapper.append(input,document.createTextNode(' '+label));
    return {input,wrapper};
  });
+ for(const option of aiAssetOptions) option.input.addEventListener('change',()=>{if(option.input.checked)aiPipelineToggle.checked=true;});
  const aiPreviewStatus=document.createElement('p');
  aiPreviewStatus.setAttribute('role','status');
  const aiPreviewFrame=document.createElement('iframe');
@@ -4668,7 +4669,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiEditPanel.append(aiApplyPlacement);
  function syncAiElementFields(){
    const element=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.elements[Number(aiElementSelect.value)];
-   for(const [key,input] of Object.entries(aiTypeFields)) input.value=element?.style[key]??'';
+   for(const [key,input] of Object.entries(aiTypeFields)) input.value=element?.style?.[key]??'';
    for(const [key,input] of Object.entries(aiPlacementFields)) input.value=element?.[key]??'';
  }
  function refreshAiElements(){
@@ -4739,7 +4740,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      const rendered=saved.assets?(await import('../src/engine/ai-enrichment-render.js')).renderEnrichment(base,checked.composition,saved.assets):base;
      if(result.project.id!==projectId || aiPreviewButton.disabled) return;
      aiDraft={projectId,composition:checked.composition,content:saved.content,assets:saved.assets};
-     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+rendered.css+'</style>'+rendered.html+'</html>';
+     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+rendered.html+'</html>';
      refreshAiSectionSelect(); aiEditPanel.hidden=false; aiPreviewFrame.hidden=false;
      aiPreviewStatus.textContent='Сохранённая ИИ-композиция восстановлена.';
    } catch {aiPreviewStatus.textContent='Не удалось восстановить сохранённую композицию.';}
@@ -4769,7 +4770,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      const rendered=draft.assets?(await import('../src/engine/ai-enrichment-render.js')).renderEnrichment(base,edited.composition,draft.assets):base;
      if(aiDraft!==draft || result.project.id!==draft.projectId)return;
      aiDraft={...draft,composition:edited.composition};
-     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+rendered.css+'</style>'+rendered.html+'</html>';
+     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+rendered.html+'</html>';
      refreshAiSectionSelect(id);
      if(Number.isInteger(operation.elementIndex)){aiElementSelect.value=String(operation.elementIndex);syncAiElementFields();}
      aiPreviewStatus.textContent='Композиция обновлена. Основной проект не изменён.';
@@ -4791,7 +4792,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      const preview=await generateAiPreview(state.raw,{endpoint,pipeline:aiPipelineToggle.checked,svg:aiAssetOptions[0].input.checked,motion:aiAssetOptions[1].input.checked,scene:aiAssetOptions[2].input.checked,compare:aiAssetOptions[3].input.checked,refine:aiAssetOptions[4].input.checked,signal:AbortSignal.timeout(180000)});
      if(result.project.id!==projectId)return;
      if(preview.source!=='ai'){aiPreviewStatus.textContent='ИИ-композиция недоступна. Основной проект не изменён.';return;}
-     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+preview.css+'</style>'+preview.html+'</html>';
+     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+preview.css+'</style>'+preview.html+'</html>';
      aiPreviewFrame.hidden=false;
      aiDraft={projectId,composition:preview.composition,content:preview.content,assets:preview.assets};
      refreshAiSectionSelect();aiEditPanel.hidden=false;
