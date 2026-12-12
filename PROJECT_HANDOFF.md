@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T12:59:20.572Z
+Время обновления: 2026-12-12T14:36:34.720Z
 Ветка: main
-Последний commit: 45eab83358520784a32747354718df5ada082152
-Дата коммита: 2026-12-12T16:59:08+04:00
-Сообщение: Bounded SVG polygon to 3D extrusion foundation (#384)
+Последний commit: ea50a56c649fc97e391639c59ab271963a71cdac
+Дата коммита: 2026-12-12T18:36:19+04:00
+Сообщение: Generate safe sitemap.xml and robots.txt artifacts (#388)
 
 Последние коммиты:
+- ea50a56 · 2026-12-12 · Generate safe sitemap.xml and robots.txt artifacts (#388)
+- 8afb91b · 2026-12-12 · docs: refresh project handoff
 - 45eab83 · 2026-12-12 · Bounded SVG polygon to 3D extrusion foundation (#384)
 - 35441b0 · 2026-12-12 · docs: refresh project handoff
 - c5dc80c · 2026-12-12 · Connect optional bloom to interactive renderer (#383)
 - 9ecd674 · 2026-12-12 · Integrate graphics director on cinematic engine main (#382)
 - e962620 · 2026-12-12 · docs: refresh project handoff
 - fed0785 · 2026-12-12 · Optional bounded bloom postprocessing foundation (#380)
-- 64dc935 · 2026-12-12 · docs: refresh project handoff
-- 4cb3282 · 2026-12-12 · Consolidate physical materials and reflection environment (#379)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
