@@ -105,12 +105,14 @@ export async function generateAiPreview(input, options = {}) {
       const design=payload.design;
       if(design?.source!=='ai')throw new Error('AI pipeline unavailable');
       const checked=await generateAiComposition(modelBrief,{request:async()=>design.composition});
-      result={...checked,direction:design.direction,architecture:design.architecture,warnings:design.warnings,usage:payload.usage};
+      result={...checked,direction:design.direction,architecture:design.architecture,warnings:design.warnings,assets:design.assets,usage:payload.usage};
     }catch{result={source:'unavailable',fallbackReason:'AI pipeline failed'};}
   }else result=await generateAiComposition(modelBrief,{request});
   if (result.source === 'ai') {
     try {
-      return {...result,...renderAiComposition(result.composition,content),review:reviewAiComposition(result.composition,modelBrief),project};
+      const base=renderAiComposition(result.composition,content);
+      const rendered=result.assets?(await import('./ai-enrichment-render.js')).renderEnrichment(base,result.composition,result.assets):base;
+      return {...result,...rendered,warnings:[...(result.warnings??[]),...(rendered.warnings??[])],review:reviewAiComposition(result.composition,modelBrief),project};
     } catch {
       return {source:'library',fallbackReason:'AI rendering failed',generated:generate(input,options)};
     }
