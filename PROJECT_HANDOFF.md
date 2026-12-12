@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T11:07:53.434Z
+Время обновления: 2026-12-12T11:09:26.353Z
 Ветка: main
-Последний commit: c474aa2993ecc3f1e384964c91f81df50a028b17
-Дата коммита: 2026-12-12T15:07:40+04:00
-Сообщение: UDS-03: preserve newest emergency backup before flush (#356)
+Последний commit: 16c30308ae1f73635ff58b776c100f86252b4a04
+Дата коммита: 2026-12-12T15:09:07+04:00
+Сообщение: UDS-03: iOS PWA installation guidance (#355)
 
 Последние коммиты:
+- 16c3030 · 2026-12-12 · UDS-03: iOS PWA installation guidance (#355)
+- 60ea74b · 2026-12-12 · docs: refresh project handoff
 - c474aa2 · 2026-12-12 · UDS-03: preserve newest emergency backup before flush (#356)
 - 41d59dd · 2026-12-12 · docs: refresh project handoff
 - 9d87479 · 2026-12-12 · UDS-03: keep PWA shell revisions coherent during updates (#354)
 - 5eb3497 · 2026-12-12 · docs: refresh project handoff
 - 735be25 · 2026-12-12 · Merge pull request #353 from marcostavar24633-cyber/codex/uds-02-design
 - 3374405 · 2026-12-12 · Stop injecting demo sections and ship budgeted AI layout choices, visual review and per-slot images
-- c87face · 2026-12-12 · docs: refresh project handoff
-- 4f6b1c8 · 2026-12-12 · Merge pull request #352 from marcostavar24633-cyber/codex/uds-integration-audit
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
