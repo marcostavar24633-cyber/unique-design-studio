@@ -5,6 +5,8 @@ const review={scores:{originality:20,composition:15,business:15,typography:10,co
 test('verified reduced-motion compliance contributes motion points',()=>{
  const result=applyMotionAudit(review,{method:'computed-style',reducedMotionViolations:[]});
  assert.equal(result.scores.motion,5);assert.equal(result.score,100);assert.equal(result.motionVerified,true);
+ assert.equal(result.motionEvidenceScope,'reduced-motion-compliance');
+ assert.equal(result.motionQualityVerified,false);
 });
 test('reduced-motion violations remove points and block passing',()=>{
  const result=applyMotionAudit(review,{method:'computed-style',reducedMotionViolations:['ai-intro']});
