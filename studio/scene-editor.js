@@ -1,3 +1,4 @@
+import {sceneMaterialPreset} from '../src/engine/ai-scene-materials.js';
 import {renderSceneFallback} from '../src/engine/ai-scene-preview.js';
 import {mountInteractiveScene} from '../src/engine/ai-scene-interactive.js';
 import {createSceneEditorSession} from '../src/engine/ai-scene-session.js';
@@ -37,7 +38,7 @@ function refresh(){
  $('geometry').value=o.geometry;$('color').value=o.color;
  ['x','y','z'].forEach((a,i)=>{$('p'+a).value=o.position[i];$('r'+a).value=o.rotation[i];});
  $('scale').value=o.scale;$('scale-value').value=Number(o.scale).toFixed(1);
- $('roughness').value=o.roughness;$('metalness').value=o.metalness;
+ $('materialPreset').value='';$('roughness').value=o.roughness;$('metalness').value=o.metalness;
  $('undo').disabled=!session.snapshot().canUndo;$('redo').disabled=!session.snapshot().canRedo;
 }
 function choose(index){selected=session.select(Number(index))??0;refresh();}
@@ -76,6 +77,7 @@ $('color').addEventListener('change',e=>patch({color:e.target.value}));
 ['px','py','pz','rx','ry','rz'].forEach((id,i)=>$(id).addEventListener('change',e=>{const key=i<3?'position':'rotation',slot=i%3,value=Number(e.target.value);if(!Number.isFinite(value))return;const vector=[...session.snapshot().scene.objects[selected][key]];vector[slot]=value;patch({[key]:vector});}));
 $('scale').addEventListener('input',e=>{$('scale-value').value=Number(e.target.value).toFixed(1);});
 $('scale').addEventListener('change',e=>patch({scale:Number(e.target.value)}));
+$('materialPreset').addEventListener('change',e=>{const preset=sceneMaterialPreset(e.target.value);if(preset)patch(preset);});
 $('roughness').addEventListener('change',e=>patch({roughness:Number(e.target.value)}));
 $('metalness').addEventListener('change',e=>patch({metalness:Number(e.target.value)}));
 document.querySelectorAll('[data-mode]').forEach(button=>button.addEventListener('click',()=>{mode=button.dataset.mode;document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('primary',b===button));}));
