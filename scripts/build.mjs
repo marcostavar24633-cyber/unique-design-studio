@@ -3,10 +3,13 @@ import { cpSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
+import { writePwaIcons } from './pwa-icons.mjs';
+
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = root + 'dist/';
 rmSync(dist, { recursive: true, force: true });
 for (const dir of ['studio', 'src', 'design-system']) cpSync(root + dir, dist + dir, { recursive: true });
+writePwaIcons(dist + 'studio/');
 writeFileSync(dist + 'index.html', `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
