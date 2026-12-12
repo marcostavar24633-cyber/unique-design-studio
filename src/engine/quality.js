@@ -117,10 +117,13 @@ export function qualityReport(generated) {
 
   const auditErrors = Array.isArray(generated.audit?.errors) ? generated.audit.errors : [];
   const auditWarnings = Array.isArray(generated.audit?.warnings) ? generated.audit.warnings : [];
-  for (const c of [...auditErrors, ...auditWarnings].filter(check => check && typeof check === 'object')) {
+  for (const [checks, level] of [[auditErrors, 'error'], [auditWarnings, 'warning']]) {
+  for (const c of checks.filter(check => check && typeof check === 'object')) {
     const checkId = typeof c.id === 'string' ? c.id : 'unknown';
     const hasFix = Object.hasOwn(AUTO_FIXES, checkId) && Boolean(AUTO_FIXES[checkId](project));
-    add({ id: `audit:${checkId}`, source: 'audit', category: categoryOfAudit(checkId), severity: severityOfAudit(c), message: String(c.message || 'Проверка вернула неполные данные.'), autoFix: hasFix });
+    add({ id: `audit:${checkId}`, source: 'audit', category: categoryOfAudit(checkId), severity: severityOfAudit({ ...c, id: checkId, level }), message: String(c.message || 'Проверка вернула неполные данные.'), autoFix: hasFix });
+  }
+
   }
 
   const images = reviewImageSet(project, generated.concept);
@@ -137,6 +140,7 @@ export function qualityReport(generated) {
     const similarity = Number(entry?.similarity);
     return Number.isFinite(similarity) ? Math.max(max, Math.min(1, Math.max(0, similarity))) : max;
   }, 0);
+  if (u?.templateReuseDetected === true) add({ id: 'uniqueness:unresolved', source: 'uniqueness', category: 'uniqueness', severity: 'high', message: 'Не удалось устранить повторение ключевой композиции. Требуется проверка дизайна перед публикацией.' });
   if (closest >= 0.75) add({ id: 'uniqueness:similar', source: 'uniqueness', category: 'uniqueness', severity: 'medium', message: `Сайт похож на один из прошлых проектов на ${Math.round(closest * 100)}% — проверьте первый экран и порядок секций.` });
   if (detectNiche(project).id === 'generic') add({ id: 'niche:generic', source: 'niche', category: 'niche', severity: 'medium', message: 'Ниша не распознана: структура и тексты собраны по универсальному профилю. Уточните нишу или добавьте описание бизнеса.' });
 
