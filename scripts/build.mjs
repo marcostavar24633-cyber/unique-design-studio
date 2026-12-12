@@ -1,6 +1,7 @@
 // Сборка статического сайта в dist/: только веб-студия и перенаправление корня.
 import { cpSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const dist = root + 'dist/';
@@ -14,4 +15,10 @@ writeFileSync(dist + 'index.html', `<!doctype html>
 <p>Переходим в студию. Если переход не начался, <a href="studio/">откройте Unique Design Studio</a>.</p>
 </body></html>
 `);
+let commit = null;
+try {
+  const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  if (/^[a-f0-9]{40}$/i.test(sha)) commit = sha;
+} catch { /* Source archives may not include Git metadata. */ }
+writeFileSync(dist + 'release.json', JSON.stringify({ schema: 1, commit }, null, 2) + '\n');
 console.log('\nСобрано в dist/: студия; корень ведёт в студию. Примеры не публикуются.');
