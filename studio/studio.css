@@ -632,3 +632,10 @@ body:not(.dashboard-mode) .view--preview.sized #frame { max-width: none; }
   .preview-scale { font-size: 13px; }
   .sizes { gap: 4px; }
 }
+
+.ai-layout-review { margin-block: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.ai-layout-review p { margin: 0; font-size: 14px; line-height: 1.5; }
+.ai-layout-review ul { max-height: 12rem; overflow: auto; overflow-wrap: anywhere; padding-inline-start: 18px; font-size: 13px; }
+.ai-layout-review ul:empty { display: none; }
+.ai-layout-review button { min-height: 44px; margin-block-start: 8px; white-space: normal; }
+.ai-layout-review button[hidden] { display: none; }

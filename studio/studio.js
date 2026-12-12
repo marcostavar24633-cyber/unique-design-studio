@@ -1,4 +1,5 @@
 // Веб-студия: редактор проекта, живой предпросмотр, концепция, проверка и реестр проектов.
+import { inspectLayout, correctTypography, improvesLayout, renderDraft, widths } from './ai-layout-review.js';
 import { listProjectVersions, saveProjectVersion, getProjectVersion, deleteProjectVersion, compareProjectSnapshots } from './project-history.js';
 import { flushPending as flushEmergencyBackup, scheduleEmergencyBackup, loadEmergencyBackup } from './project-storage.js';
 import { STYLE_PRESETS } from '../src/style-presets.js';
@@ -4730,6 +4731,87 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    applyAiEdit({type:'section-style',sectionId:aiSectionSelect.value,style});
  });
  let aiDraft=null;
+ function showAiPreview(rendered) {
+   aiPreviewFrame.srcdoc = '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+rendered.html+'</html>';
+ }
+ const layoutSummary = document.createElement('p');
+ layoutSummary.setAttribute('role','status');
+ const findings = document.createElement('ul');
+ const repair = document.createElement('button');
+ const undoRepair = document.createElement('button');
+ repair.type = undoRepair.type = 'button';
+ repair.textContent = 'Исправить типографику';
+ undoRepair.textContent = 'Отменить исправление';
+ const reviewPanel = document.createElement('section');
+ reviewPanel.className = 'ai-layout-review';
+ reviewPanel.append(layoutSummary, findings, repair, undoRepair);
+ aiEditPanel.append(reviewPanel);
+ let previousDraft = null;
+ const currentDraft = draft => draft === aiDraft && draft?.projectId === result.project.id;
+
+ async function reviewDraft() {
+   const draft = aiDraft;
+   previousDraft = null;
+   repair.hidden = undoRepair.hidden = true;
+   findings.replaceChildren();
+   layoutSummary.textContent = 'Проверяем вёрстку…';
+   try {
+     const issues = await inspectLayout(draft);
+     if (currentDraft(draft)) showReview(draft, issues);
+   } catch {
+     if (currentDraft(draft)) layoutSummary.textContent = 'Проверка вёрстки недоступна.';
+   }
+ }
+
+ function showReview(draft, issues) {
+   const sizes = widths.join(', ') + ' px';
+   layoutSummary.textContent = 'Вёрстка · ' + sizes + (issues.length ? ' · замечаний ' + issues.length : ' · замечаний нет');
+   findings.replaceChildren(...issues.map(issue => {
+     const item = document.createElement('li');
+     item.textContent = issue.width + ' px · ' + (issue.sectionId ? issue.sectionId + ' · ' : '') + issue.message;
+     return item;
+   }));
+   repair.hidden = !issues.some(issue => issue.fix);
+   undoRepair.hidden = !previousDraft;
+   repair.disabled = false;
+   repair.onclick = async () => {
+     if (!currentDraft(draft)) return;
+     repair.disabled = true;
+     try {
+       const candidate = {...draft, composition:correctTypography(draft.composition, issues)};
+       const next = await inspectLayout(candidate);
+       if (!currentDraft(draft)) return;
+       if (!improvesLayout(issues, next)) {
+         layoutSummary.textContent = 'Исправление не улучшило результат. Версия сохранена без изменений.';
+         return;
+       }
+       previousDraft = {draft, issues};
+       applyReviewedDraft(candidate, next);
+     } catch {
+       if (currentDraft(draft)) layoutSummary.textContent = 'Не удалось проверить исправление.';
+     } finally {
+       if (currentDraft(draft)) repair.disabled = false;
+     }
+   };
+ }
+ function applyReviewedDraft(draft, issues) {
+   const rendered = renderDraft(draft);
+   const index = aiElementSelect.value;
+   aiDraft = draft;
+   showAiPreview(rendered);
+   refreshAiSectionSelect(aiSectionSelect.value);
+   aiElementSelect.value = index;
+   syncAiElementFields();
+   showReview(draft, issues);
+   aiPreviewStatus.textContent = 'Предпросмотр обновлён. Сохраните композицию, чтобы оставить эту версию.';
+ }
+ undoRepair.onclick = () => {
+   if (!previousDraft || !currentDraft(aiDraft)) return;
+   const {draft, issues} = previousDraft;
+   previousDraft = null;
+   applyReviewedDraft(draft, issues);
+ };
+
  const aiSaveDraft=document.createElement('button');
  aiSaveDraft.type='button'; aiSaveDraft.textContent='Сохранить ИИ-композицию';
  const aiRestoreDraft=document.createElement('button');
@@ -4741,9 +4823,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    const draft=aiDraft;
    if(!draft || draft.projectId!==result.project.id) return;
    try {
-     const {renderAiComposition}=await import('../src/engine/ai-composition-render.js');
-     const base=renderAiComposition(draft.composition,draft.content);
-     const rendered=draft.assets?(await import('../src/engine/ai-enrichment-render.js')).renderEnrichment(base,draft.composition,draft.assets):base;
+     const rendered=renderDraft(draft);
      if(aiDraft!==draft || result.project.id!==draft.projectId) return;
      const html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(draft.content.title || result.project.brand || 'Индивидуальный сайт')+'</title><meta name="description" content="'+esc(draft.content.description || result.project.description || '')+'"><style>body{margin:0}'+rendered.css+'</style></head><body>'+rendered.html+'</body></html>';
      const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
@@ -4767,16 +4847,15 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    try {
      const saved=JSON.parse(localStorage.getItem(aiDraftKey()) || 'null');
      if(!saved || saved.projectId!==projectId){aiPreviewStatus.textContent='Нет сохранённой композиции для этого проекта.';return;}
-     const {renderAiComposition}=await import('../src/engine/ai-composition-render.js');
      const {validateAiComposition}=await import('../src/engine/ai-composition.js');
      const checked=validateAiComposition(saved.composition);
      if(!checked.valid) throw new Error('Invalid composition');
-     const base=renderAiComposition(checked.composition,saved.content);
-     const rendered=saved.assets?(await import('../src/engine/ai-enrichment-render.js')).renderEnrichment(base,checked.composition,saved.assets):base;
+     const rendered=renderDraft({...saved,composition:checked.composition});
      if(result.project.id!==projectId || aiPreviewButton.disabled) return;
      aiDraft={projectId,composition:checked.composition,content:saved.content,assets:saved.assets};
-     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+rendered.html+'</html>';
+     showAiPreview(rendered);
      refreshAiSectionSelect(); aiEditPanel.hidden=false; aiPreviewFrame.hidden=false;
+     void reviewDraft();
      aiPreviewStatus.textContent='Сохранённая ИИ-композиция восстановлена.';
    } catch {aiPreviewStatus.textContent='Не удалось восстановить сохранённую композицию.';}
  });
@@ -4796,17 +4875,16 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    if(!aiDraft || aiDraft.projectId!==result.project.id) return;
    const draft=aiDraft, id=operation.sectionId;
    const {editAiComposition}=await import('../src/engine/ai-composition-edit.js');
-   const {renderAiComposition}=await import('../src/engine/ai-composition-render.js');
    if(aiDraft!==draft || result.project.id!==draft.projectId) return;
    const edited=editAiComposition(draft.composition,operation);
    if(!edited.valid) {aiPreviewStatus.textContent='Изменение отклонено: '+edited.errors.join('; ');return;}
    try {
-     const base=renderAiComposition(edited.composition,draft.content);
-     const rendered=draft.assets?(await import('../src/engine/ai-enrichment-render.js')).renderEnrichment(base,edited.composition,draft.assets):base;
+     const rendered=renderDraft({...draft,composition:edited.composition});
      if(aiDraft!==draft || result.project.id!==draft.projectId)return;
      aiDraft={...draft,composition:edited.composition};
-     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+rendered.html+'</html>';
+     showAiPreview(rendered);
      refreshAiSectionSelect(id);
+     void reviewDraft();
      if(Number.isInteger(operation.elementIndex)){aiElementSelect.value=String(operation.elementIndex);syncAiElementFields();}
      aiPreviewStatus.textContent='Композиция обновлена. Основной проект не изменён.';
    } catch { aiPreviewStatus.textContent='Не удалось обновить композицию.'; }
@@ -4827,10 +4905,11 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      const preview=await generateAiPreview(state.raw,{endpoint,pipeline:aiPipelineToggle.checked,svg:aiAssetOptions[0].input.checked,motion:aiAssetOptions[1].input.checked,scene:aiAssetOptions[2].input.checked,compare:aiAssetOptions[3].input.checked,refine:aiAssetOptions[4].input.checked,signal:AbortSignal.timeout(180000)});
      if(result.project.id!==projectId)return;
      if(preview.source!=='ai'){aiPreviewStatus.textContent='ИИ-композиция недоступна. Основной проект не изменён.';return;}
-     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+preview.css+'</style>'+preview.html+'</html>';
+     showAiPreview(preview);
      aiPreviewFrame.hidden=false;
      aiDraft={projectId,composition:preview.composition,content:preview.content,assets:preview.assets};
      refreshAiSectionSelect();aiEditPanel.hidden=false;
+     void reviewDraft();
      aiPreviewStatus.textContent='ИИ-композиция готова. Структурная оценка: '+preview.review.score+'/100. '+preview.review.issues.map(i=>i.message).join('; ')+(preview.ranking?' Варианты: '+preview.ranking.map(c=>c.variant+': '+c.score+'/100').join(', '):'')+(preview.refinement?' Коррекция: '+preview.refinement.status:'');
    } catch {aiPreviewStatus.textContent='Не удалось создать ИИ-композицию.';}
    finally {aiPreviewButton.disabled=false;}
