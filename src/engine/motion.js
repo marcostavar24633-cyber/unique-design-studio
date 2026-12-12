@@ -58,19 +58,19 @@ export function chooseMotion(project, { archetype, motion, nicheId, seed }) {
 
   if (mode === 'static') why.push('выбрана статичная подача — только микровзаимодействия');
   else want('scroll-reveal', 5, 'появление блоков по мере чтения');
-  if (mode === 'parallax' || (['immersive', 'editorial'].includes(archetype) && intensity !== 'calm')) want('parallax', 3.5, 'глубина первого экрана соответствует визуальной концепции');
+  if (mode !== 'static' && (mode === 'parallax' || (['immersive', 'editorial'].includes(archetype) && intensity !== 'calm'))) want('parallax', 3.5, 'глубина первого экрана соответствует визуальной концепции');
   if (['luxury', 'premium'].includes(project.tier) || (['immersive', 'editorial'].includes(archetype) && intensity !== 'calm')) want('glass-cards', 3.8, 'стеклянные поверхности поддерживают выбранную визуальную систему');
 
   want('microinteractions', 3, 'понятный отклик интерфейса');
   if (mode !== 'static') {
     if (project.tier === 'luxury' || project.tier === 'premium' || archetype === 'editorial' || archetype === 'immersive') want('cinematic-reveal', 4, 'первый экран раскрывается как сцена');
-    if (intensity !== 'calm') want('kinetic-type', archetype === 'brutalist' || archetype === 'asymmetric' ? 4 : 2, 'заголовок как главный визуальный приём');
+    if (intensity !== 'calm' && String(project.title || '').length <= 85) want('kinetic-type', archetype === 'brutalist' || archetype === 'asymmetric' ? 4 : 2, 'заголовок как главный визуальный приём');
     if (archetype === 'storytelling') want('scroll-progress', 4, 'длинная история — виден прогресс чтения');
     if (intensity === 'expressive') want('dynamic-gradient', 2, 'живой фон первого экрана');
   }
   // Отклик на курсор — не анимация появления, поэтому допустим и в статичных архитектурах.
-  if (intensity === 'expressive') want('magnetic-buttons', 3, 'игровой отклик главного действия');
-  if (SHOP_NICHES.has(nicheId) && intensity !== 'calm' && (archetype === 'catalog' || archetype === 'product-first' || archetype === 'modular-grid')) want('tilt-cards', 3, 'карточки товаров откликаются на курсор');
+  if (mode !== 'static' && intensity === 'expressive') want('magnetic-buttons', 3, 'игровой отклик главного действия');
+  if (mode !== 'static' && SHOP_NICHES.has(nicheId) && intensity !== 'calm' && (archetype === 'catalog' || archetype === 'product-first' || archetype === 'modular-grid')) want('tilt-cards', 3, 'карточки товаров откликаются на курсор');
   else if (mode !== 'static' && intensity !== 'calm' && ['immersive', 'editorial', 'asymmetric', 'modular-grid'].includes(archetype)) want('tilt-cards', 2.8, 'объёмная глубина карточек поддерживает выразительную композицию');
   if (project.tier !== 'luxury' && intensity !== 'calm') want('nav-underline', 1, 'навигация подсказывает текущий выбор');
 
