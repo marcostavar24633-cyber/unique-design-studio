@@ -1,5 +1,7 @@
 // Сборка статического сайта в dist/: только веб-студия и перенаправление корня.
 import { cpSync, rmSync, writeFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
@@ -19,7 +21,11 @@ function collectStatic(dir, prefix) {
   }
 }
 for (const dir of ['studio','src','design-system']) collectStatic(dist + dir + '/', '../' + dir + '/');
-writeFileSync(dist + 'studio/pwa-assets.js', 'self.UDS_STATIC_ASSETS = ' + JSON.stringify(staticFiles.sort()) + ';\n');
+staticFiles.sort();
+const hash = createHash('sha256');
+for (const path of staticFiles) { hash.update(path); hash.update(readFileSync(dist + 'studio/' + path)); }
+hash.update(readFileSync(dist + 'studio/sw.js'));
+writeFileSync(dist + 'studio/pwa-assets.js', 'self.UDS_BUILD_ID = ' + JSON.stringify(hash.digest('hex').slice(0,24)) + '; self.UDS_STATIC_ASSETS = ' + JSON.stringify(staticFiles) + ';\n');
 writeFileSync(dist + 'index.html', `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
