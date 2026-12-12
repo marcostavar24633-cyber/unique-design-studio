@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T11:21:26.164Z
+Время обновления: 2026-12-12T11:33:47.988Z
 Ветка: main
-Последний commit: 21b39a3ff5e5f3d95c5aa6be438224166a964253
-Дата коммита: 2026-12-12T15:21:13+04:00
-Сообщение: feat(studio): display saved AI review in version comparison (#360)
+Последний commit: 8868fa564cc179f6fb75c15e86a1eb60d1ffec15
+Дата коммита: 2026-12-12T15:33:36+04:00
+Сообщение: feat(studio): save technical review with exact AI draft (#361)
 
 Последние коммиты:
+- 8868fa5 · 2026-12-12 · feat(studio): save technical review with exact AI draft (#361)
+- 971e0ff · 2026-12-12 · docs: refresh project handoff
 - 21b39a3 · 2026-12-12 · feat(studio): display saved AI review in version comparison (#360)
 - d662d7d · 2026-12-12 · docs: refresh project handoff
 - a20a11a · 2026-12-12 · UDS-04: project version visual review storage foundation (#359)
 - 5eae165 · 2026-12-12 · docs: refresh project handoff
 - c620e22 · 2026-12-12 · UDS-04: record unavailable visual refinement proposals (#358)
 - 9d32138 · 2026-12-12 · docs: refresh project handoff
-- fcecf8c · 2026-12-12 · UDS-04: clarify visual critic evidence and untrusted screenshot content (#357)
-- 670decc · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
