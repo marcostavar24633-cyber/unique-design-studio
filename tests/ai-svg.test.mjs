@@ -36,3 +36,12 @@ test('renders safe internal linear and radial gradients',()=>{
   assert.throws(()=>renderDecorativeSvg({...input,gradients:[{type,stops:[stops[0],{offset:1,color:'url(https://example.com)'}]}]}));
  }
 });
+
+test('supports normalized gradient direction and focal point',()=>{
+ const stops=[{offset:0,color:'#123456'},{offset:1,color:'#abcdef'}];
+ const input={...scene,gradients:[{type:'linear',stops,x1:0,y1:0,x2:0,y2:1},{type:'radial',stops,cx:.4,cy:.6,r:.8,fx:.2,fy:.3}]};
+ const svg=renderDecorativeSvg(input);
+ assert.match(svg,/x1="0" y1="0" x2="0" y2="1"/);
+ assert.match(svg,/cx="0.4" cy="0.6" r="0.8" fx="0.2" fy="0.3"/);
+ for(const patch of [{r:0},{fx:Infinity},{cy:'bad'},{cx:2}])assert.throws(()=>renderDecorativeSvg({...input,gradients:[{...input.gradients[1],...patch}]}));
+});
