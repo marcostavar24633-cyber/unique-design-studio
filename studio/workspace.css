@@ -230,3 +230,21 @@ body.dashboard-mode .toast {background:#d2c3ff;color:#211733}
   #dashboard {grid-template-rows:auto 1fr}
   #dashboard .dash-sidebar {align-self:start}
 }
+
+.ai-draft:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-block:16px}
+.ai-draft > :is(select,button,div,section) {grid-column:1/-1}
+.ai-draft :is(select,input,textarea,button) {min-width:0;width:100%;min-height:44px}
+.ai-draft button {white-space:normal;overflow-wrap:anywhere}
+.ai-draft > label {min-width:0}
+.ai-draft .draft-copy:not([hidden]) {display:grid;gap:10px;background:#232034;border:1px solid #494161;padding:12px;border-radius:14px}
+.ai-draft .draft-copy label[hidden] {display:none}
+.ai-draft .draft-copy textarea {resize:vertical;min-height:90px;font-size:16px;line-height:1.45}
+.ai-draft .draft-copy button {background:#c2afff;color:#211733;font-weight:650}
+.ai-draft .draft-copy small:empty {display:none}
+.draft-history {display:flex;gap:5px}
+.draft-history button {font-size:12px;padding:6px;flex:1}
+.ai-draft fieldset {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;grid-column:1/-1;min-width:0;margin:6px 0;padding:12px;border:1px solid #3c394f;border-radius:12px}
+.ai-draft legend {padding:0 6px;font-size:13px;font-weight:650;color:#d4c6ff}
+.ai-draft fieldset button {grid-column:1/-1}
+.ai-draft fieldset label {min-width:0}
+.ai-draft .draft-copy small {color:#c4bcdc;font-size:13px}
