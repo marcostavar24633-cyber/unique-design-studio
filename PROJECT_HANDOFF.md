@@ -97,19 +97,19 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T00:12:29.804Z
+Время обновления: 2026-12-12T00:14:49.199Z
 Ветка: main
-Последний commit: 2c254d82a9aa277263940f56dc22797971c56522
-Дата коммита: 2026-12-12T04:12:16+04:00
-Сообщение: fix: clarify AI image generation availability (#291)
+Последний commit: 524c5f4162b18ffc034e35371171798213f2042c
+Дата коммита: 2026-12-12T04:14:36+04:00
+Сообщение: fix: preserve sparse gallery metadata on reorder (#292)
 
 Последние коммиты:
+- 524c5f4 · 2026-12-12 · fix: preserve sparse gallery metadata on reorder (#292)
+- 0fe040d · 2026-12-12 · docs: refresh project handoff
 - 2c254d8 · 2026-12-12 · fix: clarify AI image generation availability (#291)
 - d24d00a · 2026-12-12 · docs: refresh project handoff
 - 4e7da4c · 2026-12-12 · fix: normalize imported reference visual traits (#290)
 - 500331e · 2026-12-12 · docs: refresh project handoff
 - 7443881 · 2026-12-12 · fix: accurate reference stylesheet discovery (#287)
 - 9025d24 · 2026-12-12 · docs: refresh project handoff
-- 15e22b6 · 2026-12-12 · fix: clear all temporary visual preview frames (#289)
-- f60ba9e · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
