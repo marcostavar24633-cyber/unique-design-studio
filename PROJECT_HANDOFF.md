@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T12:27:21.657Z
+Время обновления: 2026-12-12T12:41:48.600Z
 Ветка: main
-Последний commit: b743e54e7b7bb0cf172e26ba3b06beb4bf2eb030
-Дата коммита: 2026-12-12T16:27:08+04:00
-Сообщение: 3D lighting engine: cinematic three-point profiles (#375)
+Последний commit: 4cb3282cbe3d512dc435424b900557657d34fc5e
+Дата коммита: 2026-12-12T16:41:36+04:00
+Сообщение: Consolidate physical materials and reflection environment (#379)
 
 Последние коммиты:
+- 4cb3282 · 2026-12-12 · Consolidate physical materials and reflection environment (#379)
+- 1cde43e · 2026-12-12 · docs: refresh project handoff
 - b743e54 · 2026-12-12 · 3D lighting engine: cinematic three-point profiles (#375)
 - f0bac40 · 2026-12-12 · docs: refresh project handoff
 - 206193c · 2026-12-12 · 3D material engine: bounded PBR preset foundation (#374)
 - 8fd5b2a · 2026-12-12 · docs: refresh project handoff
 - 618d06a · 2026-12-12 · SVG engine: detailed safe strokes (#372)
 - d5d08e9 · 2026-12-12 · docs: refresh project handoff
-- 4a0b1f9 · 2026-12-12 · Integrate 3D resource lifecycle with expanded primitives (#371)
-- cb78008 · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
