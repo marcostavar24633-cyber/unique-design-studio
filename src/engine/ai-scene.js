@@ -1,0 +1,20 @@
+const finite=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
+const vector=(v,min,max)=>Array.isArray(v)&&v.length===3&&v.every(n=>finite(n,min,max));
+const color=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
+export function validateScene(input){
+ const fail=()=>({valid:false,scene:null});
+ if(!input||!color(input.background)||!vector(input.camera,-20,20)||Math.hypot(...input.camera)<2||!Array.isArray(input.objects)||!input.objects.length||input.objects.length>24)return fail();
+ const objects=[];
+ for(const o of input.objects){
+  if(!o||!['box','sphere','torus','cone'].includes(o.geometry)||!vector(o.position,-10,10)||!vector(o.rotation,-7,7)||!finite(o.scale,0.1,5)||!color(o.color)||!finite(o.roughness,0,1)||!finite(o.metalness,0,1))return fail();
+  objects.push({geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness});
+ }
+ return {valid:true,scene:{background:input.background,camera:[...input.camera],objects}};
+}
+export async function generateScene(brief,{request}={}){
+ try{
+ const raw=await request('Design an original decorative 3D scene. Return JSON only: background hex, camera [x,y,z] within -20..20 and distance >=2, objects 1–24 with geometry box/sphere/torus/cone, position triple -10..10, rotation triple -7..7 radians, scale 0.1..5, color hex, roughness and metalness 0..1. No code, URLs or external assets. Data: '+JSON.stringify(brief));
+ const result=validateScene(typeof raw==='string'?JSON.parse(raw):raw);
+ return {...result,source:result.valid?'ai':'unavailable'};
+ }catch{return {valid:false,scene:null,source:'unavailable'};}
+}
