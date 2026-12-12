@@ -20,3 +20,9 @@ test('session transform and property edits publish immutable snapshots',()=>{
  assert.equal(s.snapshot().scene.objects[0].rotation[2],.25);assert.equal(s.undo(),true);assert.equal(s.snapshot().scene.objects[0].rotation[2],0);
  assert.equal(s.snapshot().scene.objects[0].roughness,.7);assert.equal(snapshots.length,3);
 });
+
+test('session schedules autosave after edits and flushes pending project save',()=>{
+ const saved=[];const autosave={schedule:value=>saved.push(value),flush:()=>true,dispose:()=>true};
+ const s=createSceneEditorSession(scene,{autosave});s.select(0);assert.equal(s.update({scale:1.5}),true);
+ assert.equal(saved.length,1);assert.equal(saved[0].objects[0].scale,1.5);assert.equal(s.flushAutosave(),true);assert.equal(s.dispose(),true);
+});
