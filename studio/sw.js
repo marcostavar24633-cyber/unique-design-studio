@@ -1,13 +1,32 @@
-// Network-first navigation; never cache API responses or project data.
-const CACHE = 'uds-shell-v1';
+// Only build-time public assets are cached; never cache API or project data.
+importScripts('./pwa-assets.js');
+const urls = self.UDS_STATIC_ASSETS.map(path => new URL(path,self.registration.scope).href);
+const allowed = new Set(urls);
+const home = new URL('./',self.registration.scope).href;
+const index = new URL('./index.html',self.registration.scope).href;
+const offline = new URL('./offline.html',self.registration.scope).href;
+const CACHE = 'uds-shell-' + self.UDS_BUILD_ID;
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.add('./offline.html')));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(urls)));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('uds-shell-') && key !== CACHE).map(key => caches.delete(key)))));
 });
 self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.method !== 'GET' || request.mode !== 'navigate' || request.url !== new URL('./', self.registration.scope).href) return;
-  event.respondWith(fetch(request).catch(async () => (await caches.match(new URL('./offline.html', self.registration.scope).href)) || Response.error()));
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  const navigation = request.mode === 'navigate';
+  const key = navigation && url.href === home ? index : url.origin + url.pathname;
+  if (!allowed.has(key) || (navigation && url.href !== home && url.href !== index)) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    if (!navigation) {
+      const hit = await cache.match(key);
+      if (hit) return hit;
+    }
+    try { return await fetch(request); }
+    catch { return (await cache.match(key)) || (navigation && await cache.match(offline)) || Response.error(); }
+  })());
 });
