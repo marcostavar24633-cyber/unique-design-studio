@@ -62,10 +62,20 @@ export async function generateAiPreview(input, options = {}) {
   const { generateAiComposition } = await import('./ai-composition.js');
   const { renderAiComposition } = await import('./ai-composition-render.js');
   const project = normalizeProject(input);
-  const content = { title: project.title, description: project.description, about: project.aboutText };
+  const content = Object.fromEntries(Object.entries({title:project.title,description:project.description,about:project.aboutText}).filter(([,v])=>typeof v==='string' && v.trim()));
   if (project.images?.hero) content.hero = {src:project.images.hero,alt:project.images.heroAlt || ''};
   if (project.ctaUrl && project.cta) content.cta = {href:project.ctaUrl,label:project.cta};
-  if (project.services?.length) content.services = project.services.map(item=>item.title || item.name || '').filter(Boolean);
+  for (const group of ['services','advantages','process','faqs']) {
+    const items = project[group];
+    if (!Array.isArray(items)) continue;
+    items.slice(0,12).forEach((item,i)=>{
+      const key=group+'.'+i;
+      if (item.title) content[key+'.title']=item.title;
+      if (item.text) content[key+'.text']=item.text;
+      if (item.price) content[key+'.price']=item.price;
+      if (item.image) content[key+'.image']={src:item.image,alt:item.alt || item.title || ''};
+    });
+  }
   const brief = {brand:project.brand,niche:project.niche,audience:project.targetAudience,content};
   const request = options.request || (options.endpoint ? async () => {
     const response = await (options.fetch || globalThis.fetch)(options.endpoint, {
@@ -73,7 +83,7 @@ export async function generateAiPreview(input, options = {}) {
       body:JSON.stringify({task:'ai-composition',brief:{
         ...brief,content:Object.fromEntries(Object.entries(content).map(([key,value])=>[
           key, value && typeof value === 'object' && !Array.isArray(value)
-            ? {role:key==='hero'?'image':'action',label:value.label,alt:value.alt} : value
+            ? {role:Object.hasOwn(value,'src')?'image':'action',label:value.label,alt:value.alt} : value
         ]))
       }}),
       signal:options.signal,
