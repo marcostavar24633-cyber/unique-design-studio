@@ -99,3 +99,15 @@ test('Chromium compares screenshots with real motion checks and mock vision scor
       assert.equal(visual.motionVerified,true);
     }
   });
+
+test('failed composition proposal is recorded without spending another vision request', async()=>{
+  const initial=variants[0].design;
+  const result=await refineVisualPreview(initial,brief,content,{
+    ...options,visionRequest:async()=>scores(2),
+    request:async()=>{throw new Error('provider unavailable');}
+  });
+  assert.equal(result.composition,initial.composition);
+  assert.equal(result.visionRequests,1);
+  assert.deepEqual(result.history,[{accepted:false,reason:'composition generation unavailable'}]);
+  assert.equal(result.publicationApproved,false);
+});
