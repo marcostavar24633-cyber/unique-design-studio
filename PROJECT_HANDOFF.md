@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T14:44:15.770Z
+Время обновления: 2026-12-12T14:45:11.171Z
 Ветка: main
-Последний commit: 38f7629e27ceedd6df034d5c6f9c6c5e6770b2f4
-Дата коммита: 2026-12-12T18:44:02+04:00
-Сообщение: Include SEO artifacts in CLI generation (#389)
+Последний commit: 465602544c243c7a27c3e54a98cf3a3013046b2a
+Дата коммита: 2026-12-12T18:44:58+04:00
+Сообщение: Render explicit canonical and Open Graph page URLs (#390)
 
 Последние коммиты:
+- 4656025 · 2026-12-12 · Render explicit canonical and Open Graph page URLs (#390)
+- 3f662f6 · 2026-12-12 · docs: refresh project handoff
 - 38f7629 · 2026-12-12 · Include SEO artifacts in CLI generation (#389)
 - 5c7a6b3 · 2026-12-12 · docs: refresh project handoff
 - 8e67cac · 2026-12-12 · Deepen generated-site accessibility audit (#387)
 - 6c4c627 · 2026-12-12 · docs: refresh project handoff
 - ea50a56 · 2026-12-12 · Generate safe sitemap.xml and robots.txt artifacts (#388)
 - 8afb91b · 2026-12-12 · docs: refresh project handoff
-- 45eab83 · 2026-12-12 · Bounded SVG polygon to 3D extrusion foundation (#384)
-- 35441b0 · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
