@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-12T09:43:08.075Z
+Время обновления: 2026-12-12T09:57:04.375Z
 Ветка: main
-Последний commit: b2934a2d6d35f301fe74e6f1c27a83ddc01cb372
-Дата коммита: 2026-12-12T13:42:54+04:00
-Сообщение: Merge pull request #349 from marcostavar24633-cyber/codex/niche-fill
+Последний commit: be122eaeb7bd4dc0876273d01242261850e9d900
+Дата коммита: 2026-12-12T13:56:52+04:00
+Сообщение: Merge pull request #350 from marcostavar24633-cyber/codex/original-first
 
 Последние коммиты:
+- be122ea · 2026-12-12 · Merge pull request #350 from marcostavar24633-cyber/codex/original-first
+- f5527af · 2026-12-12 · Default new sites to original generation and require one-time library opt-in
+- cb58136 · 2026-12-12 · docs: refresh project handoff
 - b2934a2 · 2026-12-12 · Merge pull request #349 from marcostavar24633-cyber/codex/niche-fill
 - fc514b2 · 2026-12-12 · Fill missing fields from the active niche and avoid unrelated repair sections
 - 385cefe · 2026-12-12 · docs: refresh project handoff
 - 4ef3bbe · 2026-12-12 · Merge pull request #347 from marcostavar24633-cyber/codex/director-layouts
 - 1a5bcad · 2026-12-12 · docs: refresh project handoff
-- 0589a5e · 2026-12-12 · Merge remote-tracking branch 'origin/main' into codex/director-layouts
-- a80a004 · 2026-12-12 · Merge pull request #346 from marcostavar24633-cyber/codex/studio-cobalt-recovery
-- 5283fcd · 2026-12-12 · Merge pull request #348 from marcostavar24633-cyber/codex/pwa-dark-update
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
