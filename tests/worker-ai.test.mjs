@@ -785,3 +785,16 @@ test('AI composition rejects unknown required keys without spending model calls'
  assert.equal(res.status,400);
  assert.equal(env.calls.length,0);
 });
+
+test('AI design pipeline coordinates three model calls',async()=>{
+ const direction={concept:'Original',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']};
+ const ux={sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]};
+ const ui={sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]};
+ const env=aiReturning(...[direction,ux,ui].map(v=>JSON.stringify(v)));
+ const res=await worker.fetch(request({task:'ai-design-pipeline',brief:{content:{title:'Offer'},requiredKeys:['title']}}),env);
+ assert.equal(res.status,200);const body=await res.json();assert.deepEqual(body.design.stages,['creative','ux','ui']);assert.equal(body.usage.length,3);assert.equal(env.calls.length,3);
+});
+test('AI design pipeline rejects invalid brief before model calls',async()=>{
+ const env=aiReturning('{}');const res=await worker.fetch(request({task:'ai-design-pipeline',brief:{content:{title:'Offer'},requiredKeys:['missing']}}),env);
+ assert.equal(res.status,400);assert.equal(env.calls.length,0);
+});
