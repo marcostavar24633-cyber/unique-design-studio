@@ -3,4 +3,9 @@ import assert from 'node:assert/strict';
 import {validateVisualReview,reviewDesignScreenshots} from '../src/engine/ai-visual-critic.js';
 const scores={originality:20,composition:15,business:15,typography:10,color:10,imagery:10,mobile:10,ux:5,motion:5};
 test('critical issues prevent passing regardless of score',()=>{assert.equal(validateVisualReview({scores,issues:[{severity:'critical',message:'Unreadable'}]}).passed,false);assert.equal(validateVisualReview({scores:{...scores,color:11},issues:[]}),null);});
-test('critic requires both viewports and forwards images',async()=>{const result=await reviewDesignScreenshots({}, {desktop:'desktop',mobile:'mobile',request:async input=>{assert.equal(input.images.length,2);return {scores,issues:[]};}});assert.equal(result.score,100);assert.equal(result.motionVerified,false);assert.equal((await reviewDesignScreenshots({})).source,'unavailable');});
+test('critic requires both viewports and forwards images',async()=>{const result=await reviewDesignScreenshots({}, {desktop:'desktop',mobile:'mobile',request:async input=>{assert.equal(input.images.length,2);return {scores,issues:[]};}});assert.equal(result.score,95);assert.equal(result.scores.motion,0);assert.equal(result.verifiedMaximum,95);assert.equal(result.motionVerified,false);assert.equal((await reviewDesignScreenshots({})).source,'unavailable');});
+
+test('unverified motion cannot push a static review above threshold',async()=>{
+ const result=await reviewDesignScreenshots({}, {desktop:'d',mobile:'m',request:async()=>({scores:{...scores,originality:14},issues:[]})});
+ assert.equal(result.score,89);assert.equal(result.passed,false);
+});
