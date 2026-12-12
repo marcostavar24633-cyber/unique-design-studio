@@ -36,3 +36,9 @@ test('renders safe internal linear and radial gradients',()=>{
   assert.throws(()=>renderDecorativeSvg({...input,gradients:[{type,stops:[stops[0],{offset:1,color:'url(https://example.com)'}]}]}));
  }
 });
+
+test('supports safe shape transforms and rejects injected or excessive values',()=>{
+ const shape={...scene.shapes[0],transform:{translate:[10,-20],scale:[2,.5],rotate:45}};
+ assert.match(renderDecorativeSvg({...scene,shapes:[shape]}),/transform="translate\(10 -20\) scale\(2 0.5\) rotate\(45\)"/);
+ for(const transform of ['rotate(1)',{translate:[0,Infinity]},{scale:[0,1]},{rotate:'45" onload="bad'},{rotate:361}])assert.throws(()=>renderDecorativeSvg({...scene,shapes:[{...shape,transform}]}));
+});
