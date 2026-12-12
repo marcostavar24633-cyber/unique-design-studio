@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { classifyPublishedRelease } from './stable-release.mjs';
 import { pathToFileURL } from 'node:url';
 import { recheckHealth } from './recovery-policy.mjs';
 import { buildRepairPlan, reconcileObservation, readObservation } from './repair-plan.mjs';
@@ -7,6 +8,26 @@ const DEFAULT_SITE_URL = 'https://marcostavar24633-cyber.github.io/unique-design
 const DEFAULT_WORKER_URL = 'https://unique-design-studio-ai.marcostavar24633.workers.dev';
 const ORIGIN = 'https://marcostavar24633-cyber.github.io';
 const TIMEOUT_MS = 15_000;
+
+export async function lookupReleaseCI(commit, fetchImpl = fetch, token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN) {
+  if (!isReleaseManifest({ schema: 1, commit })) return 'unverified';
+  try {
+    const url = new URL('https://api.github.com/repos/marcostavar24633-cyber/unique-design-studio/actions/workflows/ci.yml/runs');
+    url.searchParams.set('head_sha', commit);
+    url.searchParams.set('branch', 'main');
+    url.searchParams.set('per_page', '100');
+    const headers = { Accept: 'application/vnd.github+json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const { response, data } = await requestJson(url, { headers }, fetchImpl);
+    if (response.ok) return classifyPublishedRelease(commit, data?.workflow_runs);
+    // Public repository: a restricted workflow token may lack Actions read access.
+    if (token && [401, 403].includes(response.status)) {
+      const publicResult = await requestJson(url, { headers: { Accept: 'application/vnd.github+json' } }, fetchImpl);
+      if (publicResult.response.ok) return classifyPublishedRelease(commit, publicResult.data?.workflow_runs);
+    }
+    return 'unverified';
+  } catch { return 'unverified'; }
+}
 
 export function isReleaseManifest(value) {
   return value?.schema === 1 && typeof value.commit === 'string' && /^[a-f0-9]{40}$/i.test(value.commit);
@@ -160,7 +181,10 @@ export async function runHealthChecks({ siteUrl = process.env.SITE_URL || DEFAUL
       results.push('Studio Pages: OK');
       try {
         const release = await requestJson(new URL('release.json', siteUrl.replace(/\/?$/, '/')), { headers: { Accept: 'application/json' }, cache: 'no-store' });
-        if (release.response.ok && isReleaseManifest(release.data)) results.push(`Studio release: ${release.data.commit}`);
+        if (release.response.ok && isReleaseManifest(release.data)) {
+          results.push(`Studio release: ${release.data.commit}`);
+          results.push(`Studio release CI: ${await lookupReleaseCI(release.data.commit)}`);
+        }
         else results.push('Studio release: UNVERIFIED');
       } catch { results.push('Studio release: UNVERIFIED'); }
     } catch (error) { failures.push({ label: 'Studio Pages', message: error.message }); }
