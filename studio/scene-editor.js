@@ -55,11 +55,11 @@ async function startViewport(){
  hint.textContent='Загружаем 3D. Пока доступен упрощённый просмотр.';
  syncRenderer();
  try{
-  const [THREE,{OrbitControls}]=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js')]);
+  const [THREE,{OrbitControls},environmentModule]=await Promise.all([import('three'),import('three/addons/controls/OrbitControls.js'),import('three/addons/environments/RoomEnvironment.js').catch(()=>null)]);
   if(closed)return;
   viewport.replaceChildren();
   renderer=mountInteractiveScene(viewport,session.snapshot().scene,{
-   THREE,OrbitControls,
+   THREE,OrbitControls,RoomEnvironment:environmentModule?.RoomEnvironment,
    onSelect:index=>{if(index!==null)choose(index);},
    onSceneChange:change=>{if(change.index!==undefined){session.select(change.index);session.update({position:change.position});}}
   });
