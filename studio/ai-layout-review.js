@@ -1,3 +1,4 @@
+import { photoWarnings } from './ai-directions.js';
 import { validateAiComposition } from '../src/engine/ai-composition.js';
 import { renderAiComposition } from '../src/engine/ai-composition-render.js';
 import { renderEnrichment } from '../src/engine/ai-enrichment-render.js';
@@ -23,8 +24,8 @@ export async function inspectLayout(draft) {
       const timer = setTimeout(() => reject(new Error('Layout timeout')), 5000);
       frame.onload = () => { clearTimeout(timer); resolve(); };
       frame.srcdoc = `<!doctype html><html lang="ru"><meta charset="utf-8">
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-        <style>body{margin:0}${css}*{animation:none!important}</style><body>${html}</body></html>`;
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+        <style>body{margin:0}${css}*{animation:none!important}</style><body>${html.replaceAll('loading="lazy"', 'loading="eager"')}</body></html>`;
       document.body.append(frame);
     });
     const doc = frame.contentDocument;
@@ -48,6 +49,16 @@ export async function inspectLayout(draft) {
             width, code, sectionId:id, elementIndex, message:element.contentKey + ' · ' + message, fix
           });
           const mobile = width <= 700;
+          if (element.role === 'image') {
+            if (width === widths[0] && !node.alt.trim()) add('alt','проверьте, нужно ли описание изображения');
+            if (/^data:image\/(png|jpe?g|webp|gif|avif)[;,]/i.test(node.getAttribute('src'))) {
+              const warnings = photoWarnings(node.naturalWidth,node.naturalHeight,node.getBoundingClientRect().width,element.style);
+              for (const warning of warnings) add('photo',warning);
+            }
+          }
+          if (['text','list'].includes(element.role) && parseFloat(style.lineHeight) < size * 1.3) {
+            add('leading','слишком плотные строки',{lineHeight:150});
+          }
           if (['text','list','action'].includes(element.role) && size < 16) {
             add('small', 'шрифт ' + size + ' px', mobile ? {mobileFontSize:16} : {fontSize:16});
           }

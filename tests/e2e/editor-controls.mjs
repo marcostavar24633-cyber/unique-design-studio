@@ -609,6 +609,29 @@ try {
   await repairType.click();
   await undoType.waitFor();
   check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'Review changed main project');
+  const photoReview = await page.evaluate(async () => {
+    const {inspectLayout} = await import('/studio/ai-layout-review.js');
+    const canvas = document.createElement('canvas');
+    canvas.width = 80;
+    canvas.height = 10;
+    const elements = [{role:'image',contentKey:'photo',row:1,column:1,span:12,mobileOrder:1,style:{imageRatio:'1/1'}}];
+    return inspectLayout({composition:{sections:[{id:'image',purpose:'Фото',elements}]},
+      content:{photo:{src:canvas.toDataURL(),alt:''}}});
+  });
+  check(photoReview.filter(i=>i.code==='photo').length===8,'Missing crop or resolution warning');
+  check(photoReview.filter(i=>i.code==='alt').length===1,'Missing image description warning');
+  const beforeDirections = await aiFrame.getAttribute('srcdoc');
+  await page.getByRole('button',{name:'Сравнить 3 варианта дизайна'}).click();
+  const options = page.locator('.ai-directions article');
+  await options.nth(2).waitFor();
+  check(await options.first().locator('iframe').evaluate(f=>Math.abs(f.getBoundingClientRect().width-f.parentElement.clientWidth)<2),'Thumbnail does not fit card');
+  check(await options.count() === 3,'Expected three directions');
+  check(await aiFrame.getAttribute('srcdoc') === beforeDirections,'Comparison changed draft');
+  await page.getByRole('button',{name:'Применить · Компактный'}).click();
+  check((await aiFrame.getAttribute('srcdoc')).includes('--ai-gap:12px'),'Compact direction not applied');
+  check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'Direction modified project');
+  await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
+  check(await aiFrame.getAttribute('srcdoc') === beforeDirections,'Undo lost original composition');
   const draftHeading = page.locator('.draft-copy textarea');
   const applyCopy = page.getByRole('button',{name:'Применить текст',exact:true});
   await draftHeading.fill('Новая версия <тест>');
