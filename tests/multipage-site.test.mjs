@@ -17,3 +17,10 @@ test('offline export does not invent a public origin',()=>{
  assert.ok(!result.files['sitemap.xml']);
  assert.ok(!result.files['index.html'].includes('rel="canonical"'));
 });
+
+test('shared navigation uses relative routes and escapes labels',()=>{
+ const result=generateMultipageSite({pages:[{path:'/',project:full},{path:'/services/',label:'<Services>',project:full}]});
+ assert.ok(result.files['index.html'].includes('href="services/index.html"'));
+ assert.ok(result.files['services/index.html'].includes('href="../index.html"'));
+ assert.ok(result.files['services/index.html'].includes('aria-current="page">&lt;Services&gt;'));
+});
