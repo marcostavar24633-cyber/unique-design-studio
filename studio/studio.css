@@ -648,3 +648,27 @@ body:not(.dashboard-mode) .view--preview.sized #frame { max-width: none; }
 .site-pages section button { grid-column:auto; min-height:44px; white-space:normal; padding:6px }
 .site-pages section button:last-of-type { grid-column:1/-1; color:#ffb6a7 }
 .site-pages section :is(input,select) { width:100%; min-height:44px }
+
+.design-comparison {width:min(1240px,96vw);max-height:92dvh;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:clamp(12px,2vw,24px);overscroll-behavior:contain}
+.design-comparison::backdrop {background:#050a0dcb}
+.design-comparison header {position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--panel);padding:6px 0}
+.design-comparison :is(h2,h3,p) {margin:0;overflow-wrap:anywhere}
+.design-comparison h2 {font-size:clamp(17px,2vw,24px)}
+.design-comparison small {color:var(--muted);font-size:13px}
+.design-comparison button {min-height:44px}
+.design-choices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.design-choices article {display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.design-choices article.is-recommended {border-color:var(--accent)}
+.design-choices strong {color:var(--accent);font-size:13px}
+.design-choices button {margin-top:auto}
+.design-shot {position:relative;overflow:hidden;aspect-ratio:16/10;border-radius:8px}
+.design-shot iframe {position:absolute;inset:0;width:1280px;height:800px;max-width:none;transform-origin:top left;pointer-events:none;border:0}
+@media(max-width:850px){.design-choices {grid-template-columns:minmax(0,1fr)}}
+.design-comparison header {flex-wrap:wrap}
+.design-comparison header [role=group] {display:flex;flex:1 0 100%;gap:6px}
+.design-comparison [aria-pressed=true] {background:var(--accent);color:var(--accent-ink)}
+.design-comparison.is-phone .design-shot {width:min(100%,230px);margin-inline:auto;aspect-ratio:390/844}
+.design-comparison.is-phone iframe {width:390px;height:844px}
+.design-shot span {position:absolute;inset:0;display:grid;place-items:center;background:var(--panel);color:var(--muted)}
+.design-choices summary {cursor:pointer;color:var(--accent);padding-block:10px}
+.design-choices details p {font-size:14px;margin-bottom:8px}
