@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-13T19:43:02.032Z
+Время обновления: 2026-12-13T20:27:41.528Z
 Ветка: main
-Последний commit: ea43581e620f0a9669bed79e29bc9ffec6b6c5a3
-Дата коммита: 2026-12-13T23:42:48+04:00
-Сообщение: feat(studio): управление страницами, ZIP с проверкой ссылок и доступные анимации (#413)
+Последний commit: 0ec27837d2cc84b0ebec5a812626ec9594ed681e
+Дата коммита: 2026-12-14T00:27:23+04:00
+Сообщение: fix(studio): keep mobile Neurons readable and defer inline PWA notices during generation (#414)
 
 Последние коммиты:
+- 0ec2783 · 2026-12-14 · fix(studio): keep mobile Neurons readable and defer inline PWA notices during generation (#414)
+- f6f54b7 · 2026-12-13 · docs: refresh project handoff
 - ea43581 · 2026-12-13 · feat(studio): управление страницами, ZIP с проверкой ссылок и доступные анимации (#413)
 - adb9093 · 2026-12-13 · docs: refresh project handoff
 - 5556bbd · 2026-12-13 · feat(pages): preserve drafts across page editor sessions (#411)
 - 5349e44 · 2026-12-13 · docs: refresh project handoff
 - 6a88fa9 · 2026-12-13 · feat(3d): reconcile procedural knot with updated main (#410)
 - 1b01162 · 2026-12-13 · docs: refresh project handoff
-- 57804fb · 2026-12-13 · fix(svg-3d): handle extrusion failures without leaking geometry (#408)
-- cca22ce · 2026-12-13 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
