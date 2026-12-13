@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-13T06:53:35.595Z
+Время обновления: 2026-12-13T06:53:53.862Z
 Ветка: main
-Последний commit: e0ca0cd6b7b8fedaf40b9367a529bc6d3840509a
-Дата коммита: 2026-12-13T10:53:22+04:00
-Сообщение: Expose canonical URL in visual project editor (#391)
+Последний commit: ffada5303f3e320688cb48bfaed3212ce1c763cf
+Дата коммита: 2026-12-13T10:53:40+04:00
+Сообщение: Add dependency-free website ZIP export foundation (#392)
 
 Последние коммиты:
+- ffada53 · 2026-12-13 · Add dependency-free website ZIP export foundation (#392)
+- cba97b4 · 2026-12-13 · docs: refresh project handoff
 - e0ca0cd · 2026-12-13 · Expose canonical URL in visual project editor (#391)
 - db86fbc · 2026-12-12 · docs: refresh project handoff
 - 9e85050 · 2026-12-12 · Document 50-direction AI Studio engineering roadmap (#363)
 - 03d5947 · 2026-12-12 · AI creative director: original art direction contract (#321)
 - c325457 · 2026-12-12 · feat: adaptive headline typography for universal generation (#306)
 - ed9e236 · 2026-12-12 · docs: refresh project handoff
-- 4656025 · 2026-12-12 · Render explicit canonical and Open Graph page URLs (#390)
-- 3f662f6 · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
