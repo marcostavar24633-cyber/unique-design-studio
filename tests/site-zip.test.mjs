@@ -16,3 +16,9 @@ test('rejects unsafe archive entries',()=>{
  for(const name of ['../secret','/absolute','a/../b','a//b','a:bad']) assert.throws(()=>createSiteZip({[name]:'x'}),TypeError);
  assert.throws(()=>createSiteZip({}),TypeError);
 });
+
+test('ZIP size limit includes headers and central directory',()=>{
+ const limit=64*1024*1024;
+ assert.throws(()=>createSiteZip({'a':new Uint8Array(limit-99)}),RangeError);
+ assert.throws(()=>createSiteZip({'a':new Uint8Array(limit-101),'b':'x'}),RangeError);
+});
