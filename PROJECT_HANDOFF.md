@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-13T10:39:51.126Z
+Время обновления: 2026-12-13T10:45:17.580Z
 Ветка: main
-Последний commit: 8915ca566f10f12045bd5e07fb3107005b386a49
-Дата коммита: 2026-12-13T14:39:39+04:00
-Сообщение: Generate multipage static website packages (#393)
+Последний commit: 9b0dae73e27cb966df7b9821e5f52af99c5dc74a
+Дата коммита: 2026-12-13T14:45:03+04:00
+Сообщение: Inherit shared branding and site settings across pages (#394)
 
 Последние коммиты:
+- 9b0dae7 · 2026-12-13 · Inherit shared branding and site settings across pages (#394)
+- 3cd71c3 · 2026-12-13 · docs: refresh project handoff
 - 8915ca5 · 2026-12-13 · Generate multipage static website packages (#393)
 - ec82b70 · 2026-12-13 · feat: caption-aware gallery composition (#308)
 - 6acfad3 · 2026-12-13 · docs: refresh project handoff
 - ffada53 · 2026-12-13 · Add dependency-free website ZIP export foundation (#392)
 - cba97b4 · 2026-12-13 · docs: refresh project handoff
 - e0ca0cd · 2026-12-13 · Expose canonical URL in visual project editor (#391)
-- db86fbc · 2026-12-12 · docs: refresh project handoff
-- 9e85050 · 2026-12-12 · Document 50-direction AI Studio engineering roadmap (#363)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
