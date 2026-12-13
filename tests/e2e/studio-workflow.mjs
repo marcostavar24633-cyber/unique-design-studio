@@ -408,7 +408,8 @@ try {
   check(errors.length === 0, `ошибки браузерного JavaScript: ${errors.join('; ')}`);
   await context.close();
 
-  const project = await browser.newPage({acceptDownloads:true});
+  const siteContext = await browser.newContext({acceptDownloads:true});
+  const project = await siteContext.newPage();
   project.on('pageerror',error => failures.push(error.message));
   await project.goto(base+'/studio/index.html',{waitUntil:'networkidle'});
   await project.fill('#qs-niche','Тестовая студия интерьерного света');
@@ -416,7 +417,7 @@ try {
   await project.click('#quick-start [type="submit"]');
   await project.waitForFunction(()=>document.querySelector('#auto-status').textContent.includes('Готово'));
   await checkPages(project);
-  await project.close();
+  await siteContext.close();
 } finally {
   await browser.close();
   server.close();
