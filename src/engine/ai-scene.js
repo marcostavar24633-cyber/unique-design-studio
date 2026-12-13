@@ -12,7 +12,7 @@ export function validateScene(input){
   const preset=raw?.materialPreset===undefined?null:sceneMaterialPreset(raw.materialPreset);
   if(raw?.materialPreset!==undefined&&!preset)return fail();
   const o=preset?{...raw,...preset}:raw;
-  if(!o||!['box','sphere','torus','cone','cylinder','octahedron'].includes(o.geometry)||!vector(o.position,-10,10)||!vector(o.rotation,-7,7)||!finite(o.scale,0.1,5)||!color(o.color)||!finite(o.roughness,0,1)||!finite(o.metalness,0,1))return fail();
+  if(!o||!['box','sphere','torus','cone','cylinder','octahedron','knot'].includes(o.geometry)||!vector(o.position,-10,10)||!vector(o.rotation,-7,7)||!finite(o.scale,0.1,5)||!color(o.color)||!finite(o.roughness,0,1)||!finite(o.metalness,0,1))return fail();
   const physical=o.physical===undefined?undefined:validatePhysicalMaterial(o.physical);
   if(physical===null)return fail();
   objects.push({geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness,...(physical===undefined?{}:{physical})});
@@ -22,7 +22,7 @@ export function validateScene(input){
 export async function generateScene(brief,{request,graphicsMode,deviceOptions}={}){
  try{
  const direction=graphicsMode===undefined?null:graphicsDirection(graphicsMode,deviceOptions);
- const raw=await request('Design an original decorative 3D scene. Return JSON only: background hex, camera [x,y,z] within -20..20 and distance >=2, objects 1–24 with geometry box/sphere/torus/cone/cylinder/octahedron, position triple -10..10, rotation triple -7..7 radians, scale 0.1..5, color hex, roughness and metalness 0..1, or materialPreset one of '+sceneMaterialNames.join('/')+' (overrides roughness and metalness). Optional physical object: transmission, clearcoat, clearcoatRoughness, opacity 0..1, ior 1..2.5, thickness 0..2. No code, URLs or external assets. Data: '+JSON.stringify(brief)+(direction?'\n'+graphicsDirectionPrompt(graphicsMode,deviceOptions):''));
+ const raw=await request('Design an original decorative 3D scene. Return JSON only: background hex, camera [x,y,z] within -20..20 and distance >=2, objects 1–24 with geometry box/sphere/torus/cone/cylinder/octahedron/knot, position triple -10..10, rotation triple -7..7 radians, scale 0.1..5, color hex, roughness and metalness 0..1, or materialPreset one of '+sceneMaterialNames.join('/')+' (overrides roughness and metalness). Optional physical object: transmission, clearcoat, clearcoatRoughness, opacity 0..1, ior 1..2.5, thickness 0..2. No code, URLs or external assets. Data: '+JSON.stringify(brief)+(direction?'\n'+graphicsDirectionPrompt(graphicsMode,deviceOptions):''));
  const result=validateScene(typeof raw==='string'?JSON.parse(raw):raw);
  if(direction&&result.valid&&result.scene.objects.length>direction.maxObjects)return {valid:false,scene:null,source:'unavailable'};
  return {...result,source:result.valid?'ai':'unavailable'};
