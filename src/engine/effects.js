@@ -161,7 +161,7 @@ const CARD_CSS = {
   'layered-shadow': `${s(BOX)}{box-shadow:0 1px 2px color-mix(in srgb,var(--ds-text) 8%,transparent),0 6px 14px color-mix(in srgb,var(--ds-text) 7%,transparent),0 18px 36px color-mix(in srgb,var(--ds-text) 6%,transparent);transition:box-shadow .35s,transform .35s}${hov(BOX)}{box-shadow:0 2px 4px color-mix(in srgb,var(--ds-text) 9%,transparent),0 12px 26px color-mix(in srgb,var(--ds-text) 9%,transparent),0 34px 64px color-mix(in srgb,var(--ds-text) 10%,transparent)}` + MOTION(`${hov(BOX)}{transform:translateY(-4px)}`),
   'inner-parallax': MOTION(`${s(BOX, ' img')}{transform:translate(calc((var(--hx,.5) - .5) * -14px),calc((var(--hy,.5) - .5) * -14px)) scale(1.06);transition:transform .2s}${s(BOX, ' h3')}{transform:translate(calc((var(--hx,.5) - .5) * 6px),calc((var(--hy,.5) - .5) * 6px));transition:transform .2s}`),
   'satin-edge': `${s(BOX)}{position:relative}${s(BOX, '::after')}{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;padding:1px;background:linear-gradient(135deg,color-mix(in srgb,#fff 42%,transparent),color-mix(in srgb,var(--ds-accent) 46%,transparent) 42%,color-mix(in srgb,#fff 10%,transparent) 68%,color-mix(in srgb,var(--ds-accent) 32%,transparent));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;opacity:.58;transition:opacity .55s ease}${hov(BOX, '::after')}{opacity:.95}`,
-  'tilt-depth': `@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){${s(BOX)}{transform:perspective(900px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg)) translateY(-2px);transform-style:preserve-3d;transition:transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s;will-change:transform}${s(BOX, ':hover')},${s(BOX, ':focus-within')}{box-shadow:0 18px 42px color-mix(in srgb,var(--ds-text) 16%,transparent)}}`,
+  'tilt-depth': `@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){${s(BOX)},${s(BOX, '[data-reveal].is-in')}{transform:perspective(900px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg)) translateY(-2px);transform-style:preserve-3d;transition:transform .22s cubic-bezier(.2,.7,.2,1),box-shadow .22s}${s(BOX, ':hover')},${s(BOX, ':focus-within')}{box-shadow:0 18px 42px color-mix(in srgb,var(--ds-text) 16%,transparent)}}`,
   stack: `${s(BOX)}{position:relative;box-shadow:6px 6px 0 -1px var(--ds-surface),6px 6px 0 0 var(--ds-border),12px 12px 0 -1px var(--ds-surface),12px 12px 0 0 var(--ds-border);margin:0 12px 12px 0}` + MOTION(`${s(BOX)}{transition:box-shadow .35s,transform .35s}${hov(BOX)}{transform:translate(-3px,-3px);box-shadow:10px 10px 0 -1px var(--ds-surface),10px 10px 0 0 var(--ds-border),20px 20px 0 -1px var(--ds-surface),20px 20px 0 0 var(--ds-border)}`),
   neumorph: `${s(BOX)}{border-color:transparent;background:var(--ds-bg);box-shadow:8px 8px 18px color-mix(in srgb,var(--ds-text) 12%,transparent),-8px -8px 18px color-mix(in srgb,#fff 70%,transparent)}${hov(BOX)}{box-shadow:inset 6px 6px 14px color-mix(in srgb,var(--ds-text) 10%,transparent),inset -6px -6px 14px color-mix(in srgb,#fff 65%,transparent)}`,
   isometric: MOTION(`${s(BOX)}{transform:perspective(900px) rotateX(10deg) rotateZ(-2deg);transition:transform .45s var(--ds-ease),box-shadow .45s;box-shadow:0 18px 30px color-mix(in srgb,var(--ds-text) 12%,transparent)}${hov(BOX)}{transform:none;box-shadow:0 8px 16px color-mix(in srgb,var(--ds-text) 10%,transparent)}`),
@@ -172,7 +172,7 @@ const CARD_CSS = {
   'underline-arrow': `${s(ANY, ' h3')}{display:inline;background:linear-gradient(var(--ds-accent),var(--ds-accent)) 0 100%/0 2px no-repeat;transition:background-size .35s var(--ds-ease)}${hov(ANY, ' h3')}{background-size:100% 2px}${s(ANY, ' h3::after')}{content:" →";display:inline-block;color:var(--u-accent-ink);transition:transform .3s}${hov(ANY, ' h3::after')}{transform:translateX(5px)}`,
   'bento-accent': `@media(min-width:760px){.items--cards,.items--product,.adv--cards{grid-auto-flow:dense}.items--cards>.item:first-child,.items--product>.item:first-child,.adv--cards>li:first-child{grid-column:span 2;background:var(--u-tint)}}`,
   stagger: `@media(min-width:760px){.items--cards>.item:nth-child(even),.items--product>.item:nth-child(even),.adv--cards>li:nth-child(even),.items--bento>.item:nth-child(even){transform:translateY(clamp(18px,3vw,36px))}.items--cards,.items--product,.adv--cards,.items--bento{padding-bottom:clamp(18px,3vw,36px)}}`,
-  magnetic: MOTION(`${s(BOX)}{transform:translate(var(--mgx,0px),var(--mgy,0px));transition:transform .25s var(--ds-ease)}`),
+  magnetic: MOTION(`${s(BOX)},${s(BOX, '[data-reveal].is-in')}{transform:translate(var(--mgx,0px),var(--mgy,0px));transition:transform .25s var(--ds-ease)}`),
   'focus-dim': `@media(hover:hover){.items:has(>.item:hover)>.item:not(:hover),.adv:has(>li:hover)>li:not(:hover){opacity:.55;filter:saturate(.7)}.items>.item,.adv>li{transition:opacity .3s,filter .3s}}`,
   badges: `${s(BOX, ' .item__badge')}{position:absolute;top:0;right:16px;max-width:calc(100% - 32px);margin:0;padding:8px 10px 14px;border-radius:0;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 6px),0 100%);background:var(--ds-accent);color:var(--ds-accent-contrast);font-size:.72rem;font-weight:800;letter-spacing:.08em;text-align:center;text-transform:uppercase;box-shadow:0 4px 10px color-mix(in srgb,var(--ds-text) 18%,transparent)}${s(BOX)}{position:relative;overflow:hidden}`,
   counter: '',
@@ -184,6 +184,64 @@ export function cardEffectCss(id) {
   return BADGE_BASE + (CARD_CSS[id] || '') + REDUCED_CARD_MOTION;
 }
 
+// Embedded in exported pages. Only the active card needs a frame or a layout read.
+function bindCardPointer(selector, effect) {
+  if (typeof matchMedia !== 'function' || typeof requestAnimationFrame !== 'function') return;
+  const fine = matchMedia('(hover: hover) and (pointer: fine)');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const cards = document.querySelectorAll(selector);
+  const keys = effect === 'tilt-depth' ? ['--tilt-x', '--tilt-y']
+    : effect === 'magnetic' ? ['--mgx', '--mgy']
+    : effect === 'holo' ? ['--hx']
+    : effect === 'inner-parallax' ? ['--hx', '--hy'] : ['--mx', '--my'];
+  let card, frame = null, clientX, clientY;
+  function reset() {
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    if (card) for (const key of keys) card.style.removeProperty(key);
+    card = null;
+  }
+  function draw() {
+    frame = null;
+    if (!card || reduced.matches || !fine.matches) return reset();
+    const rect = card.getBoundingClientRect();
+    if (!rect.width || !rect.height) return reset();
+    const x = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+    const values = effect === 'tilt-depth' ? [(.5 - y) * 7 + 'deg', (x - .5) * 7 + 'deg']
+      : effect === 'magnetic' ? [(x - .5) * 8 + 'px', (y - .5) * 8 + 'px']
+      : effect === 'inner-parallax' || effect === 'holo' ? [x.toFixed(3), y.toFixed(3)]
+      : [x * 100 + '%', y * 100 + '%'];
+    keys.forEach((key, index) => card.style.setProperty(key, values[index]));
+  }
+  function move(event) {
+    if (event.pointerType === 'touch') return reset();
+    if (card !== event.currentTarget) reset();
+    card = event.currentTarget;
+    clientX = event.clientX;
+    clientY = event.clientY;
+    if (frame === null) frame = requestAnimationFrame(draw);
+  }
+  function leave(event) {
+    if (event.currentTarget === card) reset();
+  }
+  function sync() {
+    reset();
+    const method = fine.matches && !reduced.matches ? 'addEventListener' : 'removeEventListener';
+    for (const target of cards) {
+      target[method]('pointermove', move, {passive:true});
+      target[method]('pointerleave', leave);
+      target[method]('pointercancel', leave);
+    }
+    window[method]('blur', reset);
+  }
+  for (const media of [fine, reduced]) {
+    if (media.addEventListener) media.addEventListener('change', sync);
+    else media.addListener?.(sync);
+  }
+  sync();
+}
+
 /** Скрипты эффектов: только мелкие обработчики, отключаются при reduced-motion и на сенсорных экранах. */
 export function effectsScript(fx) {
   if (!fx) return '';
@@ -191,8 +249,9 @@ export function effectsScript(fx) {
   const fine = "matchMedia('(hover: hover) and (pointer: fine)').matches";
   const box = BOX.join(',');
   const parts = [];
-  if (['spotlight', 'border-glow', 'holo', 'inner-parallax', 'tilt-depth'].includes(fx.card)) parts.push(`if(${fine}&&${ok}){document.querySelectorAll(${JSON.stringify(box)}).forEach(function(c){c.addEventListener('pointermove',function(e){var r=c.getBoundingClientRect(),x=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));c.style.setProperty('--mx',(x*100)+'%');c.style.setProperty('--my',(y*100)+'%');c.style.setProperty('--hx',x.toFixed(3));c.style.setProperty('--hy',y.toFixed(3));if(${JSON.stringify(fx.card === 'tilt-depth')}){c.style.setProperty('--tilt-x',((.5-y)*7)+'deg');c.style.setProperty('--tilt-y',((x-.5)*7)+'deg')}});c.addEventListener('pointerleave',function(){c.style.setProperty('--hx','.5');c.style.setProperty('--hy','.5');c.style.setProperty('--tilt-x','0deg');c.style.setProperty('--tilt-y','0deg')})})}`);
-  if (fx.card === 'magnetic') parts.push(`if(${fine}&&${ok}){document.querySelectorAll(${JSON.stringify(box)}).forEach(function(c){c.addEventListener('pointermove',function(e){var r=c.getBoundingClientRect();c.style.setProperty('--mgx',((e.clientX-r.left)/r.width-.5)*8+'px');c.style.setProperty('--mgy',((e.clientY-r.top)/r.height-.5)*8+'px')});c.addEventListener('pointerleave',function(){c.style.setProperty('--mgx','0px');c.style.setProperty('--mgy','0px')})})}`);
+  if (['spotlight', 'border-glow', 'holo', 'inner-parallax', 'tilt-depth', 'magnetic'].includes(fx.card)) {
+    parts.push(`(${bindCardPointer})(${JSON.stringify(box)},${JSON.stringify(fx.card)})`);
+  }
   // Счётчик: число из текста набирается при появлении. Текст для чтения с экрана остаётся итоговым.
   if (fx.card === 'counter') parts.push(`if(${ok}&&'IntersectionObserver'in window){var cio=new IntersectionObserver(function(es){es.forEach(function(en){if(!en.isIntersecting)return;cio.unobserve(en.target);var el=en.target,full=el.textContent,m=full.match(/\\d[\\d\\s]*/);if(!m)return;var target=parseInt(m[0].replace(/\\s/g,''),10);if(!(target>1))return;el.setAttribute('aria-label',full);var t0=performance.now();(function step(t){var k=Math.min(1,(t-t0)/1200),v=Math.round(target*(1-Math.pow(1-k,3)));el.textContent=full.replace(m[0],String(v)+(/\\s$/.test(m[0])?' ':''));if(k<1)requestAnimationFrame(step);else el.textContent=full})(t0)})},{threshold:.6});document.querySelectorAll('.adv>li h3,.items>.item h3').forEach(function(h){if(/\\d/.test(h.textContent))cio.observe(h)})}`);
   // Первый экран.
