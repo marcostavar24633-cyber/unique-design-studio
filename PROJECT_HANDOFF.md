@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-13T18:53:20.058Z
+Время обновления: 2026-12-13T19:43:02.032Z
 Ветка: main
-Последний commit: 5556bbd5e575526cc80cce432e5463c9f6a1b11e
-Дата коммита: 2026-12-13T22:53:07+04:00
-Сообщение: feat(pages): preserve drafts across page editor sessions (#411)
+Последний commit: ea43581e620f0a9669bed79e29bc9ffec6b6c5a3
+Дата коммита: 2026-12-13T23:42:48+04:00
+Сообщение: feat(studio): управление страницами, ZIP с проверкой ссылок и доступные анимации (#413)
 
 Последние коммиты:
+- ea43581 · 2026-12-13 · feat(studio): управление страницами, ZIP с проверкой ссылок и доступные анимации (#413)
+- adb9093 · 2026-12-13 · docs: refresh project handoff
 - 5556bbd · 2026-12-13 · feat(pages): preserve drafts across page editor sessions (#411)
 - 5349e44 · 2026-12-13 · docs: refresh project handoff
 - 6a88fa9 · 2026-12-13 · feat(3d): reconcile procedural knot with updated main (#410)
 - 1b01162 · 2026-12-13 · docs: refresh project handoff
 - 57804fb · 2026-12-13 · fix(svg-3d): handle extrusion failures without leaking geometry (#408)
 - cca22ce · 2026-12-13 · docs: refresh project handoff
-- 3f485b3 · 2026-12-13 · feat(pages): rebase validated multipage management API (#407)
-- 42a1ac0 · 2026-12-13 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
