@@ -118,8 +118,20 @@ export async function runLayoutMatrix(browser, failures, widths = [390, 768, 128
   for (const { name, html } of layoutPages()) {
     await motionPage.setContent(html, { waitUntil: 'load' });
     await motionPage.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await motionPage.evaluate(() => document.querySelectorAll('[data-reveal]').forEach(e => e.classList.add('is-in')));
-    await motionPage.waitForTimeout(1600); // появление первого экрана и блоков завершилось
+    // Let hero layout and the initial IntersectionObserver deliveries settle
+    // before revealing offscreen content for synchronous hit testing.
+    await motionPage.waitForTimeout(1600);
+    const hidden = await motionPage.evaluate(async () => {
+      await document.fonts.ready;
+      const blocks = [...document.querySelectorAll('[data-reveal]')];
+      for (const el of blocks) el.classList.add('is-in');
+      const transitions = blocks.flatMap(el => el.getAnimations())
+        .filter(animation => animation instanceof CSSTransition);
+      await Promise.allSettled(transitions.map(animation => animation.finished));
+      return blocks.filter(el => el.getClientRects().length && Number(getComputedStyle(el).opacity) < 0.05)
+        .map(el => el.outerHTML.slice(0,100));
+    });
+    if (hidden.length) failures.push(name + ' — скрытые блоки после появления: ' + hidden.join(', '));
     const found = await motionPage.evaluate(`(${LAYOUT_QA_SOURCE})({ limit: 12 })`);
     for (const f of found) failures.push(`раскладка ${name} @1280 с движением: ${f.kind} — ${f.el} «${f.text}» (${f.detail})`);
     runs++;
