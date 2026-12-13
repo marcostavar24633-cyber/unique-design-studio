@@ -2,8 +2,11 @@ import { generate } from './index.js';
 import { createSeoArtifacts } from './seo-artifacts.js';
 
 // Explicit page briefs; never invent public domains or business content.
-export function generateMultipageSite({origin,pages} = {}, options = {}) {
+export function generateMultipageSite({origin,pages,sharedProject = {}} = {}, options = {}) {
   if (!Array.isArray(pages) || !pages.length || pages.length > 30) throw new TypeError('Expected 1–30 page briefs');
+  if (!sharedProject || typeof sharedProject !== 'object' || Array.isArray(sharedProject)) throw new TypeError('Invalid shared project');
+  const sharedKeys = ['brand','lang','palette','accent','brandProfile','fonts','tier','navStyle','buttonStyle','sectionLayout','motionStyle','imageMask','artDirectionPreset'];
+  const shared = Object.fromEntries(sharedKeys.filter(key=>Object.hasOwn(sharedProject,key)).map(key=>[key,sharedProject[key]]));
   const seen = new Set();
   for (const page of pages) {
     if (!page || typeof page.path !== 'string' || !/^\/(?:[a-z0-9][a-z0-9-]*\/)*$/.test(page.path) || seen.has(page.path)) throw new TypeError('Invalid or duplicate page route');
@@ -16,7 +19,13 @@ export function generateMultipageSite({origin,pages} = {}, options = {}) {
   const reports = [];
   const escape = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   for (const [index,page] of pages.entries()) {
-    const generated = generate({...page.project,canonicalUrl:seo?.urls[index] || ''},options);
+    const commonSite = sharedProject.site || {};
+    const pageSite = page.project.site || {};
+    const site = {...commonSite,...pageSite};
+    for (const key of ['contacts','header','footer','settings','fieldStates']) {
+      site[key] = {...commonSite[key],...pageSite[key]};
+    }
+    const generated = generate({...shared,...page.project,site,canonicalUrl:seo?.urls[index] || ''},options);
     const filename = page.path.slice(1) + 'index.html';
     const depth = page.path.split('/').filter(Boolean).length;
     const prefix = '../'.repeat(depth);
