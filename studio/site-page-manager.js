@@ -25,7 +25,7 @@ export function mountSitePageManager(container, {session, readDraft, onChange}) 
     label.value = pages.find(page => page.path === activePath)?.label || '';
     controls.forEach(({button,type}) => {
       button.disabled = (activePath === '/' && ['remove','rename'].includes(type)) ||
-        (pages.length >= 30 && type === 'duplicate');
+        (pages.length >= 30 && ['duplicate','add'].includes(type));
     });
   };
   const apply = operation => {
@@ -38,11 +38,11 @@ export function mountSitePageManager(container, {session, readDraft, onChange}) 
   };
   select.addEventListener('change',()=>apply(()=>session.select(select.value,readDraft())));
   panel.append(select,route,label);
-  for (const [type,title] of [['duplicate','Копировать'],['rename','Изменить адрес'],['label','Сохранить название'],['remove','Удалить страницу']]) {
+  for (const [type,title] of [['add','Добавить страницу'],['duplicate','Копировать'],['rename','Изменить адрес'],['label','Сохранить название'],['remove','Удалить страницу']]) {
     const button = doc.createElement('button');
     button.type = 'button';
     button.textContent = title;
-    button.addEventListener('click',()=>apply(()=>session.edit({type,path:session.snapshot().activePath,newPath:route.value.trim(),label:label.value},readDraft())));
+    button.addEventListener('click',()=>apply(()=>session.edit({type,path:session.snapshot().activePath,newPath:route.value.trim(),label:label.value,project:{title:label.value.trim() || 'Новая страница'}},readDraft())));
     controls.push({button,type});
     panel.append(button);
   }
