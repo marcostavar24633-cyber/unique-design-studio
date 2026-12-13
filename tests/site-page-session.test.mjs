@@ -25,3 +25,14 @@ test('invalid actions leave the session unchanged',()=>{
  assert.throws(()=>session.edit({type:'remove',path:'/'},{title:'Draft'}),TypeError);
  assert.deepEqual(session.snapshot(),before);
 });
+
+test('adding a page preserves the current draft and rejects route collisions',()=>{
+ const session=createSitePageSession(initial());
+ const next=session.edit({type:'add',newPath:'/contact/',label:'Contact',project:{title:'Contact'}},{title:'Edited home'});
+ assert.equal(next.pages.length,3);
+ assert.equal(next.pages[0].project.title,'Edited home');
+ assert.equal(next.pages[2].path,'/contact/');
+ assert.equal(next.activePath,'/');
+ assert.throws(()=>session.edit({type:'add',newPath:'/contact/',project:{}},{title:'Other'}),TypeError);
+ assert.deepEqual(session.snapshot(),next);
+});
