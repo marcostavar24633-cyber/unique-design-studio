@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-13T18:41:59.829Z
+Время обновления: 2026-12-13T18:53:20.058Z
 Ветка: main
-Последний commit: 6a88fa91be02195841548e3dbe8b5dce234b7a20
-Дата коммита: 2026-12-13T22:41:46+04:00
-Сообщение: feat(3d): reconcile procedural knot with updated main (#410)
+Последний commit: 5556bbd5e575526cc80cce432e5463c9f6a1b11e
+Дата коммита: 2026-12-13T22:53:07+04:00
+Сообщение: feat(pages): preserve drafts across page editor sessions (#411)
 
 Последние коммиты:
+- 5556bbd · 2026-12-13 · feat(pages): preserve drafts across page editor sessions (#411)
+- 5349e44 · 2026-12-13 · docs: refresh project handoff
 - 6a88fa9 · 2026-12-13 · feat(3d): reconcile procedural knot with updated main (#410)
 - 1b01162 · 2026-12-13 · docs: refresh project handoff
 - 57804fb · 2026-12-13 · fix(svg-3d): handle extrusion failures without leaking geometry (#408)
 - cca22ce · 2026-12-13 · docs: refresh project handoff
 - 3f485b3 · 2026-12-13 · feat(pages): rebase validated multipage management API (#407)
 - 42a1ac0 · 2026-12-13 · docs: refresh project handoff
-- 4b089ea · 2026-12-13 · test(3D): cover shadow quality budgets and key light (#405)
-- c321d55 · 2026-12-13 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
