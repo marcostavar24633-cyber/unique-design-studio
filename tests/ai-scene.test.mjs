@@ -23,6 +23,13 @@ test('octahedron survives generation and has a faceted fallback',async()=>{
  assert.equal((renderSceneFallback(result.scene).match(/<path /g)||[]).length,2);
 });
 
+test('procedural knot survives AI validation and SVG fallback',async()=>{
+ const result=await generateScene({}, {request:async()=>({...scene,objects:[{...object,geometry:'knot'}]})});
+ assert.equal(result.source,'ai');assert.equal(result.scene.objects[0].geometry,'knot');
+ const {renderSceneFallback}=await import('../src/engine/ai-scene-preview.js');
+ assert.match(renderSceneFallback(result.scene),/stroke-linecap="round"/);
+});
+
 test('AI material preset resolves to existing scene material fields',async()=>{
  const result=await generateScene({}, {request:async()=>({...scene,objects:[{...object,materialPreset:'chrome'}]})});
  assert.equal(result.source,'ai');assert.equal(result.scene.objects[0].roughness,.12);assert.equal(result.scene.objects[0].metalness,1);
