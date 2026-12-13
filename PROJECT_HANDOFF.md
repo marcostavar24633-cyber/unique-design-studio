@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-13T17:57:42.785Z
+Время обновления: 2026-12-13T18:05:18.234Z
 Ветка: main
-Последний commit: ada299409557b4e434150516533d96e44d69dc33
-Дата коммита: 2026-12-13T21:57:28+04:00
-Сообщение: test(3d): cover physical material resource lifecycle (#396)
+Последний commit: 1d378807be8ae3d067f143a859970e26c5528c5c
+Дата коммита: 2026-12-13T22:05:02+04:00
+Сообщение: feat(3D): bridge validated SVG primitives into scene generation (#401)
 
 Последние коммиты:
+- 1d37880 · 2026-12-13 · feat(3D): bridge validated SVG primitives into scene generation (#401)
+- f2b6ad6 · 2026-12-13 · docs: refresh project handoff
 - ada2994 · 2026-12-13 · test(3d): cover physical material resource lifecycle (#396)
 - 0f13676 · 2026-12-13 · docs: refresh project handoff
 - 9b0dae7 · 2026-12-13 · Inherit shared branding and site settings across pages (#394)
 - 3cd71c3 · 2026-12-13 · docs: refresh project handoff
 - 8915ca5 · 2026-12-13 · Generate multipage static website packages (#393)
 - ec82b70 · 2026-12-13 · feat: caption-aware gallery composition (#308)
-- 6acfad3 · 2026-12-13 · docs: refresh project handoff
-- ffada53 · 2026-12-13 · Add dependency-free website ZIP export foundation (#392)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
