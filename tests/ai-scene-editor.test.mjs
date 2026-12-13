@@ -13,4 +13,9 @@ test('rejects invalid object index, out-of-range values and unknown keys',()=>{
  assert.equal(editSceneObject(scene,0,{script:'alert(1)'}).valid,false);
  assert.equal(editSceneObject(scene,0,{position:[NaN,0,0]}).valid,false);
 });
+test('supports the procedural knot geometry without changing other scene data',()=>{
+ const result=editSceneObject(scene,0,{geometry:'knot'});
+ assert.equal(result.valid,true);assert.equal(result.scene.objects[0].geometry,'knot');
+ assert.equal(scene.objects[0].geometry,'box');
+});
 test('invalid scenes cannot be serialized',()=>assert.equal(serializeScene({...scene,objects:[]}),null));
