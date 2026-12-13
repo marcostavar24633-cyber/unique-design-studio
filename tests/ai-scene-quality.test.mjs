@@ -16,7 +16,8 @@ import {configureSceneShadows} from '../src/engine/ai-scene-shadows.js';
 function shadowFixture(){
  const disposed=[];const renderer={shadowMap:{enabled:false,type:null}};
  const map={dispose(){disposed.push('map')}};
- const light={shadow:{map,mapSize:{x:512,y:512,set(x,y){this.x=x;this.y=y;}},camera:{updateProjectionMatrix(){this.updated=true;}}}};\n const unusedLight={shadow:{map:null,mapSize:{x:512,y:512,set(x,y){this.x=x;this.y=y;}},camera:{updateProjectionMatrix(){}}}};
+ const light={shadow:{map,mapSize:{x:512,y:512,set(x,y){this.x=x;this.y=y;}},camera:{updateProjectionMatrix(){this.updated=true;}}}};
+ const unusedLight={shadow:{map:null,mapSize:{x:512,y:512,set(x,y){this.x=x;this.y=y;}},camera:{updateProjectionMatrix(){}}}};
  const mesh={castShadow:false,receiveShadow:false};
  return {renderer,light,lights:[unusedLight,light],mesh,disposed};
 }
