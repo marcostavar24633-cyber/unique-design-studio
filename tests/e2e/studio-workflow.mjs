@@ -146,8 +146,8 @@ try {
     clientWidth: node.clientWidth,
   }));
   check(['auto', 'scroll'].includes(mobileToolbar.overflowX), 'мобильная панель действий не поддерживает горизонтальную прокрутку');
-  check(await page.locator('#ai-usage').evaluate(node => parseFloat(getComputedStyle(node).maxWidth) <= 145),
-    'счётчик AI Neurons занимает слишком много места на мобильном экране');
+  check(await page.locator('#ai-usage').evaluate(node => node.getBoundingClientRect().width <= 145),
+    'счётчик без данных занимает слишком много места на мобильном экране');
   const ownTab = await page.locator('#ptab-own').evaluate(node => ({
     whiteSpace: getComputedStyle(node).whiteSpace,
     height: node.getBoundingClientRect().height,

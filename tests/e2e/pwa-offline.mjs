@@ -101,6 +101,19 @@ try{
  previous = false;
  await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
  await page.waitForSelector('#pwa-update',{state:'attached'});
+ await page.setViewportSize({width:375,height:812});
+ await page.evaluate(()=>{
+   document.body.classList.remove('dashboard-mode','workspace-settings-collapsed');
+   document.querySelector('#auto-go').disabled=true;
+ });
+ const notice = page.locator('.panel #pwa-update');
+ await notice.waitFor({state:'attached'});
+ assert.equal(await notice.isVisible(),false,'update must wait for generation');
+ await page.evaluate(()=>document.querySelector('#auto-go').disabled=false);
+ await notice.waitFor({state:'visible'});
+ assert.equal(await notice.evaluate(el=>getComputedStyle(el).position),'static');
+ await notice.getByRole('button',{name:'Позже'}).click();
+ assert.equal(await notice.isVisible(),false);
  await page.close();
  const reopened = await context.newPage();
  await reopened.goto(base+'/studio/');
