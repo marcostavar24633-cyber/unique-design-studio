@@ -639,3 +639,12 @@ body:not(.dashboard-mode) .view--preview.sized #frame { max-width: none; }
 .ai-layout-review ul:empty { display: none; }
 .ai-layout-review button { min-height: 44px; margin-block-start: 8px; white-space: normal; }
 .ai-layout-review button[hidden] { display: none; }
+
+.site-pages { padding:12px; margin:10px 0; border:1px solid #625337; border-radius:12px; background:#191919; color:#eee; overflow-wrap:anywhere }
+.site-pages summary { cursor:pointer; color:#ebca86; padding:6px 0; font-weight:600 }
+.site-pages small { display:block; line-height:1.5; margin:8px 0; color:#ccc }
+.site-pages section { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+.site-pages section > * { min-width:0; grid-column:1/-1; margin:0 }
+.site-pages section button { grid-column:auto; min-height:44px; white-space:normal; padding:6px }
+.site-pages section button:last-of-type { grid-column:1/-1; color:#ffb6a7 }
+.site-pages section :is(input,select) { width:100%; min-height:44px }

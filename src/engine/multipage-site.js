@@ -1,6 +1,49 @@
 import { generate } from './index.js';
 import { createSeoArtifacts } from './seo-artifacts.js';
 
+import { MAX_HTML, parseHtml, walk } from './html-lite.js';
+import { esc } from './util.js';
+
+// Check final markup, including navigation injected after the per-page audit.
+function checkLinks(files, reports, origin) {
+  const base = origin ? new URL(origin).origin : 'https://offline.invalid';
+  const anchors = new Map();
+  const links = [];
+  const issues = [];
+  for (const {filename, path} of reports) {
+    // Embedded photographs need not consume the HTML parser's input budget.
+    const html = files[filename].replace(/data:image\/[\w+.-]+;base64,[a-z0-9+/=]+/gi, '');
+    const ids = new Set();
+    anchors.set('/' + filename, ids);
+    if (html.length > MAX_HTML) {
+      issues.push({path, href:'', reason:'page-too-large-to-check'});
+      anchors.set('/' + filename, null);
+      continue;
+    }
+    const hrefs = new Set();
+    walk(parseHtml(html), ({tag, attrs}) => {
+      if (attrs.id) ids.add(attrs.id);
+      if (tag === 'a' && attrs.href) hrefs.add(attrs.href);
+    });
+    for (const href of hrefs) links.push({path, href});
+  }
+  for (const {path, href} of links) {
+    try {
+      const url = new URL(href, base + path);
+      if (url.origin !== base) continue;
+      const target = decodeURIComponent(url.pathname).replace(/\/$/, '/index.html');
+      const ids = anchors.get(target);
+      if (ids === undefined) issues.push({path, href, reason:'missing-page'});
+      else if (ids && url.hash && !ids.has(decodeURIComponent(url.hash.slice(1)))) {
+        issues.push({path, href, reason:'missing-anchor'});
+      }
+    } catch {
+      issues.push({path, href, reason:'invalid-url'});
+    }
+  }
+  return issues;
+}
+
 // Explicit page briefs; never invent public domains or business content.
 export function generateMultipageSite({origin,pages,sharedProject = {}} = {}, options = {}) {
   if (!Array.isArray(pages) || !pages.length || pages.length > 30) throw new TypeError('Expected 1–30 page briefs');
@@ -17,7 +60,6 @@ export function generateMultipageSite({origin,pages,sharedProject = {}} = {}, op
   const seo = origin === undefined ? null : createSeoArtifacts({origin,paths:[...seen]});
   const files = Object.assign(Object.create(null),seo?.files);
   const reports = [];
-  const escape = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   for (const [index,page] of pages.entries()) {
     const commonSite = sharedProject.site || {};
     const pageSite = page.project.site || {};
@@ -32,10 +74,14 @@ export function generateMultipageSite({origin,pages,sharedProject = {}} = {}, op
     const links = pages.map(target => {
       const href = prefix + target.path.slice(1) + 'index.html';
       const label = String(target.label || target.project.title || target.path).slice(0,80);
-      return '<a href="' + escape(href) + '"' + (target.path === page.path ? ' aria-current="page"' : '') + '>' + escape(label) + '</a>';
-    }).join(' · ');
-    files[filename] = generated.html.replace('</header>', '<nav aria-label="Pages" style="padding:12px;display:flex;flex-wrap:wrap;gap:12px">' + links + '</nav></header>');
+      return '<a href="' + esc(href) + '"' + (target.path === page.path ? ' aria-current="page"' : '') + '>' + esc(label) + '</a>';
+    }).join('');
+    const navLabel = generated.project.lang.startsWith('en') ? 'Pages' : 'Страницы сайта';
+    const nav = '<nav aria-label="' + navLabel + '" style="padding:12px var(--ds-gutter,12px);display:flex;flex-wrap:wrap;gap:12px;overflow-wrap:anywhere;max-height:30vh;overflow:auto">' + links + '</nav>';
+    // A replacement callback keeps literal $ sequences in user labels intact.
+    files[filename] = generated.html.replace('</header>', () => nav + '</header>');
     reports.push({path:page.path,filename,audit:generated.audit});
   }
-  return {files,pages:reports,ok:reports.every(page=>page.audit.ok)};
+  const linkIssues = checkLinks(files, reports, origin);
+  return {files,pages:reports,linkIssues,ok:!linkIssues.length && reports.every(page=>page.audit.ok)};
 }

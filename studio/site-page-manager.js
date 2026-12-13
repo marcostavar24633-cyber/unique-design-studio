@@ -9,6 +9,9 @@ export function mountSitePageManager(container, {session, readDraft, onChange, c
   route.placeholder='/about/';
   route.setAttribute('aria-label','Новый адрес страницы');
   const label = doc.createElement('input');
+  label.placeholder='Название страницы';
+  label.maxLength=80;
+  route.maxLength=200;
   label.setAttribute('aria-label','Название страницы');
   const status = doc.createElement('p');
   status.setAttribute('role','status');
@@ -23,6 +26,7 @@ export function mountSitePageManager(container, {session, readDraft, onChange, c
     }));
     select.value = activePath;
     label.value = pages.find(page => page.path === activePath)?.label || '';
+    label.defaultValue = label.value;
     controls.forEach(({button,type}) => {
       button.disabled = (activePath === '/' && ['remove','rename'].includes(type)) ||
         (pages.length >= 30 && ['duplicate','add'].includes(type));
@@ -31,7 +35,13 @@ export function mountSitePageManager(container, {session, readDraft, onChange, c
   const apply = operation => {
     let state;
     try { state = operation(); }
-    catch (error) { status.textContent = 'Не удалось изменить страницу: '+error.message; render(); return; }
+    catch (error) {
+      status.textContent = error.message === 'Invalid or occupied route'
+        ? 'Укажите свободный адрес вида /about/ из строчных латинских букв, цифр и дефисов.'
+        : 'Не удалось изменить страницу. Проверьте адрес и название.';
+      select.value = session.snapshot().activePath;
+      return;
+    }
     render();
     status.textContent = 'Изменения применены';
     onChange(state);
@@ -42,7 +52,18 @@ export function mountSitePageManager(container, {session, readDraft, onChange, c
     const button = doc.createElement('button');
     button.type = 'button';
     button.textContent = title;
-    button.addEventListener('click',()=>apply(()=>session.edit({type,path:session.snapshot().activePath,newPath:route.value.trim(),label:label.value,...(type === 'add' ? {project:createPageDraft(label.value.trim())} : {})},readDraft())));
+    button.addEventListener('click', () => {
+      const path = select.value;
+      if (type === 'remove' && !doc.defaultView.confirm('Удалить страницу ' + path + ' вместе с её содержимым?')) return;
+      const newPath = route.value.trim();
+      const name = label.value.trim();
+      const action = {type,path,newPath,label:name};
+      if (type === 'add') {
+        action.label = name && name !== label.defaultValue ? name : newPath;
+        action.project = createPageDraft(action.label);
+      }
+      apply(() => session.edit(action,readDraft()));
+    });
     controls.push({button,type});
     panel.append(button);
   }

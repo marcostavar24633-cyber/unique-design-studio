@@ -1,3 +1,6 @@
+import {mountSitePageManager} from './site-page-manager.js';
+import {pageDraft,pageSession,projectFromPages} from './site-page-project.js';
+import {generateMultipageSite} from '../src/engine/multipage-site.js';
 import { createSiteZip } from '../src/engine/site-zip.js';
 import { createSeoArtifacts } from '../src/engine/seo-artifacts.js';
 import { demoFields } from './demo-fields.js';
@@ -180,7 +183,13 @@ let contentPrompt = () => '';
 
 let localSavedAt = 0;
 // Quota limits writes, but a readable local snapshot can still be the newest.
-const validSnapshot = saved => saved?.raw && typeof saved.raw === 'object' && !Array.isArray(saved.raw);
+function validSnapshot(saved) {
+  if (!saved?.raw || typeof saved.raw !== 'object' || Array.isArray(saved.raw)) return false;
+  try {
+    if (Object.hasOwn(saved.raw,'sitePages')) pageSession(saved.raw);
+    return true;
+  } catch { return false; }
+}
 try {
   const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
   if (validSnapshot(saved)) {
@@ -1145,7 +1154,8 @@ function buildForm() {
   const autoEffectsAvailable = effectMode === 'auto' || (effectMode === 'mixed' && (!state.raw.cardEffect || !state.raw.heroEffect));
   const quickActions = `<section class="editor-quick-actions" aria-label="Быстрые действия"><strong>Быстрые действия</strong><small>Дополняются только пустые поля по нише. Контакты, тарифы, калькулятор и фото «До и после» задаются вручную.</small><button type="button" data-demo-fill title="Сохранит заполненные поля и фотографии">Дополнить пустые поля примерами</button>${state.raw.demoContent ? '<button type="button" data-demo-ack>Я заменил примеры на проверенные данные</button>' : ''}<button type="button" data-refresh-design>Новый вариант дизайна</button><button type="button" data-refresh-effects${autoEffectsAvailable ? '' : ' disabled'} title="${autoEffectsAvailable ? 'Обновить автоматически подобранные эффекты' : 'Переключите режим эффектов на «Авто» или «Смешанный»'}">Новый вариант эффектов</button></section>`;
   const editorNavigation = `<div class="editor-navigation"><label for="editor-section-select">Раздел редактора</label><div class="editor-navigation__controls"><select id="editor-section-select" data-editor-category aria-label="Раздел редактора"><option value="all"${editorSectionFilter === 'all' ? ' selected' : ''}>Все разделы</option>${GROUPS.map(([title]) => `<option value="${esc(title)}"${editorSectionFilter === title ? ' selected' : ''}>${esc(title)}</option>`).join('')}</select><input type="search" data-editor-search value="${esc(editorFieldQuery)}" placeholder="Найти настройку…" aria-label="Найти настройку"></div><small data-editor-nav-status aria-live="polite"></small></div>`;
-  const html = editorNavigation + quickActions + GROUPS.map(([title, open, fields]) => `<details class="group"${open ? ' open' : ''}><summary>${title}</summary><div class="fields">${fields.map(([path, label, type = 'text', hint = '']) => {
+  const pagesPanel = '<details class="site-pages"><summary>Страницы сайта · ' + esc(state.raw.sitePages?.activePath || '/') + '</summary><small>Для новой страницы введите адрес и название. После добавления выберите её в списке. Бренд, стили, шапка и подвал общие. Для ZIP укажите корневой HTTPS-адрес на главной.</small></details>';
+  const html = editorNavigation + pagesPanel + quickActions + GROUPS.map(([title, open, fields]) => `<details class="group"${open ? ' open' : ''}><summary>${title}</summary><div class="fields">${fields.map(([path, label, type = 'text', hint = '']) => {
     const id = 'f-' + path.replace(/[^a-z]/gi, '-');
     const small = hint ? `<small id="${id}-h">${hint}</small>` : '';
     const d = hint ? ` aria-describedby="${id}-h"` : '';
@@ -1223,7 +1233,25 @@ function buildForm() {
   // Раскрытые группы и прокрутка сохраняются: пересборка после перестановки не должна сворачивать панель.
   const openGroups = new Set([...$('#form').querySelectorAll('details.group[open]>summary')].map(n => n.textContent));
   const scrollTop = $('#form').scrollTop;
+  const pagesOpen = $('#form .site-pages')?.open;
   $('#form').innerHTML = html;
+  const panel = $('#form .site-pages');
+  panel.open = Boolean(pagesOpen);
+  panel.addEventListener('input', event => event.stopPropagation());
+  panel.addEventListener('change', event => event.stopPropagation());
+  const mountPages = () => mountSitePageManager(panel, {
+    session:pageSession(state.raw),
+    readDraft:() => pageDraft(state.raw),
+    createPageDraft:title => ({title:title || 'Новая страница',niche:state.raw.niche}),
+    onChange:snapshot => {
+      const next = projectFromPages(snapshot,state.raw);
+      document.dispatchEvent(new Event('uds-project-changed'));
+      load(next,'Страницы обновлены');
+      $('#form .site-pages select').focus();
+    }
+  });
+  if (panel.open) mountPages();
+  else panel.addEventListener('toggle', () => { if (panel.open) mountPages(); }, {once:true});
   enhanceVisualOptionControls();
   if (openGroups.size) $('#form').querySelectorAll('details.group').forEach(d => { if (openGroups.has(d.querySelector('summary').textContent)) d.open = true; });
   $('#form [data-editor-category]').value = editorSectionFilter;
@@ -1369,11 +1397,34 @@ $('#view-publish')?.addEventListener('click', async event => {
     try {
       renderPendingChanges();
       const files = {'index.html': result.html};
-      const configured = String(state.raw.canonicalUrl || '').trim();
+      const pages = state.raw.sitePages ? pageSession(state.raw).snapshot().pages : null;
+      const home = pages ? pages.find(page => page.path === '/').project : state.raw;
+      const configured = String(home.canonicalUrl || '').trim();
+      let origin;
       if (configured) {
         const url = new URL(configured);
         if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash || url.username || url.password) throw new Error('Для ZIP главной страницы укажите корневой HTTPS-адрес сайта.');
-        Object.assign(files, createSeoArtifacts({origin: url.origin}).files);
+        origin = url.origin;
+        if (!pages) Object.assign(files, createSeoArtifacts({origin: url.origin}).files);
+      }
+      if (pages) {
+        const site = generateMultipageSite({origin,pages},{registry:registry()});
+        download((result.project.id || 'site') + '.zip',createSiteZip(site.files),'application/zip');
+        if (!site.ok) {
+          const report = document.createElement('div');
+          report.setAttribute('role','status');
+          report.textContent = 'ZIP скачан. Страниц с ошибками аудита: ' + site.pages.filter(page=>!page.audit.ok).length;
+          for (const issue of site.linkIssues) {
+            const row = document.createElement('p');
+            row.textContent = issue.path + ' — ' + (issue.href || 'Размер страницы превышает лимит проверки');
+            report.append(row);
+          }
+          report.className = 'pm-note site-link-report';
+          $('#view-publish .site-link-report')?.remove();
+          button.closest('.pm-actions').after(report);
+          toast('ZIP скачан. Проверьте отчёт под кнопкой экспорта.');
+        }
+        return;
       }
       download((result.project.id || 'site') + '.zip', createSiteZip(files), 'application/zip');
       if (!result.audit.ok) toast('ZIP скачан, но аудит сайта не пройден.');
@@ -2836,6 +2887,7 @@ function load(raw, message) {
   const attachedAnalysis = hasAttachedAnalysis ? raw.__udsAnalysis : undefined;
   const cleanRaw = raw && typeof raw === 'object' ? { ...raw } : raw;
   if (cleanRaw && typeof cleanRaw === 'object') delete cleanRaw.__udsAnalysis;
+  if (cleanRaw && Object.hasOwn(cleanRaw,'sitePages')) pageSession(cleanRaw);
   state.raw = exportProject(normalizeProject(cleanRaw));
   if (typeof canvasUndo !== 'undefined') { canvasUndo.length = 0; canvasRedo.length = 0; refreshCanvasHistory(); }
   selectedCanvasKey = ''; selectedCanvasMeta = null; $('#canvas-inspector').hidden = true;
@@ -3093,10 +3145,11 @@ function openImagePrompt(slotId) {
 }
 
 async function generateProjectImages(endpoint, expectedProjectId, onProgress = () => {}, single = null) {
+  const sourceDraft = state.raw;
   const assertCurrentProject = () => {
     if (single?.signal.aborted) throw new Error('Запрос отменён.');
     if (single && JSON.stringify(state.raw) !== single.snapshot) throw new Error('Проект изменился. Фото не заменено. Откройте задание заново.');
-    if (state.raw.id !== expectedProjectId) throw new Error('Проект изменён во время генерации. Фото не добавлены в другой проект.');
+    if (state.raw.id !== expectedProjectId || sourceDraft !== state.raw) throw new Error('Проект изменён во время генерации. Фото не добавлены в другой проект.');
   };
   assertCurrentProject();
   const generationProject = result.project;
@@ -3172,7 +3225,7 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
   const fetched = new Array(targets.length);
   let nextSlot = 0;
   const worker = async () => {
-    while (nextSlot < targets.length && state.raw.id === expectedProjectId) {
+    while (nextSlot < targets.length && state.raw.id === expectedProjectId && sourceDraft === state.raw) {
       const index = nextSlot++;
       try { fetched[index] = await fetchSlotImage(targets[index]); }
       catch (error) { fetched[index] = { error: error.message || 'Ошибка обработки изображения' }; }
@@ -3188,7 +3241,7 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
     const outcome = fetched[index];
     // Один неудачный кадр не обрывает остальные: его можно перегенерировать или загрузить своё фото.
     if (!outcome?.data) { failed++; lastImageError = outcome?.error || lastImageError; continue; }
-    if (state.raw.id !== expectedProjectId) throw new Error('Проект изменён во время генерации. Фото не добавлены в другой проект.');
+    if (state.raw.id !== expectedProjectId || sourceDraft !== state.raw) throw new Error('Проект изменён во время генерации. Фото не добавлены в другой проект.');
     const data = outcome.data;
     const collection = { service: 'services', case: 'cases', gallery: 'gallery' }[slot.role];
     if (changedCollections.has(collection)) { failed++; lastImageError = 'Список изменился во время генерации; кадр пропущен.'; continue; }
