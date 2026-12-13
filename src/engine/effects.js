@@ -185,15 +185,11 @@ export function cardEffectCss(id) {
 }
 
 // Embedded in exported pages. Only the active card needs a frame or a layout read.
-function bindCardPointer(selector, effect) {
+function bindCardPointer(selector, keys, compute) {
   if (typeof matchMedia !== 'function' || typeof requestAnimationFrame !== 'function') return;
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const cards = document.querySelectorAll(selector);
-  const keys = effect === 'tilt-depth' ? ['--tilt-x', '--tilt-y']
-    : effect === 'magnetic' ? ['--mgx', '--mgy']
-    : effect === 'holo' ? ['--hx']
-    : effect === 'inner-parallax' ? ['--hx', '--hy'] : ['--mx', '--my'];
   let card, frame = null, clientX, clientY;
   function reset() {
     if (frame !== null) cancelAnimationFrame(frame);
@@ -208,10 +204,7 @@ function bindCardPointer(selector, effect) {
     if (!rect.width || !rect.height) return reset();
     const x = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const y = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-    const values = effect === 'tilt-depth' ? [(.5 - y) * 7 + 'deg', (x - .5) * 7 + 'deg']
-      : effect === 'magnetic' ? [(x - .5) * 8 + 'px', (y - .5) * 8 + 'px']
-      : effect === 'inner-parallax' || effect === 'holo' ? [x.toFixed(3), y.toFixed(3)]
-      : [x * 100 + '%', y * 100 + '%'];
+    const values = compute(x,y);
     keys.forEach((key, index) => card.style.setProperty(key, values[index]));
   }
   function move(event) {
@@ -242,6 +235,16 @@ function bindCardPointer(selector, effect) {
   sync();
 }
 
+const glow = [['--mx','--my'], (x,y) => [x*100+'%',y*100+'%']];
+const pointerEffects = new Map([
+  ['spotlight', glow],
+  ['border-glow', glow],
+  ['tilt-depth', [['--tilt-x','--tilt-y'], (x,y) => [(.5-y)*7+'deg',(x-.5)*7+'deg']]],
+  ['magnetic', [['--mgx','--mgy'], (x,y) => [(x-.5)*8+'px',(y-.5)*8+'px']]],
+  ['inner-parallax', [['--hx','--hy'], (x,y) => [x.toFixed(3),y.toFixed(3)]]],
+  ['holo', [['--hx'], x => [x.toFixed(3)]]]
+]);
+
 /** Скрипты эффектов: только мелкие обработчики, отключаются при reduced-motion и на сенсорных экранах. */
 export function effectsScript(fx) {
   if (!fx) return '';
@@ -249,8 +252,10 @@ export function effectsScript(fx) {
   const fine = "matchMedia('(hover: hover) and (pointer: fine)').matches";
   const box = BOX.join(',');
   const parts = [];
-  if (['spotlight', 'border-glow', 'holo', 'inner-parallax', 'tilt-depth', 'magnetic'].includes(fx.card)) {
-    parts.push(`(${bindCardPointer})(${JSON.stringify(box)},${JSON.stringify(fx.card)})`);
+  if (pointerEffects.has(fx.card)) {
+    const [keys, compute] = pointerEffects.get(fx.card);
+    const bind = bindCardPointer.toString().replace(/^ +/gm,'');
+    parts.push(`(${bind})(${JSON.stringify(box)},${JSON.stringify(keys)},${compute})`);
   }
   // Счётчик: число из текста набирается при появлении. Текст для чтения с экрана остаётся итоговым.
   if (fx.card === 'counter') parts.push(`if(${ok}&&'IntersectionObserver'in window){var cio=new IntersectionObserver(function(es){es.forEach(function(en){if(!en.isIntersecting)return;cio.unobserve(en.target);var el=en.target,full=el.textContent,m=full.match(/\\d[\\d\\s]*/);if(!m)return;var target=parseInt(m[0].replace(/\\s/g,''),10);if(!(target>1))return;el.setAttribute('aria-label',full);var t0=performance.now();(function step(t){var k=Math.min(1,(t-t0)/1200),v=Math.round(target*(1-Math.pow(1-k,3)));el.textContent=full.replace(m[0],String(v)+(/\\s$/.test(m[0])?' ':''));if(k<1)requestAnimationFrame(step);else el.textContent=full})(t0)})},{threshold:.6});document.querySelectorAll('.adv>li h3,.items>.item h3').forEach(function(h){if(/\\d/.test(h.textContent))cio.observe(h)})}`);

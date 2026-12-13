@@ -70,3 +70,10 @@ test('touch, pointer cancellation, blur and changing input preferences clear eff
   move();flush();
   assert.equal(values.size,2);
 });
+
+test('export emits only the selected card formula',()=>{
+  const glow = effectsScript({card:'spotlight'});
+  assert.match(glow,/--mx/);
+  assert.doesNotMatch(glow,/--tilt-x|--mgx|--hx/);
+  assert.doesNotMatch(effectsScript({card:'magnetic'}),/--mx|--tilt-y/);
+});
