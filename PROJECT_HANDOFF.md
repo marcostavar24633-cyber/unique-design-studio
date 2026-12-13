@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-13T18:12:12.357Z
+Время обновления: 2026-12-13T18:17:51.486Z
 Ветка: main
-Последний commit: 4b089ea4e00aed09405dc23ab6c55433c7e9863b
-Дата коммита: 2026-12-13T22:11:59+04:00
-Сообщение: test(3D): cover shadow quality budgets and key light (#405)
+Последний commit: 3f485b33bd90ca3c16af027bff2e9227cc56b2e2
+Дата коммита: 2026-12-13T22:17:39+04:00
+Сообщение: feat(pages): rebase validated multipage management API (#407)
 
 Последние коммиты:
+- 3f485b3 · 2026-12-13 · feat(pages): rebase validated multipage management API (#407)
+- 42a1ac0 · 2026-12-13 · docs: refresh project handoff
 - 4b089ea · 2026-12-13 · test(3D): cover shadow quality budgets and key light (#405)
 - c321d55 · 2026-12-13 · docs: refresh project handoff
 - acba384 · 2026-12-13 · test(SVG/3D): align Bezier sample count with closure normalization (#404)
 - 74d237e · 2026-12-13 · docs: refresh project handoff
 - 1d37880 · 2026-12-13 · feat(3D): bridge validated SVG primitives into scene generation (#401)
 - f2b6ad6 · 2026-12-13 · docs: refresh project handoff
-- ada2994 · 2026-12-13 · test(3d): cover physical material resource lifecycle (#396)
-- 0f13676 · 2026-12-13 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
