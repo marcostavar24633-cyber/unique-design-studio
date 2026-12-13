@@ -16,13 +16,13 @@ import {configureSceneShadows} from '../src/engine/ai-scene-shadows.js';
 function shadowFixture(){
  const disposed=[];const renderer={shadowMap:{enabled:false,type:null}};
  const map={dispose(){disposed.push('map')}};
- const light={shadow:{map,mapSize:{x:512,y:512,set(x,y){this.x=x;this.y=y;}},camera:{updateProjectionMatrix(){this.updated=true;}}}};
+ const light={shadow:{map,mapSize:{x:512,y:512,set(x,y){this.x=x;this.y=y;}},camera:{updateProjectionMatrix(){this.updated=true;}}}};\n const unusedLight={shadow:{map:null,mapSize:{x:512,y:512,set(x,y){this.x=x;this.y=y;}},camera:{updateProjectionMatrix(){}}}};
  const mesh={castShadow:false,receiveShadow:false};
- return {renderer,light,mesh,disposed};
+ return {renderer,light,lights:[unusedLight,light],mesh,disposed};
 }
 test('economy quality disables shadow rendering',()=>{
  const f=shadowFixture();
- assert.equal(configureSceneShadows({PCFSoftShadowMap:7},f.renderer,[f.light],[f.mesh],'economy'),false);
+ assert.equal(configureSceneShadows({PCFSoftShadowMap:7},f.renderer,f.lights,'economy'),false);
  assert.equal(f.renderer.shadowMap.enabled,false);assert.equal(f.light.castShadow,false);
  assert.equal(f.mesh.castShadow,false);assert.equal(f.disposed.length,0);
 });
