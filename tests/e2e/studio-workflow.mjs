@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
+import { checkPages } from './site-pages.mjs';
 import { root } from '../helpers.mjs';
 
 let chromium;
@@ -406,6 +407,16 @@ try {
 
   check(errors.length === 0, `ошибки браузерного JavaScript: ${errors.join('; ')}`);
   await context.close();
+
+  const project = await browser.newPage({acceptDownloads:true});
+  project.on('pageerror',error => failures.push(error.message));
+  await project.goto(base+'/studio/index.html',{waitUntil:'networkidle'});
+  await project.fill('#qs-niche','Тестовая студия интерьерного света');
+  await project.fill('#qs-brand','LUMEN E2E');
+  await project.click('#quick-start [type="submit"]');
+  await project.waitForFunction(()=>document.querySelector('#auto-status').textContent.includes('Готово'));
+  await checkPages(project);
+  await project.close();
 } finally {
   await browser.close();
   server.close();
