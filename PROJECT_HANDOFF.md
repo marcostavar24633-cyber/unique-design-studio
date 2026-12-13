@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-13T18:05:18.234Z
+Время обновления: 2026-12-13T18:10:49.234Z
 Ветка: main
-Последний commit: 1d378807be8ae3d067f143a859970e26c5528c5c
-Дата коммита: 2026-12-13T22:05:02+04:00
-Сообщение: feat(3D): bridge validated SVG primitives into scene generation (#401)
+Последний commit: acba384d319828a1143f73dc28a76ccf24b75bb7
+Дата коммита: 2026-12-13T22:10:36+04:00
+Сообщение: test(SVG/3D): align Bezier sample count with closure normalization (#404)
 
 Последние коммиты:
+- acba384 · 2026-12-13 · test(SVG/3D): align Bezier sample count with closure normalization (#404)
+- 74d237e · 2026-12-13 · docs: refresh project handoff
 - 1d37880 · 2026-12-13 · feat(3D): bridge validated SVG primitives into scene generation (#401)
 - f2b6ad6 · 2026-12-13 · docs: refresh project handoff
 - ada2994 · 2026-12-13 · test(3d): cover physical material resource lifecycle (#396)
 - 0f13676 · 2026-12-13 · docs: refresh project handoff
 - 9b0dae7 · 2026-12-13 · Inherit shared branding and site settings across pages (#394)
 - 3cd71c3 · 2026-12-13 · docs: refresh project handoff
-- 8915ca5 · 2026-12-13 · Generate multipage static website packages (#393)
-- ec82b70 · 2026-12-13 · feat: caption-aware gallery composition (#308)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
