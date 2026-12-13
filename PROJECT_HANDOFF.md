@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-13T18:17:51.486Z
+Время обновления: 2026-12-13T18:33:38.210Z
 Ветка: main
-Последний commit: 3f485b33bd90ca3c16af027bff2e9227cc56b2e2
-Дата коммита: 2026-12-13T22:17:39+04:00
-Сообщение: feat(pages): rebase validated multipage management API (#407)
+Последний commit: 57804fba9917885a19b44de70e25e81023fc240d
+Дата коммита: 2026-12-13T22:33:26+04:00
+Сообщение: fix(svg-3d): handle extrusion failures without leaking geometry (#408)
 
 Последние коммиты:
+- 57804fb · 2026-12-13 · fix(svg-3d): handle extrusion failures without leaking geometry (#408)
+- cca22ce · 2026-12-13 · docs: refresh project handoff
 - 3f485b3 · 2026-12-13 · feat(pages): rebase validated multipage management API (#407)
 - 42a1ac0 · 2026-12-13 · docs: refresh project handoff
 - 4b089ea · 2026-12-13 · test(3D): cover shadow quality budgets and key light (#405)
 - c321d55 · 2026-12-13 · docs: refresh project handoff
 - acba384 · 2026-12-13 · test(SVG/3D): align Bezier sample count with closure normalization (#404)
 - 74d237e · 2026-12-13 · docs: refresh project handoff
-- 1d37880 · 2026-12-13 · feat(3D): bridge validated SVG primitives into scene generation (#401)
-- f2b6ad6 · 2026-12-13 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
