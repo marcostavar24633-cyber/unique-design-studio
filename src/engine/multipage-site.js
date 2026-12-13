@@ -14,10 +14,18 @@ export function generateMultipageSite({origin,pages} = {}, options = {}) {
   const seo = origin === undefined ? null : createSeoArtifacts({origin,paths:[...seen]});
   const files = Object.assign(Object.create(null),seo?.files);
   const reports = [];
+  const escape = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   for (const [index,page] of pages.entries()) {
     const generated = generate({...page.project,canonicalUrl:seo?.urls[index] || ''},options);
     const filename = page.path.slice(1) + 'index.html';
-    files[filename] = generated.html;
+    const depth = page.path.split('/').filter(Boolean).length;
+    const prefix = '../'.repeat(depth);
+    const links = pages.map(target => {
+      const href = prefix + target.path.slice(1) + 'index.html';
+      const label = String(target.label || target.project.title || target.path).slice(0,80);
+      return '<a href="' + escape(href) + '"' + (target.path === page.path ? ' aria-current="page"' : '') + '>' + escape(label) + '</a>';
+    }).join(' · ');
+    files[filename] = generated.html.replace('</header>', '<nav aria-label="Pages" style="padding:12px;display:flex;flex-wrap:wrap;gap:12px">' + links + '</nav></header>');
     reports.push({path:page.path,filename,audit:generated.audit});
   }
   return {files,pages:reports,ok:reports.every(page=>page.audit.ok)};
