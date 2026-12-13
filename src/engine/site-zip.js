@@ -18,7 +18,7 @@ export function createSiteZip(files) {
     if (typeof value !== 'string' && !(value instanceof Uint8Array)) throw new TypeError('Invalid ZIP content');
     const data = typeof value === 'string' ? encoder.encode(value) : value;
     const filename = encoder.encode(name);
-    if (offset + data.length > 64 * 1024 * 1024) throw new RangeError('ZIP exceeds 64 MiB');
+    if (offset + centralSize + data.length + 30 + 46 + 2 * filename.length + 22 > 64 * 1024 * 1024) throw new RangeError('ZIP exceeds 64 MiB');
     const crc = crc32(data);
     const local = new Uint8Array(30 + filename.length), l = new DataView(local.buffer);
     l.setUint32(0,0x04034b50,true); l.setUint16(4,20,true); l.setUint16(12,33,true);
