@@ -11,3 +11,31 @@ test('quality bounds physical framebuffer dimensions',()=>{
  assert.equal(scenePixelRatio(390,844,3,'economy'),1);
  assert.ok(Number.isFinite(scenePixelRatio(NaN,0,Infinity,'unknown')));
 });
+
+import {configureSceneShadows} from '../src/engine/ai-scene-shadows.js';
+function shadowFixture(){
+ const disposed=[];const renderer={shadowMap:{enabled:false,type:null}};
+ const map={dispose(){disposed.push('map')}};
+ const light={shadow:{map,mapSize:{x:512,y:512,set(x,y){this.x=x;this.y=y;}},camera:{updateProjectionMatrix(){this.updated=true;}}}};
+ const mesh={castShadow:false,receiveShadow:false};
+ return {renderer,light,mesh,disposed};
+}
+test('economy quality disables shadow rendering',()=>{
+ const f=shadowFixture();
+ assert.equal(configureSceneShadows({PCFSoftShadowMap:7},f.renderer,[f.light],[f.mesh],'economy'),false);
+ assert.equal(f.renderer.shadowMap.enabled,false);assert.equal(f.light.castShadow,false);
+ assert.equal(f.mesh.castShadow,false);assert.equal(f.disposed.length,0);
+});
+test('balanced and cinematic profiles cap shadow map allocations',()=>{
+ for(const [quality,size] of [['balanced',1024],['cinematic',2048]]){
+  const f=shadowFixture();
+  assert.equal(configureSceneShadows({PCFSoftShadowMap:7},f.renderer,[f.light],[f.mesh],quality),true);
+  assert.deepEqual([f.light.shadow.mapSize.x,f.light.shadow.mapSize.y],[size,size]);
+  assert.deepEqual(f.disposed,['map']);assert.equal(f.light.shadow.camera.updated,true);
+  assert.equal(f.mesh.castShadow,true);assert.equal(f.mesh.receiveShadow,true);
+ }
+});
+test('unknown quality safely uses balanced shadow budget',()=>{
+ const f=shadowFixture();configureSceneShadows({PCFSoftShadowMap:7},f.renderer,[f.light],[f.mesh],'unexpected');
+ assert.deepEqual([f.light.shadow.mapSize.x,f.light.shadow.mapSize.y],[1024,1024]);
+});
