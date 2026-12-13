@@ -24,3 +24,10 @@ test('shared navigation uses relative routes and escapes labels',()=>{
  assert.ok(result.files['services/index.html'].includes('href="../index.html"'));
  assert.ok(result.files['services/index.html'].includes('aria-current="page">&lt;Services&gt;'));
 });
+
+test('shared site footer is inherited while page overrides remain independent',()=>{
+ const result=generateMultipageSite({sharedProject:{site:{footer:{note:'Shared footer marker'}}},pages:[{path:'/',project:{...full,site:{}}},{path:'/services/',project:{...full,site:{footer:{note:'Local footer marker'}}}}]});
+ assert.ok(result.files['index.html'].includes('Shared footer marker'));
+ assert.ok(result.files['services/index.html'].includes('Local footer marker'));
+ assert.ok(!result.files['services/index.html'].includes('Shared footer marker'));
+});
