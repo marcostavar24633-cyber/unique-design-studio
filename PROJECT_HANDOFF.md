@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-13T06:53:53.862Z
+Время обновления: 2026-12-13T10:39:51.126Z
 Ветка: main
-Последний commit: ffada5303f3e320688cb48bfaed3212ce1c763cf
-Дата коммита: 2026-12-13T10:53:40+04:00
-Сообщение: Add dependency-free website ZIP export foundation (#392)
+Последний commit: 8915ca566f10f12045bd5e07fb3107005b386a49
+Дата коммита: 2026-12-13T14:39:39+04:00
+Сообщение: Generate multipage static website packages (#393)
 
 Последние коммиты:
+- 8915ca5 · 2026-12-13 · Generate multipage static website packages (#393)
+- ec82b70 · 2026-12-13 · feat: caption-aware gallery composition (#308)
+- 6acfad3 · 2026-12-13 · docs: refresh project handoff
 - ffada53 · 2026-12-13 · Add dependency-free website ZIP export foundation (#392)
 - cba97b4 · 2026-12-13 · docs: refresh project handoff
 - e0ca0cd · 2026-12-13 · Expose canonical URL in visual project editor (#391)
 - db86fbc · 2026-12-12 · docs: refresh project handoff
 - 9e85050 · 2026-12-12 · Document 50-direction AI Studio engineering roadmap (#363)
-- 03d5947 · 2026-12-12 · AI creative director: original art direction contract (#321)
-- c325457 · 2026-12-12 · feat: adaptive headline typography for universal generation (#306)
-- ed9e236 · 2026-12-12 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
