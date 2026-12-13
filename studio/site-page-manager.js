@@ -1,5 +1,5 @@
 // DOM adapter for the page session; the host supplies draft and render callbacks.
-export function mountSitePageManager(container, {session, readDraft, onChange}) {
+export function mountSitePageManager(container, {session, readDraft, onChange, createPageDraft = label => ({title:label || 'Новая страница'})}) {
   const doc = container.ownerDocument;
   const panel = doc.createElement('section');
   panel.setAttribute('aria-label','Страницы сайта');
@@ -42,7 +42,7 @@ export function mountSitePageManager(container, {session, readDraft, onChange}) 
     const button = doc.createElement('button');
     button.type = 'button';
     button.textContent = title;
-    button.addEventListener('click',()=>apply(()=>session.edit({type,path:session.snapshot().activePath,newPath:route.value.trim(),label:label.value,project:{title:label.value.trim() || 'Новая страница'}},readDraft())));
+    button.addEventListener('click',()=>apply(()=>session.edit({type,path:session.snapshot().activePath,newPath:route.value.trim(),label:label.value,...(type === 'add' ? {project:createPageDraft(label.value.trim())} : {})},readDraft())));
     controls.push({button,type});
     panel.append(button);
   }
