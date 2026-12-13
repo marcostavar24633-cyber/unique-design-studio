@@ -98,21 +98,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-13T18:33:38.210Z
+Время обновления: 2026-12-13T18:41:59.829Z
 Ветка: main
-Последний commit: 57804fba9917885a19b44de70e25e81023fc240d
-Дата коммита: 2026-12-13T22:33:26+04:00
-Сообщение: fix(svg-3d): handle extrusion failures without leaking geometry (#408)
+Последний commit: 6a88fa91be02195841548e3dbe8b5dce234b7a20
+Дата коммита: 2026-12-13T22:41:46+04:00
+Сообщение: feat(3d): reconcile procedural knot with updated main (#410)
 
 Последние коммиты:
+- 6a88fa9 · 2026-12-13 · feat(3d): reconcile procedural knot with updated main (#410)
+- 1b01162 · 2026-12-13 · docs: refresh project handoff
 - 57804fb · 2026-12-13 · fix(svg-3d): handle extrusion failures without leaking geometry (#408)
 - cca22ce · 2026-12-13 · docs: refresh project handoff
 - 3f485b3 · 2026-12-13 · feat(pages): rebase validated multipage management API (#407)
 - 42a1ac0 · 2026-12-13 · docs: refresh project handoff
 - 4b089ea · 2026-12-13 · test(3D): cover shadow quality budgets and key light (#405)
 - c321d55 · 2026-12-13 · docs: refresh project handoff
-- acba384 · 2026-12-13 · test(SVG/3D): align Bezier sample count with closure normalization (#404)
-- 74d237e · 2026-12-13 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
