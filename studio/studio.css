@@ -541,10 +541,9 @@ body.preview-fullscreen-active{overflow:hidden}
   body:not(.dashboard-mode)>.top .top__brand{flex:0 0 auto}
   body:not(.dashboard-mode)>.top .top__actions{flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-end;align-items:center}
   body:not(.dashboard-mode)>.top .top__actions>button,body:not(.dashboard-mode)>.top .top-more>summary{white-space:nowrap;flex:0 0 auto}
-  /* Счётчик AI — одна компактная строка, подробности обрезаются (полный текст — в подсказке блока).
-     На узких экранах действуют мобильные правила счётчика. */
-  body:not(.dashboard-mode)>.top .ai-usage{flex:0 1 330px;max-width:330px;flex-wrap:nowrap;white-space:nowrap;min-height:34px;padding:4px 10px}
-  body:not(.dashboard-mode)>.top #ai-usage-details{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal;color:var(--muted)}
+  /* Подробности под счётчиком не конкурируют с выбором периода. */
+  body:not(.dashboard-mode)>.top .ai-usage{flex:0 1 330px;max-width:330px;flex-wrap:wrap;white-space:nowrap;min-height:34px;padding:4px 10px}
+  body:not(.dashboard-mode)>.top #ai-usage-details{order:1;flex:1 1 100%;min-width:0;white-space:normal;overflow-wrap:anywhere;color:var(--muted)}
   body:not(.dashboard-mode)>.top #ai-usage-range{flex:0 0 auto;min-height:26px;padding:2px 6px;font-size:12px}
   /* В одной строке меню «Ещё» стоит у правого края — раскрываем его влево от кнопки. */
   .top-more__menu{left:auto;right:0}
@@ -606,7 +605,7 @@ body.canvas-resizing .canvas-inspector{pointer-events:none}
   .canvas-inspector__primary-actions button,.canvas-actions button{white-space:normal;overflow-wrap:anywhere}
 }
 
-#network-offline, #pwa-update {
+#network-offline {
   position: fixed;
   inset: auto 12px max(12px, env(safe-area-inset-bottom)) auto;
   z-index: 9999;
@@ -620,6 +619,13 @@ body.canvas-resizing .canvas-inspector{pointer-events:none}
   font: 14px/1.4 system-ui, sans-serif;
   pointer-events: none;
 }
+#pwa-update {
+  display:flex;align-items:center;gap:10px;padding:12px;margin:8px 0;
+  background:var(--card,#192627);color:var(--ink,#f2f6f5);border:1px solid var(--line,#425453);
+  border-radius:12px;font-size:14px;line-height:1.45;overflow-wrap:anywhere
+}
+#pwa-update button {flex:none;min-height:44px;padding:8px 12px}
+#pwa-update[hidden],body:has(#auto-go:disabled) #pwa-update,
 body:has(#network-offline:not([hidden])) #pwa-update { display: none; }
 
 body:not(.dashboard-mode) .view--preview.sized #frame { max-width: none; }

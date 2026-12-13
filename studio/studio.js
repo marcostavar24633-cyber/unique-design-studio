@@ -84,13 +84,15 @@ function renderAiUsageStats(data, error = '') {
   }
   $('#ai-usage-count').textContent = Number(data.neurons).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
   const neurons = Number(data.neurons);
+  const metric = value => value == null || value === '' || !Number.isFinite(Number(value))
+    ? 'нет данных' : Number(value).toLocaleString('ru-RU');
   const share = data.range === '24h' ? ' (' + Math.round(neurons / WORKERS_AI_FREE_NEURONS * 100) + '% от ~' + WORKERS_AI_FREE_NEURONS.toLocaleString('ru-RU') + ' бесплатных в сутки — ориентир по документации Cloudflare)' : '';
   setDashStatus('neurons', neurons > WORKERS_AI_FREE_NEURONS * 0.8 && data.range === '24h' ? 'warn' : 'ok', neurons.toLocaleString('ru-RU', { maximumFractionDigits: 0 }) + ' Neurons · ' + Number(data.requests || 0).toLocaleString('ru-RU') + ' запросов' + share);
   const details = $('#ai-usage-details');
-  if (details) details.textContent = 'Neurons · ' + Number(data.requests || 0).toLocaleString('ru-RU') + ' запросов · ' +
-    Number(data.totalTokens || 0).toLocaleString('ru-RU') + ' токенов';
-  node.title = 'Cloudflare AI · ' + data.range + '. Вход: ' + Number(data.inputTokens || 0).toLocaleString('ru-RU') +
-    ' токенов; выход: ' + Number(data.outputTokens || 0).toLocaleString('ru-RU') +
+  if (details) details.textContent = 'Запросы: ' + Number(data.requests).toLocaleString('ru-RU') + ' · Токены: ' +
+    metric(data.totalTokens);
+  node.title = 'Cloudflare AI · ' + data.range + ' · Токены. Вход: ' + metric(data.inputTokens) +
+    '. Выход: ' + metric(data.outputTokens) +
     '. Neurons: ' + Number(data.neurons || 0).toLocaleString('ru-RU') +
     '. Данные аналитики могут поступать с задержкой.';
 }
@@ -132,7 +134,7 @@ async function refreshAiUsage() {
     if (!hasRequests || !Number.isFinite(Number(payload.neurons)) || !Number.isFinite(Number(payload.requests))) {
       throw new Error('Cloudflare не вернул полную статистику Neurons и запросов');
     }
-    renderAiUsageStats(payload);
+    renderAiUsageStats({ ...payload, range });
   } catch (error) {
     renderAiUsageStats(null, error.name === 'AbortError' ? 'тайм-аут: Worker не ответил за 12 секунд' : error.message);
   } finally {
@@ -1962,7 +1964,7 @@ $('#auto').addEventListener('submit', async e => {
   let draft = null, note = '';
   const onlineGeneration = endpoint && navigator.onLine !== false;
   if (onlineGeneration) {
-    setAutoStatus('AI формирует тексты и структуру проекта по вашему брифу — ход генерации отображается ниже…');
+    setAutoStatus('AI формирует тексты и структуру проекта по вашему брифу. Не закрывайте вкладку.');
     setAutoProgress(12, 'AI формирует тексты и структуру', 'Отправляем бриф в Cloudflare Workers AI');
     try {
       // В append-режиме пользовательская инструкция передаётся отдельно: иначе длинный промт
