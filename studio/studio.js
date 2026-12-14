@@ -1,3 +1,4 @@
+import {compareDesigns} from './design-comparison.js';
 import {mountSitePageManager} from './site-page-manager.js';
 import {pageDraft,pageSession,projectFromPages} from './site-page-project.js';
 import {generateMultipageSite} from '../src/engine/multipage-site.js';
@@ -1154,7 +1155,7 @@ function buildForm() {
   const p = normalizeProject(state.raw);
   const effectMode = state.raw.effectMode || (state.raw.cardEffect || state.raw.heroEffect ? 'mixed' : 'auto');
   const autoEffectsAvailable = effectMode === 'auto' || (effectMode === 'mixed' && (!state.raw.cardEffect || !state.raw.heroEffect));
-  const quickActions = `<section class="editor-quick-actions" aria-label="Быстрые действия"><strong>Быстрые действия</strong><small>Дополняются только пустые поля по нише. Контакты, тарифы, калькулятор и фото «До и после» задаются вручную.</small><button type="button" data-demo-fill title="Сохранит заполненные поля и фотографии">Дополнить пустые поля примерами</button>${state.raw.demoContent ? '<button type="button" data-demo-ack>Я заменил примеры на проверенные данные</button>' : ''}<button type="button" data-refresh-design>Новый вариант дизайна</button><button type="button" data-refresh-effects${autoEffectsAvailable ? '' : ' disabled'} title="${autoEffectsAvailable ? 'Обновить автоматически подобранные эффекты' : 'Переключите режим эффектов на «Авто» или «Смешанный»'}">Новый вариант эффектов</button></section>`;
+  const quickActions = `<section class="editor-quick-actions" aria-label="Быстрые действия"><strong>Быстрые действия</strong><small>Дополняются только пустые поля по нише. Контакты, тарифы, калькулятор и фото «До и после» задаются вручную.</small><button type="button" data-demo-fill title="Сохранит заполненные поля и фотографии">Дополнить пустые поля примерами</button>${state.raw.demoContent ? '<button type="button" data-demo-ack>Я заменил примеры на проверенные данные</button>' : ''}<button type="button" data-compare-design>Сравнить 3 варианта</button><button type="button" data-refresh-design>Новый вариант дизайна</button><button type="button" data-refresh-effects${autoEffectsAvailable ? '' : ' disabled'} title="${autoEffectsAvailable ? 'Обновить автоматически подобранные эффекты' : 'Переключите режим эффектов на «Авто» или «Смешанный»'}">Новый вариант эффектов</button></section>`;
   const editorNavigation = `<div class="editor-navigation"><label for="editor-section-select">Раздел редактора</label><div class="editor-navigation__controls"><select id="editor-section-select" data-editor-category aria-label="Раздел редактора"><option value="all"${editorSectionFilter === 'all' ? ' selected' : ''}>Все разделы</option>${GROUPS.map(([title]) => `<option value="${esc(title)}"${editorSectionFilter === title ? ' selected' : ''}>${esc(title)}</option>`).join('')}</select><input type="search" data-editor-search value="${esc(editorFieldQuery)}" placeholder="Найти настройку…" aria-label="Найти настройку"></div><small data-editor-nav-status aria-live="polite"></small></div>`;
   const pagesPanel = '<details class="site-pages"><summary>Страницы сайта · ' + esc(state.raw.sitePages?.activePath || '/') + '</summary><small>Для новой страницы введите адрес и название. После добавления выберите её в списке. Бренд, стили, шапка и подвал общие. Для ZIP укажите корневой HTTPS-адрес на главной.</small></details>';
   const html = editorNavigation + pagesPanel + quickActions + GROUPS.map(([title, open, fields]) => `<details class="group"${open ? ' open' : ''}><summary>${title}</summary><div class="fields">${fields.map(([path, label, type = 'text', hint = '']) => {
@@ -4528,6 +4529,26 @@ $('#form').addEventListener('click', e => {
     buildForm();
     schedule();
     toast('Демо-ограничение снято по вашему подтверждению. Проверьте аудит перед экспортом.');
+    return;
+  }
+  if (e.target.closest('[data-compare-design]')) {
+    renderPendingChanges();
+    const source = state.raw;
+    const before = canvasSnapshot();
+    try {
+      compareDesigns(source, registry(), variant => {
+        if (source !== state.raw || canvasSnapshot() !== before) {
+          toast('Проект изменился. Откройте сравнение заново.');
+          return;
+        }
+        rememberCanvasChange();
+        state.raw.designVariant = variant;
+        selectedCanvasKey = ''; selectedCanvasMeta = null; $('#canvas-inspector').hidden = true;
+        run();
+        selectTab($('#tab-preview'));
+        toast('Вариант применён. Выбор можно отменить.');
+      });
+    } catch (error) { toast('Не удалось сравнить варианты: ' + error.message); }
     return;
   }
   const refreshDesign = e.target.closest('[data-refresh-design]');

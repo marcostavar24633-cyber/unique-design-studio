@@ -159,13 +159,29 @@ export async function generateAiPreview(input, options = {}) {
 /** Compare a bounded set of design alternatives without mutating the source or registry. */
 export function rankDesignVariants(input, options = {}) {
   const settings = options && typeof options === 'object' ? options : {};
-  const source = exportProject(normalizeProject(input));
-  const baseVariant = Number(source.designVariant);
-  const start = Number.isFinite(baseVariant) ? Math.max(0, Math.min(999996, Math.trunc(baseVariant))) : 0;
+  const normalized = normalizeProject(input);
+  const source = settings.diverse && normalized !== input ? input : exportProject(normalized);
+  const baseVariant = Number(source?.designVariant);
+  const start = Number.isFinite(baseVariant) ? Math.max(0, Math.min(settings.diverse ? 1000000 : 999996, Math.trunc(baseVariant))) : 0;
   const count = Number.isInteger(settings.count) ? Math.max(1, Math.min(5, settings.count)) : 3;
   const variants = [];
-  for (let offset = 0; offset < count; offset++) {
-    const variant = start + offset;
+  let ids = Array.from({length:count}, (_, index) => start + index);
+  if (settings.diverse) {
+    // Probe inexpensive concepts first. Render only the selected candidates.
+    const seen = new Set(), distinct = [], fallback = [];
+    for (let offset = 0; offset < count * 2 && distinct.length < count; offset++) {
+      const id = (start + offset) % 1000001;
+      const concept = buildConcept(normalizeProject({...source,designVariant:id}), {
+        registry:Array.isArray(settings.registry) ? settings.registry : [], neighbors:settings.neighbors
+      });
+      const {archetype,placement} = concept.uniquenessCheck.fingerprint;
+      const key = archetype + '/' + placement;
+      (seen.has(key) ? fallback : distinct).push(id);
+      seen.add(key);
+    }
+    ids = distinct.concat(fallback).slice(0,count);
+  }
+  for (const variant of ids) {
     const generated = generate({ ...source, designVariant: variant }, settings);
     const quality = qualityReport(generated);
     const compared = generated.concept.uniquenessCheck?.comparedWith;
@@ -176,7 +192,13 @@ export function rankDesignVariants(input, options = {}) {
     || a.quality.counts.high - b.quality.counts.high
     || b.quality.score - a.quality.score
     || a.similarity - b.similarity || a.variant - b.variant);
-  return { recommended: variants[0], variants };
+  const [best, second] = variants;
+  const reason = !second ? 'single'
+    : best.quality.counts.critical !== second.quality.counts.critical ? 'critical'
+    : best.quality.counts.high !== second.quality.counts.high ? 'high'
+    : best.quality.score !== second.quality.score ? 'score'
+    : best.similarity !== second.similarity ? 'similarity' : 'tie';
+  return { recommended: best, variants, reason };
 }
 
 export { editAiComposition } from './ai-composition-edit.js';
