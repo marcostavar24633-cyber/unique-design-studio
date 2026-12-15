@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-14T23:34:57.094Z
+Время обновления: 2026-12-15T03:34:08.229Z
 Ветка: main
-Последний commit: e9877502ef49f1d8a2bfd4f2f7b3fdc7e9ad787a
-Дата коммита: 2026-12-15T03:34:43+04:00
-Сообщение: feat(generator): сравнение трёх концепций и оптимизация эффектов карточек (#415)
+Последний commit: 2b365e9a8e3742a80604dabb957d9a80c9597777
+Дата коммита: 2026-12-15T07:33:53+04:00
+Сообщение: fix(zip): enforce total 64 MiB archive size on current main (#416)
 
 Последние коммиты:
+- 2b365e9 · 2026-12-15 · fix(zip): enforce total 64 MiB archive size on current main (#416)
+- 835af25 · 2026-12-14 · docs: refresh project handoff
 - e987750 · 2026-12-15 · feat(generator): сравнение трёх концепций и оптимизация эффектов карточек (#415)
 - ffb2299 · 2026-12-14 · fix: responsive and accessible cinematic layers (#310)
 - 0818d2d · 2026-12-14 · fix: functional gradient transition controls (#309)
 - 15574e1 · 2026-12-13 · docs: refresh project handoff
 - 0ec2783 · 2026-12-14 · fix(studio): keep mobile Neurons readable and defer inline PWA notices during generation (#414)
 - f6f54b7 · 2026-12-13 · docs: refresh project handoff
-- ea43581 · 2026-12-13 · feat(studio): управление страницами, ZIP с проверкой ссылок и доступные анимации (#413)
-- adb9093 · 2026-12-13 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
