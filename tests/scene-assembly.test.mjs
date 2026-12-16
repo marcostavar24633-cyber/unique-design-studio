@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {compileSceneAssembly} from '../src/engine/scene-assembly.js';
 import {renderSceneFallback} from '../src/engine/ai-scene-preview.js';
+import {renderEnrichment} from '../src/engine/ai-enrichment-render.js';
 import {scenePlayerMarkup} from '../src/engine/scene-player.js';
 import {exportSceneProject,importSceneProject} from '../src/engine/ai-scene-project.js';
 
@@ -56,4 +57,14 @@ test('nested rotations and scaling stay within runtime bounds',()=>{
   assert.ok(result.valid,'test angle '+angle);
   assert.ok(result.scene.objects[0].rotation.every(Number.isFinite));
  }
+});
+
+test('AI First explicitly renders compound scene in site preview and HTML export',()=>{
+ const spatial=compileSceneAssembly(input());
+ const preview=renderEnrichment({html:'<main></main>',css:''},{},{spatial});
+ assert.deepEqual(preview.warnings,[]);
+ assert.match(preview.html,/ai-scene-fallback/);
+ const exported=renderEnrichment({html:'<main></main>',css:''},{},{spatial},{interactive:true});
+ assert.match(exported.html,/data-uds-player/);
+ assert.match(exported.html,/Крышка/);
 });
