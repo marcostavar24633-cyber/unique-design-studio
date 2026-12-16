@@ -49,6 +49,7 @@ export function compileSceneAssembly(input,{maxObjects=24,maxDepth=5}={}){
   const pos=node.position??origin,rot=node.rotation??origin,scale=node.scale??1;
   if(!vec3(pos,-10,10)||!vec3(rot,-7,7)||!finite(scale,.1,5)||
    (node.part!==undefined&&!nameOk(node.part)))return false;
+  if(node.geometry===undefined&&node.deformations!==undefined)return false;
   const name=node.part?.trim()||parent.part;
   const q=multiply(parent.q,quaternion(rot));
   const shifted=rotate(pos.map(v=>v*parent.scale),parent.q);
@@ -57,7 +58,7 @@ export function compileSceneAssembly(input,{maxObjects=24,maxDepth=5}={}){
   if(node.geometry!==undefined){
    if(output.length>=maxObjects||!finite(worldScale,.1,5)||!vec3(worldPos,-10,10))return false;
    const material={...parent.material};
-   for(const key of ['color','roughness','metalness','physical','relief','profile','holes','depth']){
+   for(const key of ['color','roughness','metalness','physical','relief','profile','holes','depth','deformations']){
     if(Object.hasOwn(node,key))material[key]=node[key];
    }
    const part={geometry:node.geometry,position:worldPos,rotation:euler(q),scale:worldScale,...material,...(name?{part:name}:{})};
