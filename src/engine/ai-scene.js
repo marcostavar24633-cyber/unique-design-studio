@@ -1,3 +1,4 @@
+import {surfaceNames} from './scene-surface.js';
 import {sceneLightingProfile} from './ai-scene-lighting.js';
 import {validProfile} from './scene-contour.js';
 import {graphicsDirection,graphicsDirectionPrompt} from './ai-graphics-director.js';
@@ -16,21 +17,23 @@ export function validateScene(input){
   const preset=raw?.materialPreset===undefined?null:sceneMaterialPreset(raw.materialPreset);
   if(raw?.materialPreset!==undefined&&!preset)return fail();
   const o=preset?{...raw,...preset}:raw;
-  if(!o||!['box','sphere','torus','cone','cylinder','octahedron','knot','extrusion'].includes(o.geometry)||!vector(o.position,-10,10)||!vector(o.rotation,-7,7)||!finite(o.scale,0.1,5)||!color(o.color)||!finite(o.roughness,0,1)||!finite(o.metalness,0,1))return fail();
+  if(!o||!['box','sphere','torus','cone','cylinder','octahedron','knot',...surfaceNames,'extrusion'].includes(o.geometry)||!vector(o.position,-10,10)||!vector(o.rotation,-7,7)||!finite(o.scale,0.1,5)||!color(o.color)||!finite(o.roughness,0,1)||!finite(o.metalness,0,1))return fail();
   const physical=o.physical===undefined?undefined:validatePhysicalMaterial(o.physical);
   if(physical===null)return fail();
+  const surface=surfaceNames.includes(o.geometry);
+  if(surface&&o.relief!==undefined&&!finite(o.relief,0,1))return fail();
   const extrusion=o.geometry==='extrusion';
   if(extrusion&&(!validProfile(o.profile,o.holes)||!finite(o.depth,.01,1)))return fail();
   if(o.part!==undefined&&(typeof o.part!=='string'||o.part.length>64||/[<>\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(o.part)))return fail();
   const part=o.part?.trim();
-  objects.push({...(part?{part}:{}),...(extrusion?{profile:o.profile.map(p=>[...p]),...(o.holes?.length?{holes:o.holes.map(ring=>ring.map(p=>[...p]))}:{}),depth:o.depth}:{}),geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness,...(physical===undefined?{}:{physical})});
+  objects.push({...(surface?{relief:o.relief??.75}:{}),...(part?{part}:{}),...(extrusion?{profile:o.profile.map(p=>[...p]),...(o.holes?.length?{holes:o.holes.map(ring=>ring.map(p=>[...p]))}:{}),depth:o.depth}:{}),geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness,...(physical===undefined?{}:{physical})});
  }
  return {valid:true,scene:{...(look?{look:{lighting:look.lighting,exposure:look.exposure,bloom:look.bloom}}:{}),background:input.background,camera:[...input.camera],objects}};
 }
 export async function generateScene(brief,{request,graphicsMode,deviceOptions}={}){
  try{
  const direction=graphicsMode===undefined?null:graphicsDirection(graphicsMode,deviceOptions);
- const raw=await request('Design an original decorative 3D scene. Return JSON only: background hex, camera [x,y,z] within -20..20 and distance >=2, objects 1–24 with geometry box/sphere/torus/cone/cylinder/octahedron/knot, position triple -10..10, rotation triple -7..7 radians, scale 0.1..5, color hex, roughness and metalness 0..1, or materialPreset one of '+sceneMaterialNames.join('/')+' (overrides roughness and metalness). Optional physical object: transmission, clearcoat, clearcoatRoughness, opacity 0..1, ior 1..2.5, thickness 0..2. No code, URLs or external assets. Data: '+JSON.stringify(brief)+(direction?'\n'+graphicsDirectionPrompt(graphicsMode,deviceOptions):''));
+ const raw=await request('Design an original decorative 3D scene. Return JSON only: background hex, camera [x,y,z] within -20..20 and distance >=2, objects 1–24 with geometry box/sphere/torus/cone/cylinder/octahedron/knot. Only when specifically requested, use droplet/spindle/blob with relief 0..1. For all objects: position triple -10..10, rotation triple -7..7 radians, scale 0.1..5, color hex, roughness and metalness 0..1, or materialPreset one of '+sceneMaterialNames.join('/')+' (overrides roughness and metalness). Optional physical object: transmission, clearcoat, clearcoatRoughness, opacity 0..1, ior 1..2.5, thickness 0..2. No code, URLs or external assets. Data: '+JSON.stringify(brief)+(direction?'\n'+graphicsDirectionPrompt(graphicsMode,deviceOptions):''));
  const result=validateScene(typeof raw==='string'?JSON.parse(raw):raw);
  if(direction&&result.valid&&result.scene.objects.length>direction.maxObjects)return {valid:false,scene:null,source:'unavailable'};
  return {...result,source:result.valid?'ai':'unavailable'};

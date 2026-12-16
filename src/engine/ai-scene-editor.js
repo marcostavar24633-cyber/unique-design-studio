@@ -1,9 +1,10 @@
+import {surfaceNames} from './scene-surface.js';
 import {validateScene} from './ai-scene.js';
 const limits={position:[-10,10],rotation:[-7,7],scale:[.1,5],roughness:[0,1],metalness:[0,1]};
 export function editSceneObject(input,index,patch){
  const checked=validateScene(input);
  if(!checked.valid||!Number.isInteger(index)||index<0||index>=checked.scene.objects.length||!patch||typeof patch!=='object')return {valid:false,scene:null};
- const allowed=new Set(['position','rotation','scale','color','roughness','metalness','geometry','physical','profile','holes','depth','part']);
+ const allowed=new Set(['position','rotation','scale','color','roughness','metalness','geometry','physical','profile','holes','depth','part','relief']);
  if(Object.keys(patch).some(k=>!allowed.has(k)))return {valid:false,scene:null};
  const objects=checked.scene.objects.map((object,i)=>{
   if(i!==index)return object;
@@ -16,7 +17,7 @@ export function editSceneObject(input,index,patch){
    }else if(key==='scale'||key==='roughness'||key==='metalness'){
     const [min,max]=limits[key];if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max)return null;
    }else if(key==='color'&&!(typeof value==='string'&&/^#[0-9a-f]{6}$/i.test(value)))return null;
-   else if(key==='geometry'&&!['box','sphere','torus','cone','cylinder','octahedron','knot','extrusion'].includes(value))return null;
+   else if(key==='geometry'&&!['box','sphere','torus','cone','cylinder','octahedron','knot',...surfaceNames,'extrusion'].includes(value))return null;
    next[key]=Array.isArray(value)?[...value]:value;
   }
   return next;

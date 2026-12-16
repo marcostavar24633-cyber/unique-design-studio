@@ -2,6 +2,7 @@ import {validateScene} from './ai-scene.js';
 import {renderSceneFallback} from './ai-scene-preview.js';
 import {mountSceneEnvironment} from './ai-scene-environment.js';
 import {sceneLightingProfile} from './ai-scene-lighting.js';
+import {surfacePoint} from './scene-surface.js';
 import {sceneGeometry} from './scene-geometry.js';
 
 import {configureSceneShadows} from './ai-scene-shadows.js';
@@ -192,7 +193,10 @@ export function scenePlayerMarkup(input){
  const {valid,scene}=validateScene(input);
  if(!valid)throw new TypeError('Invalid scene');
  const data=JSON.stringify(scene).replaceAll('<','\\u003c');
- const code='('+scenePlayer.toString()+')('+data+','+sceneGeometry.toString()+','+mountSceneEnvironment.toString()+','+JSON.stringify(sceneLightingProfile(scene.look?.lighting))+','+configureSceneShadows.toString()+','+mountScenePostprocessing.toString()+');';
+ const geometry='(()=>{const surfacePoint='+surfacePoint.toString()+';return '+sceneGeometry.toString()+'})()';
+ const light=JSON.stringify(sceneLightingProfile(scene.look?.lighting));
+ const args=[data,geometry,mountSceneEnvironment.toString(),light,configureSceneShadows.toString(),mountScenePostprocessing.toString()];
+ const code='('+scenePlayer.toString()+')('+args.join(',')+');';
  return '<section data-uds-player aria-label="Объёмная композиция" style="max-width:960px;margin:1.5rem auto;text-align:center">'+
   '<div style="width:100%;aspect-ratio:3/2">'+renderSceneFallback(scene,{thumbnail:true}).replace('<svg ','<svg style="width:100%;height:100%;display:block" ')+'</div>'+
   '<button type="button" hidden style="cursor:pointer;padding:12px 20px;margin:12px;border:0;border-radius:8px;background:#1a2740;color:white">Открыть в 3D</button>'+

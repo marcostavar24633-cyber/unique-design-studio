@@ -68,6 +68,9 @@ function refresh(){
  $('object').replaceChildren(...scene.objects.map((o,i)=>new Option((o.part||'Объект')+' '+(i+1)+' · '+o.geometry,String(i))));
  $('object').value=String(Math.min(selected,scene.objects.length-1));
  const o=scene.objects[selected];if(!o)return;
+ $('relief-control').hidden=o.relief===undefined;
+ $('relief').value=o.relief??.75;
+ $('relief-value').textContent=Number($('relief').value).toFixed(2);
  $('part-name').value=o.part??'';
  $('edit-depth').hidden=o.geometry!=='extrusion';
  $('profile-depth').value=o.depth??'';
@@ -122,6 +125,8 @@ $('exposure').addEventListener('input',e=>{
  renderer?.setExposure(value);
 });
 $('render-quality').addEventListener('change',e=>renderer?.setQuality(e.target.value));
+$('relief').addEventListener('input',e=>$('relief-value').textContent=e.target.valueAsNumber.toFixed(2));
+$('relief').addEventListener('change',e=>patch({relief:e.target.valueAsNumber}));
 $('part-name').addEventListener('change',e=>{
  const name=e.target.value.trim();
  if(/[<>]/.test(name)){refresh();alert('Уберите угловые скобки из названия детали.');return;}

@@ -1,6 +1,29 @@
+import {surfacePoint} from './scene-surface.js';
 // Shared by editor and HTML player. Input objects have passed validateScene.
 export function sceneGeometry(THREE,o){
  switch(o.geometry){
+  case 'droplet':
+  case 'spindle':
+  case 'blob':{
+   const ribbed=o.geometry==='spindle';
+   const sides=ribbed?96:32,rows=ribbed?40:24;
+   const points=surfacePoint(o,-Math.PI/2,0),indices=[];
+   const at=(row,i)=>row===0?0:row===rows?1+(rows-1)*sides:1+(row-1)*sides+i%sides;
+   for(let j=0;j<rows;j++){
+    for(let i=0;i<sides;i++){
+     if(j)points.push(...surfacePoint(o,Math.PI*(j/rows-.5),2*Math.PI*i/sides));
+     const a=at(j,i),b=at(j+1,i),c=at(j+1,i+1),d=at(j,i+1);
+     if(j<rows-1)indices.push(a,b,c);
+     if(j>0)indices.push(a,c,d);
+    }
+   }
+   points.push(...surfacePoint(o,Math.PI/2,0));
+   const g=new THREE.BufferGeometry();
+   g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+   g.setIndex(indices);
+   g.computeVertexNormals();
+   return g;
+  }
   case 'box':return new THREE.BoxGeometry(1,1,1);
   case 'sphere':return new THREE.SphereGeometry(.5,32,24);
   case 'torus':return new THREE.TorusGeometry(.4,.15,16,32);
