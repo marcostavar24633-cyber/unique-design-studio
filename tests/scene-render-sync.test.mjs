@@ -61,3 +61,18 @@ test('lighting, exposure and bloom changes synchronize the entire scene',()=>{
  assert.deepEqual(calls,['reset','reset']);
  assert.equal(renderer.getScene().look,undefined);
 });
+
+test('deformation editing, undo and redo rebuild geometry and reject invalid operations',()=>{
+ const {renderer,session,calls}=setup();
+ const deformations=[{type:'twist',amount:1}];
+ assert.equal(session.update({deformations}),true);
+ assert.deepEqual(renderer.getScene().objects[12].deformations,deformations);
+ assert.equal(session.update({deformations:[{type:'twist',amount:99}]}),false);
+ assert.equal(session.undo(),true);
+ assert.equal(renderer.getScene().objects[12].deformations,undefined);
+ assert.equal(session.redo(),true);
+ assert.deepEqual(renderer.getScene().objects[12].deformations,deformations);
+ assert.equal(session.update({deformations:[]}),true);
+ assert.equal(renderer.getScene().objects[12].deformations,undefined);
+ assert.deepEqual(calls,['reset','reset','reset','reset']);
+});
