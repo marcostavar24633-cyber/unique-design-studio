@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-16T18:18:55.384Z
+Время обновления: 2026-12-16T18:30:36.847Z
 Ветка: main
-Последний commit: d1c930a054a6782630a7f7e2055adb7c4966522b
-Дата коммита: 2026-12-16T22:18:35+04:00
-Сообщение: 3D — локальные панорамы HDR для материалов и отражений (#427)
+Последний commit: 39d16ae51f6c2d1a24d67b4fb90dc42ef9da42cf
+Дата коммита: 2026-12-16T22:30:23+04:00
+Сообщение: Connect AI First and 3D projects to opt-in interactive HTML export (#428)
 
 Последние коммиты:
+- 39d16ae · 2026-12-16 · Connect AI First and 3D projects to opt-in interactive HTML export (#428)
+- cd2d1ad · 2026-12-16 · docs: refresh project handoff
 - d1c930a · 2026-12-16 · 3D — локальные панорамы HDR для материалов и отражений (#427)
 - 69defcd · 2026-12-16 · docs: refresh project handoff
 - 7bd5735 · 2026-12-16 · Generate editable 3D compositions from a brief with offline layout comparisons and undo (#426)
 - 3854d80 · 2026-12-16 · docs: refresh project handoff
 - 17d3773 · 2026-12-16 · Show editable Orbit scene with isolated project, WebGL still and offline JSON download (#425)
 - 108aa77 · 2026-12-16 · docs: refresh project handoff
-- a7049c0 · 2026-12-16 · Restore SVG drafts and save validated variants locally for offline editing (#424)
-- a74ea49 · 2026-12-16 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
