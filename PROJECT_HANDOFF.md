@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-16T18:30:36.847Z
+Время обновления: 2026-12-16T18:36:45.756Z
 Ветка: main
-Последний commit: 39d16ae51f6c2d1a24d67b4fb90dc42ef9da42cf
-Дата коммита: 2026-12-16T22:30:23+04:00
-Сообщение: Connect AI First and 3D projects to opt-in interactive HTML export (#428)
+Последний commit: e87501bbfeb5597fe3f9e70bf52126028633ffd3
+Дата коммита: 2026-12-16T22:36:28+04:00
+Сообщение: Group named scene parts and let visitors select them in interactive HTML (#429)
 
 Последние коммиты:
+- e87501b · 2026-12-16 · Group named scene parts and let visitors select them in interactive HTML (#429)
+- 8b774d3 · 2026-12-16 · docs: refresh project handoff
 - 39d16ae · 2026-12-16 · Connect AI First and 3D projects to opt-in interactive HTML export (#428)
 - cd2d1ad · 2026-12-16 · docs: refresh project handoff
 - d1c930a · 2026-12-16 · 3D — локальные панорамы HDR для материалов и отражений (#427)
 - 69defcd · 2026-12-16 · docs: refresh project handoff
 - 7bd5735 · 2026-12-16 · Generate editable 3D compositions from a brief with offline layout comparisons and undo (#426)
 - 3854d80 · 2026-12-16 · docs: refresh project handoff
-- 17d3773 · 2026-12-16 · Show editable Orbit scene with isolated project, WebGL still and offline JSON download (#425)
-- 108aa77 · 2026-12-16 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
