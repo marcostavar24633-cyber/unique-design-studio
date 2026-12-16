@@ -17,7 +17,14 @@
 <p id="hint">Попробуйте «кристалл», «паттерн» или «тёплый». Для своей палитры укажите два цвета в формате #RRGGBB.</p>
 <label><input type="checkbox" id="motion"> Медленное вращение в SVG</label>
 <p id="reduced" hidden>Вращение отключено в настройках устройства.</p>
-<button id="next">Другой вариант</button>
+<div class="variants">
+<button id="previous" type="button">Предыдущий</button>
+<button id="next" type="button">Другой вариант</button>
+</div>
+<button id="save-vector" type="button">Сохранить вариант</button>
+<p id="vector-status" role="status">Черновик сохраняется в этом браузере.</p>
+<details id="library"><summary>Сохранённые варианты (<span id="saved-count">0</span>)</summary>
+<ul id="saved"></ul></details>
 <div><a id="svg" download="unique.svg">Скачать SVG</a><a id="json" download="unique.json">Скачать JSON</a></div>
 <p>SVG работает без сети. JSON содержит геометрию для импорта в 3D-редактор.</p>
 </section>

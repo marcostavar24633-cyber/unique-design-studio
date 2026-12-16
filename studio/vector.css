@@ -16,3 +16,17 @@ img{display:block;width:100%;height:auto;background:#faf9f7;border-radius:1rem}
 figcaption{font: .85rem monospace;color:#bcc3d2;margin-top:.8rem}
 :focus-visible{outline:3px solid #ffa975;outline-offset:3px}
 @media(max-width:750px){main{grid-template-columns:100%;gap:2rem;margin-top:2rem}figure{grid-row:1;width:min(100%,42vh);margin:auto}header strong{display:none}h1{margin-bottom:1rem}}
+.variants{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.variants button{height:100%;margin:0;padding:.7rem .35rem}
+.variants{margin:1rem 0 .6rem}
+#previous,#save-vector,#saved button{background:#242d40;color:#e5edff;border:1px solid #536280}
+#previous:disabled{opacity:.55;cursor:default}
+#save-vector,#saved button{margin:0}
+#vector-status{font-size:.875rem;min-height:1.5em;margin:.6rem 0}
+summary{cursor:pointer;padding:.75rem 0}
+#saved{list-style:none;padding:0;max-height:20rem;overflow:auto;margin:0}
+#saved li{display:flex;align-items:center;gap:.4rem;padding:.4rem}
+#saved button{display:flex;gap:.6rem;align-items:center;padding:.5rem;text-align:left;overflow-wrap:anywhere;min-height:44px;font-size:.875rem}
+#saved button:last-child{width:auto;color:#ffc9c9}
+#saved img{width:3rem;flex:none;border-radius:.35rem}
+#saved button:hover,#save-vector:hover,#previous:enabled:hover{background:#394967}
