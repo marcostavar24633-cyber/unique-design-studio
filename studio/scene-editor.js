@@ -1,3 +1,4 @@
+import {syncSceneRenderer} from '../src/engine/scene-render-sync.js';
 import {convertSvgSceneTo3d} from '../src/engine/ai-scene-svg-bridge.js';
 import {sceneMaterialPreset} from '../src/engine/ai-scene-materials.js';
 import {renderSceneFallback} from '../src/engine/ai-scene-preview.js';
@@ -20,16 +21,12 @@ const viewport=$('scene-canvas');
 const hint=document.querySelector('.viewport .hint');
 const interactiveHint=hint.textContent;
 function syncRenderer(){
- const snap=session.snapshot().scene;
+ const snapshot=session.snapshot();
  if(!renderer){
-  viewport.innerHTML=renderSceneFallback(snap);
+  viewport.innerHTML=renderSceneFallback(snapshot.scene);
   return;
  }
- if(renderer.getScene().objects.length!==snap.objects.length || session.snapshot().index===0){
-  renderer.setScene(snap);
-  return;
- }
- snap.objects.forEach((o,i)=>renderer.updateObject(i,{...o,physical:o.physical},{notify:false}));
+ syncSceneRenderer(renderer,snapshot);
 }
 function refresh(){
  const scene=session.snapshot().scene;selected=session.select(Math.min(session.snapshot().selectedIndex??0,scene.objects.length-1));
