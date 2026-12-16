@@ -35,3 +35,10 @@ test('AI material preset resolves to existing scene material fields',async()=>{
  assert.equal(result.source,'ai');assert.equal(result.scene.objects[0].roughness,.12);assert.equal(result.scene.objects[0].metalness,1);
  assert.equal(validateScene({...scene,objects:[{...object,materialPreset:'constructor'}]}).valid,false);
 });
+
+test('AI scene preserves bounded deformation operations',()=>{
+ const deformations=[{type:'twist',amount:1},{type:'wave',amount:.2}];
+ const input={...scene,objects:[{...object,deformations}]};
+ assert.deepEqual(validateScene(input).scene.objects[0].deformations,deformations);
+ for(const invalid of [[{type:'wave',amount:2}],[{type:'unknown',amount:0}],Array(9).fill(deformations[0])])assert.equal(validateScene({...scene,objects:[{...object,deformations:invalid}]}).valid,false);
+});
