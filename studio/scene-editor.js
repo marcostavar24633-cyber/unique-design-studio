@@ -1,3 +1,4 @@
+import {mountSceneBrief} from './scene-brief.js';
 import {orbitExample} from './orbit-example.js';
 import {syncSceneRenderer} from '../src/engine/scene-render-sync.js';
 import {convertSvgSceneTo3d} from '../src/engine/ai-scene-svg-bridge.js';
@@ -32,13 +33,18 @@ const session=createSceneEditorSession(initial,{autosave,onChange:()=>{syncRende
 const viewport=$('scene-canvas');
 const hint=document.querySelector('.viewport .hint');
 const interactiveHint=hint.textContent;
+let syncedCamera=initial.camera;
+mountSceneBrief(session);
 function syncRenderer(){
  const snapshot=session.snapshot();
  if(!renderer){
   viewport.innerHTML=renderSceneFallback(snapshot.scene);
   return;
  }
- syncSceneRenderer(renderer,snapshot);
+ const cameraChanged=snapshot.scene.camera.some((v,i)=>v!==syncedCamera[i]);
+ syncedCamera=snapshot.scene.camera;
+ if(cameraChanged)renderer.setScene(snapshot.scene);
+ else syncSceneRenderer(renderer,snapshot);
 }
 function refresh(){
  const scene=session.snapshot().scene;selected=session.select(Math.min(session.snapshot().selectedIndex??0,scene.objects.length-1));

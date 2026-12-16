@@ -22,7 +22,7 @@ export function renderEnrichment(rendered,composition,assets={}){
    return '@keyframes '+name+'{from{opacity:'+e.opacity+';transform:translateY('+e.translateY+'px) scale('+e.scale+')}to{opacity:1;transform:none}}'+selector+'{animation:'+name+' '+e.duration+'ms ease-out '+e.delay+'ms}';
   }).join('')+'}';
  }
- if(assets.spatial?.source==='ai'){
+ if(['ai','procedural'].includes(assets.spatial?.source)){
   try{
    const svg=renderSceneFallback(assets.spatial.scene);
    html=html.replace('</main>','<div class="ai-scene-fallback" aria-hidden="true">'+svg+'</div></main>');

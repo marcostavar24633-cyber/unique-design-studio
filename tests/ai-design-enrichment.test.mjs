@@ -19,3 +19,11 @@ test('procedural option builds vector art from the brief without a graphics requ
  assert.equal(result.assets.graphic.source,'procedural');
  assert.equal(stages.includes('svg'),false);
 });
+
+test('procedural spatial option uses scene brief without a scene provider request',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign({...brief,sceneBrief:'2 золотых кольца'},{scene:'procedural',request:async(_, {stage})=>{stages.push(stage);return responses[stage];}});
+ assert.equal(result.assets.spatial.source,'procedural');
+ assert.equal(result.assets.spatial.scene.objects.length,2);
+ assert.equal(stages.includes('scene'),false);
+});

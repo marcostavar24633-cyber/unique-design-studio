@@ -4,3 +4,11 @@
 .viewport-head{gap:.5rem;flex-wrap:wrap;align-items:center}#example-link{color:#a5f2de;letter-spacing:normal;padding:.5rem 0;text-underline-offset:.2em}
 .orbit-viewport{container-type:inline-size;min-height:0}
 .orbit-viewport .scene-canvas{min-height:0;max-height:73cqw;aspect-ratio:11/8;width:100%;flex:1 1 auto}
+.brief-panel textarea{display:block;width:100%;resize:vertical;min-height:74px;padding:10px;border:1px solid #354361;border-radius:8px;color:var(--text);background:#0d1527;font:inherit}
+.brief-panel p{font-size:12px;color:#b9c5dc;line-height:1.5;margin:8px 0}
+.brief-panel button{min-height:42px;width:100%}
+#scene-variants:not(:empty){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
+#scene-variants button{padding:4px;font-size:12px}
+#scene-variants svg{display:block;width:100%;margin-bottom:4px;border-radius:5px}
+#scene-variants button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+#apply-scene{background:var(--accent);color:#0d1416}
