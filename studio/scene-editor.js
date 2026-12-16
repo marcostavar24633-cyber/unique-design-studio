@@ -1,3 +1,4 @@
+import {convertSvgSceneTo3d} from '../src/engine/ai-scene-svg-bridge.js';
 import {sceneMaterialPreset} from '../src/engine/ai-scene-materials.js';
 import {renderSceneFallback} from '../src/engine/ai-scene-preview.js';
 import {mountInteractiveScene} from '../src/engine/ai-scene-interactive.js';
@@ -94,6 +95,26 @@ $('save').addEventListener('click',()=>{if(!store){status('Хранилище н
 $('load').addEventListener('click',()=>{const id=$('projects').value;if(!id||!store)return;const item=store.load(id);if(!item.valid){status('Не удалось загрузить проект');return;}if(!canSwitchProject())return;projectId=id;projectName=item.name;session.reset(item.scene);updateProjects();status('Проект загружен');});
 $('remove').addEventListener('click',()=>{const id=$('projects').value;if(!id||!store)return;if(store.remove(id)){if(id===projectId)autosave?.cancel();updateProjects();status('Проект удалён');}});
 $('export').addEventListener('click',()=>{const file=exportSceneProject(session.snapshot().scene,{name:projectName});if(!file)return;const url=URL.createObjectURL(new Blob([file],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='scene-project.json';a.click();URL.revokeObjectURL(url);});
+$('add-vector').addEventListener('click',()=>$('vector-file').click());
+$('vector-file').addEventListener('change',async event=>{
+ const file=event.target.files?.[0];
+ event.target.value='';
+ if(!file)return;
+ if(file.size>512*1024){status('Размер JSON превышает 512 КиБ');return;}
+ const before=session.snapshot(),id=projectId;
+ try{
+  const result=convertSvgSceneTo3d(JSON.parse(await file.text()));
+  if(closed)return;
+  if(id!==projectId||JSON.stringify(before.scene)!==JSON.stringify(session.snapshot().scene)){
+   status('Сцена изменилась. Выберите файл ещё раз.');return;
+  }
+  if(result.error==='unsupported-mask'){status('Импорт масок в 3D пока недоступен');return;}
+  if(result.error==='too-many-shapes'){status('В файле больше 24 фигур');return;}
+  if(!result.valid){status('Проверьте формат композиции SVG Engine');return;}
+  if(!session.appendObjects(result.scene.objects)){status('На сцене может быть не больше 24 объектов');return;}
+  status('Добавлено объектов: '+result.scene.objects.length);
+ }catch{status('Не удалось прочитать JSON композиции');}
+});
 $('import').addEventListener('click',()=>$('file').click());
 $('file').addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{const result=importSceneProject(await file.text());if(!result.valid){status('Файл проекта повреждён или несовместим');return;}if(!canSwitchProject())return;projectName=result.name;projectId='import-'+Date.now().toString(36);session.reset(result.scene);status('Проект импортирован');}catch{status('Ошибка чтения файла');}finally{e.target.value='';}});
 function canSwitchProject(){
