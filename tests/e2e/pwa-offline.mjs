@@ -76,6 +76,12 @@ try{
  await scene.locator('#scene-canvas svg').waitFor();
  await scene.selectOption('#geometry','sphere');
  await scene.locator('#scene-canvas circle').waitFor();
+ const shape={type:'circle',cx:25,cy:25,r:10,fill:'#336699'};
+ const vector={width:100,height:100,shapes:[shape,{...shape,cx:75}]};
+ await scene.setInputFiles('#vector-file',{name:'art.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(vector))});
+ await scene.waitForFunction(()=>document.querySelectorAll('#object option').length===3);
+ await scene.click('#undo');
+ assert.equal(await scene.locator('#object option').count(),1);
  await scene.click('#add-object');
  assert.equal(await scene.locator('#object option').count(),2);
  await scene.click('#undo');
