@@ -15,5 +15,5 @@ export function graphicsDirection(mode='professional',{mobile=false,reducedMotio
 
 export function graphicsDirectionPrompt(mode,options){
  const d=graphicsDirection(mode,options);
- return 'Graphics direction: '+d.mode+'. Use at most '+d.maxObjects+' objects. Lighting: '+d.lighting+'. Keep composition relevant to the brief, preserve readable text and negative space. '+(d.motion?'Motion is optional and must support the content.':'Use a static composition without motion.');
+ return 'Graphics direction: '+d.mode+'. Use at most '+d.maxObjects+' objects. Lighting: '+d.lighting+'. Derive an original composition from the brief: identify a focal object, supporting forms and visual hierarchy. Prefer purpose-built combinations of primitives over generic decorative objects. Use a coherent material palette, preserve readable text and negative space. Avoid unrelated floating shapes and repeated template compositions. '+(d.motion?'Motion is optional and must support the content.':'Use a static composition without motion.');
 }
