@@ -39,6 +39,7 @@ export function compileSceneAssembly(input,{maxObjects=24,maxDepth=5}={}){
  if(!input||typeof input!=='object'||!Array.isArray(input.assemblies)||!input.assemblies.length||
   !Number.isInteger(maxObjects)||maxObjects<1||maxObjects>24||
   !Number.isInteger(maxDepth)||maxDepth<1||maxDepth>8)return bad();
+ if(input.objects!==undefined&&!Array.isArray(input.objects))return bad();
  const output=Array.isArray(input.objects)?[...input.objects]:[];
  if(output.length>maxObjects||input.assemblies.length>maxObjects)return bad();
  const active=new Set();
