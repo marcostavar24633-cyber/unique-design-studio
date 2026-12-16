@@ -23,7 +23,7 @@ export function renderEnrichment(rendered,composition,assets={},{interactive=fal
    return '@keyframes '+name+'{from{opacity:'+e.opacity+';transform:translateY('+e.translateY+'px) scale('+e.scale+')}to{opacity:1;transform:none}}'+selector+'{animation:'+name+' '+e.duration+'ms ease-out '+e.delay+'ms}';
   }).join('')+'}';
  }
- if(['ai','procedural','project'].includes(assets.spatial?.source)){
+ if(['ai','procedural','project','assembly'].includes(assets.spatial?.source)){
   try{
    if(interactive){
     const player=scenePlayerMarkup(assets.spatial.scene);
