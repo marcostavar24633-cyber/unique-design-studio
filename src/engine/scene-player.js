@@ -1,9 +1,10 @@
+import {deformVertices} from './scene-deformation.js';
 import {validateScene} from './ai-scene.js';
 import {renderSceneFallback} from './ai-scene-preview.js';
 import {mountSceneEnvironment} from './ai-scene-environment.js';
 import {sceneLightingProfile} from './ai-scene-lighting.js';
 import {surfacePoint} from './scene-surface.js';
-import {sceneGeometry} from './scene-geometry.js';
+import {sceneGeometry,baseSceneGeometry} from './scene-geometry.js';
 
 import {configureSceneShadows} from './ai-scene-shadows.js';
 import {mountScenePostprocessing} from './ai-scene-postprocessing.js';
@@ -193,7 +194,7 @@ export function scenePlayerMarkup(input){
  const {valid,scene}=validateScene(input);
  if(!valid)throw new TypeError('Invalid scene');
  const data=JSON.stringify(scene).replaceAll('<','\\u003c');
- const geometry='(()=>{const surfacePoint='+surfacePoint.toString()+';return '+sceneGeometry.toString()+'})()';
+ const geometry='(()=>{const surfacePoint='+surfacePoint.toString()+';const deformVertices='+deformVertices.toString()+';const baseSceneGeometry='+baseSceneGeometry.toString()+';return '+sceneGeometry.toString()+'})()';
  const light=JSON.stringify(sceneLightingProfile(scene.look?.lighting));
  const args=[data,geometry,mountSceneEnvironment.toString(),light,configureSceneShadows.toString(),mountScenePostprocessing.toString()];
  const code='('+scenePlayer.toString()+')('+args.join(',')+');';
