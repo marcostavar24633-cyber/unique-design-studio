@@ -1,18 +1,38 @@
 import {sampleSafeClosedSvgContour} from './svg-safe-contour.js';
-import {isSafeSimpleSvgContour} from './svg-safe-simple-contour.js';
+import {isSafeSimpleSvgContour,validCutouts} from './svg-safe-simple-contour.js';
 
-export function validProfile(points){
+export function validProfile(points,holes=[]){
  if(!Array.isArray(points)||points.length>64||!Array.from(points).every(p=>
   Array.isArray(p)&&p.length===2&&[p[0],p[1]].every(n=>Number.isFinite(n)&&Math.abs(n)<=.5)
  ))return false;
  const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
  return Math.abs(Math.max(...xs)+Math.min(...xs))<.000002&&
   Math.abs(Math.max(...ys)+Math.min(...ys))<.000002&&
-  Math.max(...xs,...ys)===.5&&isSafeSimpleSvgContour(points);
+  Math.max(...xs,...ys)===.5&&isSafeSimpleSvgContour(points)&&validCutouts(points,holes);
+}
+
+function pathRings(shape){
+ const rings=[];
+ let start=0;
+ for(const [i,cmd] of shape.commands.entries()){
+  if(cmd[0]!=='Z')continue;
+  const ring=sampleSafeClosedSvgContour(shape.commands.slice(start,i+1));
+  if(!ring||rings.length>=5)return null;
+  rings.push(ring);
+  start=i+1;
+ }
+ if(start!==shape.commands.length||!rings.length)return null;
+ // Nonzero fill carves a hole only when its winding opposes the outer ring.
+ const winding=ring=>Math.sign(ring.reduce((sum,[x,y],i)=>{
+  const [u,v]=ring[(i+1)%ring.length];
+  return sum+x*v-y*u;
+ },0));
+ if(shape.fillRule!=='evenodd'&&rings.slice(1).some(ring=>winding(ring)===winding(rings[0])))return null;
+ return rings;
 }
 
 function outline(s){
- if(s.type==='path')return sampleSafeClosedSvgContour(s.commands);
+
  if(s.type==='polygon'){
   const first=s.points[0],last=s.points.at(-1);
   return first[0]===last[0]&&first[1]===last[1]?s.points.slice(0,-1):s.points;
@@ -27,18 +47,21 @@ function outline(s){
 
 // Bake the complete SVG transform into the outline before fitting the shared viewBox.
 export function extrudedObject(s,input,depth,color){
- const points=outline(s);
+ const [points,...inner]=s.type==='path'?(pathRings(s)??[]):[outline(s)];
  if(!points||points.length>64)return null;
  const {translate:[tx,ty]=[0,0],scale:[sx,sy]=[1,1],rotate=0,origin:[ox,oy]=[0,0]}=s.transform??{};
  const angle=rotate*Math.PI/180,c=Math.cos(angle),sn=Math.sin(angle);
- const transformed=points.map(([x,y])=>[
+ const transform=ring=>ring.map(([x,y])=>[
   tx+sx*(ox+(x-ox)*c-(y-oy)*sn),ty+sy*(oy+(x-ox)*sn+(y-oy)*c)
  ]);
+ const transformed=transform(points);
  const xs=transformed.map(p=>p[0]),ys=transformed.map(p=>p[1]);
  const x=(Math.min(...xs)+Math.max(...xs))/2,y=(Math.min(...ys)+Math.max(...ys))/2;
  const size=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));
  const unit=4/Math.max(input.width,input.height);
- const profile=transformed.map(([px,py])=>[+((px-x)/size).toFixed(6),+((py-y)/size).toFixed(6)]);
- return {geometry:'extrusion',profile,depth,scale:size*unit,position:[(x-input.width/2)*unit,(input.height/2-y)*unit,0],
+ const normalize=ring=>ring.map(([px,py])=>[+((px-x)/size).toFixed(6),+((py-y)/size).toFixed(6)]);
+ const profile=normalize(transformed);
+ const holes=inner.map(ring=>normalize(transform(ring)));
+ return {geometry:'extrusion',profile,...(holes.length?{holes}:{}),depth,scale:size*unit,position:[(x-input.width/2)*unit,(input.height/2-y)*unit,0],
   color,rotation:[0,0,0],roughness:.48,metalness:0};
 }
