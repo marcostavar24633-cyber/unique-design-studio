@@ -110,6 +110,16 @@ try{
  scene.on('pageerror',error=>errors.push(error.message));
  await scene.goto(base+'/studio/scene-editor.html');
  await scene.locator('#scene-canvas svg').waitFor();
+ await scene.fill('#scene-brief','Синий узел, 5 золотых сфер');
+ await scene.click('#scene-form button');
+ assert.equal(await scene.locator('#scene-variants button').count(),3);
+ assert.equal(await scene.locator('#object option').count(),1);
+ await scene.locator('#scene-variants button').nth(1).click();
+ await scene.click('#apply-scene');
+ assert.equal(await scene.locator('#object option').count(),6);
+ assert.equal(await scene.locator('#scene-canvas circle').count(),5);
+ await scene.click('#undo');
+ assert.equal(await scene.locator('#object option').count(),1);
  await scene.selectOption('#geometry','sphere');
  await scene.locator('#scene-canvas circle').waitFor();
  await scene.selectOption('#vector-mode','extrude');

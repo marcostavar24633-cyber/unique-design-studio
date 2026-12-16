@@ -1,3 +1,4 @@
+import {generateProceduralScene} from './procedural-scene.js';
 import {generateVectorArt} from './procedural-vector.js';
 import {rankAiDesigns} from './ai-design-ranking.js';
 import {refineAiDesign} from './ai-design-refinement.js';
@@ -31,6 +32,7 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
  const [graphic,animation,spatial]=await Promise.all([
   svg==='procedural'?generateVectorArt(JSON.stringify(brief)??''):svg?generateDecorativeSvg(context,{request:call('svg')}):{source:'disabled',svg:null},
   motion?generateMotionPlan(context,ids,{request:call('motion')}):{source:'disabled',effects:[]},
+  scene==='procedural'?generateProceduralScene(String(brief.sceneBrief??brief.content?.title??design.direction.concept).slice(0,1000)):
   scene?generateScene(context,{request:call('scene')}):{source:'disabled',scene:null}
  ]);
  if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};

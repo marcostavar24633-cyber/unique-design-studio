@@ -1,5 +1,5 @@
 import {validateScene} from './ai-scene.js';
-export function renderSceneFallback(input){
+export function renderSceneFallback(input,{thumbnail=false}={}){
  const checked=validateScene(input);
  if(!checked.valid)throw new Error('Invalid scene');
  const {camera,background,objects}=checked.scene;
@@ -13,8 +13,10 @@ export function renderSceneFallback(input){
  const delta=o.position.map((x,i)=>x-camera[i]);
  const depth=dot(delta,forward);
  if(depth<.5)return null;
- const k=180/depth;
- return {...o,depth,x:240+dot(delta,right)*k,y:160-dot(delta,up)*k,r:Math.min(180,o.scale*k)};
+ // Match the 45 degree camera and unit-diameter primitives in the editor thumbnails.
+ const k=(thumbnail?160/Math.tan(Math.PI/8):180)/depth;
+ const radius=thumbnail&&o.geometry!=='extrusion' ? .5 : 1;
+ return {...o,depth,x:240+dot(delta,right)*k,y:160-dot(delta,up)*k,r:Math.min(180,o.scale*k*radius)};
  }).filter(Boolean).sort((a,b)=>b.depth-a.depth);
  const body=projected.map(o=>{
  const {x,y,r,color}=o;

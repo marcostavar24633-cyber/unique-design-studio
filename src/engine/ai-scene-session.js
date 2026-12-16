@@ -10,6 +10,12 @@ export function createSceneEditorSession(initial,{historyLimit=50,onChange=()=>{
  return {
   snapshot:()=>({...history.snapshot(),selectedIndex}),
   select(index){selectedIndex=Number.isInteger(index)&&index>=0&&index<history.snapshot().scene.objects.length?index:null;return selectedIndex;},
+  applyComposition(scene){
+   if(!history.commit(scene))return false;
+   selectedIndex=0;
+   publish();
+   return true;
+  },
   appendObjects(objects){
    const current=history.snapshot().scene;
    if(!Array.isArray(objects)||!objects.length||objects.length+current.objects.length>24)return false;
