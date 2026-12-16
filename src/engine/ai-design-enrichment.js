@@ -1,4 +1,5 @@
 import {generateProceduralScene} from './procedural-scene.js';
+import {compileSceneAssembly} from './scene-assembly.js';
 import {generateVectorArt} from './procedural-vector.js';
 import {rankAiDesigns} from './ai-design-ranking.js';
 import {refineAiDesign} from './ai-design-refinement.js';
@@ -32,9 +33,11 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
  const [graphic,animation,spatial]=await Promise.all([
   svg==='procedural'?generateVectorArt(JSON.stringify(brief)??''):svg?generateDecorativeSvg(context,{request:call('svg')}):{source:'disabled',svg:null},
   motion?generateMotionPlan(context,ids,{request:call('motion')}):{source:'disabled',effects:[]},
+  // Explicit opt-in only: arbitrary sites never receive decorative geometry by default.
+  scene==='assembly'?compileSceneAssembly(brief.sceneAssembly??{}):
   scene==='procedural'?generateProceduralScene(String(brief.sceneBrief??brief.content?.title??design.direction.concept).slice(0,1000)):
   scene?generateScene(context,{request:call('scene')}):{source:'disabled',scene:null}
  ]);
  if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
- return {...design,ranking,variant,alternatives,assets:{graphic,animation,spatial},warnings:Object.entries({graphic,animation,spatial}).filter(([,v])=>v.source==='unavailable').map(([key])=>key+' unavailable')};
+ return {...design,ranking,variant,alternatives,assets:{graphic,animation,spatial},warnings:Object.entries({graphic,animation,spatial}).filter(([,v])=>v.source==='unavailable'||v.valid===false).map(([key])=>key+' unavailable')};
 }
