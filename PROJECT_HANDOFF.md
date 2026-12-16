@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-16T18:36:45.756Z
+Время обновления: 2026-12-16T19:01:33.861Z
 Ветка: main
-Последний commit: e87501bbfeb5597fe3f9e70bf52126028633ffd3
-Дата коммита: 2026-12-16T22:36:28+04:00
-Сообщение: Group named scene parts and let visitors select them in interactive HTML (#429)
+Последний commit: b5856a465b93c143a648759591c703a58dff5091
+Дата коммита: 2026-12-16T23:01:21+04:00
+Сообщение: Persist scene lighting and exposure, adapt shadows and bloom in HTML exports (#430)
 
 Последние коммиты:
+- b5856a4 · 2026-12-16 · Persist scene lighting and exposure, adapt shadows and bloom in HTML exports (#430)
+- 2a64829 · 2026-12-16 · docs: refresh project handoff
 - e87501b · 2026-12-16 · Group named scene parts and let visitors select them in interactive HTML (#429)
 - 8b774d3 · 2026-12-16 · docs: refresh project handoff
 - 39d16ae · 2026-12-16 · Connect AI First and 3D projects to opt-in interactive HTML export (#428)
 - cd2d1ad · 2026-12-16 · docs: refresh project handoff
 - d1c930a · 2026-12-16 · 3D — локальные панорамы HDR для материалов и отражений (#427)
 - 69defcd · 2026-12-16 · docs: refresh project handoff
-- 7bd5735 · 2026-12-16 · Generate editable 3D compositions from a brief with offline layout comparisons and undo (#426)
-- 3854d80 · 2026-12-16 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
