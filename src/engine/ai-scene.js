@@ -5,7 +5,7 @@ import {graphicsDirection,graphicsDirectionPrompt} from './ai-graphics-director.
 import {validatePhysicalMaterial} from './ai-scene-physical-materials.js';
 import {sceneMaterialPreset,sceneMaterialNames} from './ai-scene-materials.js';
 const finite=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
-const vector=(v,min,max)=>Array.isArray(v)&&v.length===3&&v.every(n=>finite(n,min,max));
+const vector=(v,min,max)=>Array.isArray(v)&&v.length===3&&[0,1,2].every(i=>Object.hasOwn(v,i)&&finite(v[i],min,max));
 const color=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
 export function validateScene(input){
  const fail=()=>({valid:false,scene:null});
