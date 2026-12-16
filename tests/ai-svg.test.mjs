@@ -58,3 +58,13 @@ test('supports bounded stroke detail',()=>{
  assert.match(svg,/stroke-linecap="round" stroke-linejoin="bevel" stroke-dasharray="4 2"/);
  for(const patch of [{strokeLinecap:'bad'},{strokeLinejoin:'bad'},{strokeDasharray:[0,0]},{strokeDasharray:[Infinity]},{strokeDasharray:['bad']}])assert.throws(()=>renderDecorativeSvg({...scene,shapes:[{...shape,...patch}]}));
 });
+
+test('AI masks reuse local geometry and rotate around an explicit pivot',async()=>{
+ const mask={type:'rect',x:10,y:15,width:40,height:30,transform:{rotate:45,origin:[30,30]}};
+ const art={...scene,masks:[mask],shapes:[{...scene.shapes[0],mask:0}]};
+ const result=await generateDecorativeSvg({}, {request:async()=>JSON.stringify(art)});
+ assert.match(result.svg,/<mask id="uds-mask-0".*rotate\(45 30 30\).*fill="#ffffff".*<\/mask>/);
+ assert.ok(result.svg.includes('mask="url(#uds-mask-0)"'));
+ for(const ref of [-1,1,0.5,'0','https://example.org'])assert.throws(()=>renderDecorativeSvg({...art,shapes:[{...scene.shapes[0],mask:ref}]}));
+ for(const masks of [[{type:'image'}],Array(17).fill(mask),[{...mask,transform:{rotate:1,origin:[0,'" onload="']}}],new Array(1)])assert.throws(()=>renderDecorativeSvg({...art,masks}));
+});
