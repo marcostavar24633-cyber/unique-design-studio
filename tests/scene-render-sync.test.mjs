@@ -49,3 +49,15 @@ test('failed incremental edit restores validated snapshot',()=>{
  assert.deepEqual(calls,['reset']);
  assert.equal(renderer.getScene().objects[12].color,'#abcdef');
 });
+
+test('lighting, exposure and bloom changes synchronize the entire scene',()=>{
+ const {renderer,calls,initial}=setup();
+ const look={lighting:'studio',exposure:1.4,bloom:.3};
+ const scene={...initial,look};
+ assert.equal(syncSceneRenderer(renderer,{scene,length:2}),true);
+ assert.deepEqual(renderer.getScene().look,look);
+ assert.equal(syncSceneRenderer(renderer,{scene,length:2}),true);
+ assert.equal(syncSceneRenderer(renderer,{scene:initial,length:3}),true);
+ assert.deepEqual(calls,['reset','reset']);
+ assert.equal(renderer.getScene().look,undefined);
+});
