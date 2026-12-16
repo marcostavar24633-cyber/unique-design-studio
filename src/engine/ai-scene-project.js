@@ -5,7 +5,7 @@ const MAX_BYTES=128*1024;
 export function exportSceneProject(input,{name='Untitled scene'}={}){
  const checked=validateScene(input);
  if(!checked.valid||typeof name!=='string'||!name.trim()||name.length>100)return null;
- return JSON.stringify({format:FORMAT,version:VERSION,name:name.trim(),scene:checked.scene},null,2);
+ return JSON.stringify({format:FORMAT,version:VERSION,name:name.trim(),scene:checked.scene});
 }
 export function importSceneProject(source){
  if(typeof source!=='string'||source.length===0||source.length>MAX_BYTES)return {valid:false,scene:null,error:'invalid-size'};

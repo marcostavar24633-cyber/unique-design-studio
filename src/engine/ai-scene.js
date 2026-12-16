@@ -1,3 +1,4 @@
+import {validProfile} from './scene-contour.js';
 import {graphicsDirection,graphicsDirectionPrompt} from './ai-graphics-director.js';
 import {validatePhysicalMaterial} from './ai-scene-physical-materials.js';
 import {sceneMaterialPreset,sceneMaterialNames} from './ai-scene-materials.js';
@@ -12,10 +13,12 @@ export function validateScene(input){
   const preset=raw?.materialPreset===undefined?null:sceneMaterialPreset(raw.materialPreset);
   if(raw?.materialPreset!==undefined&&!preset)return fail();
   const o=preset?{...raw,...preset}:raw;
-  if(!o||!['box','sphere','torus','cone','cylinder','octahedron','knot'].includes(o.geometry)||!vector(o.position,-10,10)||!vector(o.rotation,-7,7)||!finite(o.scale,0.1,5)||!color(o.color)||!finite(o.roughness,0,1)||!finite(o.metalness,0,1))return fail();
+  if(!o||!['box','sphere','torus','cone','cylinder','octahedron','knot','extrusion'].includes(o.geometry)||!vector(o.position,-10,10)||!vector(o.rotation,-7,7)||!finite(o.scale,0.1,5)||!color(o.color)||!finite(o.roughness,0,1)||!finite(o.metalness,0,1))return fail();
   const physical=o.physical===undefined?undefined:validatePhysicalMaterial(o.physical);
   if(physical===null)return fail();
-  objects.push({geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness,...(physical===undefined?{}:{physical})});
+  const extrusion=o.geometry==='extrusion';
+  if(extrusion&&(!validProfile(o.profile)||!finite(o.depth,.01,1)))return fail();
+  objects.push({...(extrusion?{profile:o.profile.map(p=>[...p]),depth:o.depth}:{}),geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness,...(physical===undefined?{}:{physical})});
  }
  return {valid:true,scene:{background:input.background,camera:[...input.camera],objects}};
 }

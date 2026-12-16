@@ -80,11 +80,12 @@ try{
  await vectorPage.locator('img').evaluate(img=>img.decode());
  assert.equal(await vectorPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.match(await vectorPage.locator('figcaption').textContent(),/Вариант 2/);
+ let downloadedArt;
  for(const id of ['svg','json']){
   const download=vectorPage.waitForEvent('download');
   await vectorPage.click('#'+id);
   const data=readFileSync(await (await download).path(),'utf8');
-  if(id==='json')assert.equal(JSON.parse(data).shapes.length,16);
+  if(id==='json'){downloadedArt=Buffer.from(data);assert.equal(JSON.parse(data).shapes.length,16);}
   else assert.match(data,/prefers-reduced-motion:no-preference/);
  }
  await vectorPage.close();
@@ -95,6 +96,16 @@ try{
  await scene.locator('#scene-canvas svg').waitFor();
  await scene.selectOption('#geometry','sphere');
  await scene.locator('#scene-canvas circle').waitFor();
+ await scene.selectOption('#vector-mode','extrude');
+ await scene.setInputFiles('#vector-file',{name:'ornament.json',mimeType:'application/json',buffer:downloadedArt});
+ await scene.waitForFunction(()=>document.querySelectorAll('#scene-canvas polygon').length===16);
+ await scene.fill('#profile-depth','0.35');
+ await scene.locator('#profile-depth').blur();
+ await scene.click('#undo');
+ assert.equal(await scene.inputValue('#profile-depth'),'0.15');
+ await scene.click('#undo');
+ assert.equal(await scene.locator('#scene-canvas polygon').count(),0);
+ await scene.selectOption('#vector-mode','proxy');
  const shape={type:'circle',cx:25,cy:25,r:10,fill:'#336699'};
  const vector={width:100,height:100,shapes:[shape,{...shape,cx:75}]};
  await scene.setInputFiles('#vector-file',{name:'art.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(vector))});
