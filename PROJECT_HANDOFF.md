@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-16T19:23:14.181Z
+Время обновления: 2026-12-16T19:40:05.001Z
 Ветка: main
-Последний commit: d0aa775164942dcde0139c86058a9e17643fe1be
-Дата коммита: 2026-12-16T23:22:58+04:00
-Сообщение: Generate editable parametric surfaces on request across WebGL, SVG and HTML (#431)
+Последний commit: 868f2d7e29a6b1c984fc097677ffb7eb55e18089
+Дата коммита: 2026-12-16T23:39:49+04:00
+Сообщение: 3D P0 — universal hierarchical compound scene geometry (#432)
 
 Последние коммиты:
+- 868f2d7 · 2026-12-16 · 3D P0 — universal hierarchical compound scene geometry (#432)
+- 7ba1a38 · 2026-12-16 · docs: refresh project handoff
 - d0aa775 · 2026-12-16 · Generate editable parametric surfaces on request across WebGL, SVG and HTML (#431)
 - 3adea9b · 2026-12-16 · docs: refresh project handoff
 - b5856a4 · 2026-12-16 · Persist scene lighting and exposure, adapt shadows and bloom in HTML exports (#430)
 - 2a64829 · 2026-12-16 · docs: refresh project handoff
 - e87501b · 2026-12-16 · Group named scene parts and let visitors select them in interactive HTML (#429)
 - 8b774d3 · 2026-12-16 · docs: refresh project handoff
-- 39d16ae · 2026-12-16 · Connect AI First and 3D projects to opt-in interactive HTML export (#428)
-- cd2d1ad · 2026-12-16 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
