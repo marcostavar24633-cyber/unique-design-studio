@@ -30,6 +30,8 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || request.headers.has('Authorization') || request.headers.has('Range')) return;
   const url = new URL(request.url);
+  // A fragment selects an editor view, never a different network resource.
+  url.hash = '';
   if (url.origin !== self.location.origin) return;
   if (url.search && !(url.href === new URL('./studio.css?v=effects-preview-20261123', self.registration.scope).href)) return;
   const navigation = request.mode === 'navigate';

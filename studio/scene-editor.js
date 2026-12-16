@@ -1,3 +1,4 @@
+import {orbitExample} from './orbit-example.js';
 import {syncSceneRenderer} from '../src/engine/scene-render-sync.js';
 import {convertSvgSceneTo3d} from '../src/engine/ai-scene-svg-bridge.js';
 import {sceneMaterialPreset} from '../src/engine/ai-scene-materials.js';
@@ -13,6 +14,17 @@ const $=id=>document.getElementById(id);
 let initial={background:'#111827',camera:[0,1.5,7],objects:[{geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#7189ff',roughness:.45,metalness:.15}]};
 const store=createBrowserSceneProjectStore();
 let projectId='scene-main',projectName='Моя 3D-сцена',selected=0,mode='translate',axis='x',renderer=null,closed=false;
+if(location.hash==='#orbit'){
+ initial=orbitExample();
+ document.querySelector('.viewport').classList.add('orbit-viewport');
+ projectId='scene-orbit';
+ projectName='Орбита';
+ $('scene-title').textContent='ОРБИТА';
+ $('example-link').textContent='Скачать оригинал';
+ $('example-link').href=URL.createObjectURL(new Blob([exportSceneProject(initial,{name:projectName})],{type:'application/json'}));
+ $('example-link').removeAttribute('target');
+ $('example-link').download='orbit.json';
+}
 if(store){const recovered=store.load(projectId);if(recovered.valid){initial=recovered.scene;projectName=recovered.name;}}
 const status=(message)=>{$('save-status').textContent=message;};
 const autosave=store?createSceneAutosave({delay:900,save:scene=>store.save(projectId,scene,{name:projectName}),onStatus:s=>status(s.state==='saved'?'Сохранено':s.state==='error'?'Ошибка сохранения':s.state==='pending'?'Есть изменения…':'Готово')}):null;

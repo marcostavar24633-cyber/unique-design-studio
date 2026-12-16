@@ -141,6 +141,18 @@ try{
  await scene.reload();
  await scene.locator('#scene-canvas circle').waitFor();
  assert.equal(await scene.locator('#object option').count(),2);
+ const orbit=await context.newPage();
+ await orbit.goto(base+'/studio/scene-editor.html#orbit');
+ await orbit.locator('#scene-canvas path[fill-rule="evenodd"]').waitFor();
+ assert.equal(await orbit.locator('#object option').count(),6);
+ const original=orbit.waitForEvent('download');
+ await orbit.click('#example-link');
+ assert.equal(JSON.parse(readFileSync(await (await original).path(),'utf8')).scene.objects.length,6);
+ await orbit.click('#save');
+ await orbit.close();
+ await scene.reload();
+ await scene.locator('#scene-canvas circle').waitFor();
+ assert.equal(await scene.locator('#object option').count(),2);
  assert.deepEqual(errors,[]);
  await scene.close();
  await context.setOffline(false);
