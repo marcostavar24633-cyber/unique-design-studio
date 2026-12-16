@@ -1,3 +1,4 @@
+import {surfaceNames} from './scene-surface.js';
 import {hash,rng} from './util.js';
 import {validateScene} from './ai-scene.js';
 import {graphicsDirection} from './ai-graphics-director.js';
@@ -8,6 +9,11 @@ const forms=[
  [/сфер|шар|sphere|ball/,'sphere'],[/куб|box|cube/,'box'],
  [/кристалл|октаэдр|crystal|octahedron/,'octahedron'],
  [/цилиндр|cylinder/,'cylinder'],[/конус|cone/,'cone']
+];
+const explicitForms=[
+ [/(?:^|\s)(?:(?:капл[яиюе]|капель)(?![а-яё])|droplets?\b|teardrops?\b)/,'droplet'],
+ [/верет[её]н(?:о|а|у|ом|е|ами|ах)?(?![а-яё])|\bspindles?\b/,'spindle'],
+ [/органическ[а-яё]* форм|блоб|\bblobs?\b|organic shape/,'blob']
 ];
 const paints=[
  [/золот|gold/,'#e3a650'],[/серебр|хром|silver|chrome/,'#b9c9df'],
@@ -36,7 +42,7 @@ function parse(text){
    return '';
   });
   const clean=material.replace(/#[a-f0-9]{6}/g,'');
-  const geometry=forms.find(([pattern])=>pattern.test(clean))?.[1];
+  const geometry=[...explicitForms,...forms].find(([pattern])=>pattern.test(clean))?.[1];
   if(!geometry)continue;
   const count=Number(clean.match(/(?:^|\s)(\d{1,4})(?=\s)/)?.[1]??1);
   if(count>0)groups.push({geometry,count,text:material});
@@ -89,8 +95,11 @@ export function generateProceduralScene(brief,{variant=0,mode='professional',mob
   const size=hero?(count===1?2.45+.45*random():1.65):grid?spacing*.63:spiral?Math.min(1.7,3.8/Math.sqrt(count))*(1-i/count*.6):
    Math.min(center ? .88 : 1.55,7.2/satellites)*(.82+.18*random());
   const rotation=[random()*.85-.4,random()*1.1-.55,a%Math.PI];
+  const surfaceShape=surfaceNames.includes(part.geometry);
+  if(surfaceShape)rotation.splice(0,3,0,rotation[1],0);
+  const relief=/гладк|smooth/.test(part.text)?.2:/ребрист|рифл|ribbed/.test(part.text)?1:.75;
   const appearance=surface(part.text,palette[(start+i)%palette.length]);
-  return {geometry:part.geometry,position,rotation,scale:size,...appearance};
+  return {...(surfaceShape?{relief}:{}),geometry:part.geometry,position,rotation,scale:size,...appearance};
  });
  const checked=validateScene({background:backdrop,camera:[0,0,7.5],objects});
  return {...checked,layout,source:checked.valid?'procedural':'unavailable',direction,requested,limited:requested>count,automatic:auto};

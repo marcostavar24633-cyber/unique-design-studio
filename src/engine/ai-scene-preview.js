@@ -1,3 +1,4 @@
+import {surfaceNames, surfacePoint} from './scene-surface.js';
 import {validateScene} from './ai-scene.js';
 export function renderSceneFallback(input,{thumbnail=false}={}){
  const checked=validateScene(input);
@@ -20,6 +21,22 @@ export function renderSceneFallback(input,{thumbnail=false}={}){
  }).filter(Boolean).sort((a,b)=>b.depth-a.depth);
  const body=projected.map(o=>{
  const {x,y,r,color}=o;
+ if(surfaceNames.includes(o.geometry)){
+  const left=[],right=[],scale=r*(thumbnail?2:1);
+  for(let j=0;j<=24;j++){
+   const t=Math.PI*(j/24-.5);
+   let lo=Infinity,hi=-Infinity,height;
+   for(let i=0;i<32;i++){
+    const angle=Math.PI*i/16;
+    const [u,v,w]=surfacePoint(o,t,angle+o.rotation[1]);
+    const horizontal=u*Math.cos(o.rotation[1])+w*Math.sin(o.rotation[1]);
+    lo=Math.min(lo,horizontal);hi=Math.max(hi,horizontal);height=-v*scale;
+   }
+   left.push((lo*scale).toFixed(2)+','+height.toFixed(2));
+   right.push((hi*scale).toFixed(2)+','+height.toFixed(2));
+  }
+  return '<polygon points="'+left.concat(right.reverse()).join(' ')+'" transform="translate('+x+' '+y+') rotate('+(-o.rotation[2]*180/Math.PI)+')" fill="'+color+'"/>';
+ }
  if(o.geometry==='extrusion'){
   if(o.holes?.length){
    const path=[o.profile,...o.holes].map(ring=>'M '+ring.map(([px,py])=>[px*r,py*r].join(',')).join(' L ')+' Z').join(' ');
