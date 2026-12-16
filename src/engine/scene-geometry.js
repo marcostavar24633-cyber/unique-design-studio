@@ -1,6 +1,7 @@
+import {deformVertices} from './scene-deformation.js';
 import {surfacePoint} from './scene-surface.js';
 // Shared by editor and HTML player. Input objects have passed validateScene.
-export function sceneGeometry(THREE,o){
+export function baseSceneGeometry(THREE,o){
  switch(o.geometry){
   case 'droplet':
   case 'spindle':
@@ -53,4 +54,16 @@ export function sceneGeometry(THREE,o){
   }
   default:throw new Error('Unsupported scene geometry');
  }
+}
+
+export function sceneGeometry(THREE,o){
+ const g=baseSceneGeometry(THREE,o);
+ if(!o.deformations?.length)return g;
+ try{
+  const position=g.getAttribute('position');
+  position.array.set(deformVertices(position.array,o.deformations));
+  position.needsUpdate=true;
+  g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+  return g;
+ }catch(error){g.dispose();throw error;}
 }
