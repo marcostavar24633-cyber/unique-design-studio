@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {compileSceneAssembly} from '../src/engine/scene-assembly.js';
+import {renderSceneFallback} from '../src/engine/ai-scene-preview.js';
+import {renderEnrichment} from '../src/engine/ai-enrichment-render.js';
+import {scenePlayerMarkup} from '../src/engine/scene-player.js';
+import {exportSceneProject,importSceneProject} from '../src/engine/ai-scene-project.js';
+
+const input=()=>({background:'#ffffff',camera:[0,0,8],assemblies:[{
+ part:'Корпус',color:'#123456',position:[1,0,0],rotation:[0,0,Math.PI/2],scale:2,
+ children:[
+  {geometry:'box',position:[1,0,0],scale:.5},
+  {part:'Крышка',geometry:'sphere',position:[0,1,0],scale:.25,color:'#abcdef'}
+ ]
+}]});
+test('parent transforms, material inheritance and named subparts are baked into scene',()=>{
+ const compiled=compileSceneAssembly(input());
+ assert.equal(compiled.valid,true);
+ const [body,lid]=compiled.scene.objects;
+ assert.equal(body.part,'Корпус');
+ assert.equal(body.geometry,'box');
+ assert.ok(Math.abs(body.position[0]-1)<1e-10);
+ assert.ok(Math.abs(body.position[1]-2)<1e-10);
+ assert.equal(body.scale,1);
+ assert.equal(body.color,'#123456');
+ assert.equal(lid.part,'Крышка');
+ assert.equal(lid.color,'#abcdef');
+ assert.equal(lid.scale,.5);
+ assert.ok(renderSceneFallback(compiled.scene).includes('<svg'));
+ assert.match(scenePlayerMarkup(compiled.scene),/Крышка/);
+ assert.deepEqual(importSceneProject(exportSceneProject(compiled.scene)).scene,compiled.scene);
+});
+test('repeats are deterministic and normalized without extra schema fields',()=>{
+ const first=compileSceneAssembly(input());
+ assert.deepEqual(first,compileSceneAssembly(input()));
+ assert.deepEqual(Object.keys(first.scene).sort(),['background','camera','objects']);
+});
+test('reject cycles, unsafe labels, excessive objects or depth, and invalid geometry',()=>{
+ const cases=[];
+ const cycle={children:[]};cycle.children.push(cycle);
+ cases.push({assemblies:[cycle]});
+ cases.push({assemblies:[{part:'<img>',geometry:'box'}]});
+ cases.push({assemblies:[{children:Array.from({length:25},()=>({geometry:'box'}))}]});
+ cases.push({assemblies:[{geometry:'constructor'}]});
+ cases.push({assemblies:[{geometry:'box',scale:6}]});
+ cases.push({assemblies:[{geometry:'sphere',position:[11,0,0]}]});
+ let deep={geometry:'box'};for(let i=0;i<6;i++)deep={children:[deep]};
+ cases.push({assemblies:[deep]});
+ for(const c of cases)assert.equal(compileSceneAssembly({...input(),...c}).valid,false);
+});
+test('nested rotations and scaling stay within runtime bounds',()=>{
+ for(let t=0;t<25;t++){
+  const angle=t*.17;
+  const result=compileSceneAssembly({background:'#ffffff',camera:[0,0,8],assemblies:[{
+   rotation:[angle,angle/2,-angle/3],scale:1.5,children:[{geometry:'torus',rotation:[angle/3,0,angle/4],scale:.5}]
+  }]});
+  assert.ok(result.valid,'test angle '+angle);
+  assert.ok(result.scene.objects[0].rotation.every(Number.isFinite));
+ }
+});
+
+test('AI First explicitly renders compound scene in site preview and HTML export',()=>{
+ const spatial=compileSceneAssembly(input());
+ const preview=renderEnrichment({html:'<main></main>',css:''},{},{spatial});
+ assert.deepEqual(preview.warnings,[]);
+ assert.match(preview.html,/ai-scene-fallback/);
+ const exported=renderEnrichment({html:'<main></main>',css:''},{},{spatial},{interactive:true});
+ assert.match(exported.html,/data-uds-player/);
+ assert.match(exported.html,/Крышка/);
+});
