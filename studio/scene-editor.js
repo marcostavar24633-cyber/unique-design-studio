@@ -12,6 +12,7 @@ import {exportSceneProject,importSceneProject} from '../src/engine/ai-scene-proj
 import {setupHdrPreview} from './scene-hdri.js';
 
 const physicalPresets={glass:{transmission:1,ior:1.5,thickness:.3},frosted:{transmission:.85,ior:1.45,thickness:.5},lacquer:{clearcoat:1,clearcoatRoughness:.1}};
+const deformationTypes={twist:['Скручивание',3.14],bend:['Изгиб',1],taper:['Сужение',.8],wave:['Волна',.5]};
 const $=id=>document.getElementById(id);
 let initial={background:'#111827',camera:[0,1.5,7],objects:[{geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#7189ff',roughness:.45,metalness:.15}]};
 const store=createBrowserSceneProjectStore();
@@ -68,6 +69,7 @@ function refresh(){
  $('object').replaceChildren(...scene.objects.map((o,i)=>new Option((o.part||'Объект')+' '+(i+1)+' · '+o.geometry,String(i))));
  $('object').value=String(Math.min(selected,scene.objects.length-1));
  const o=scene.objects[selected];if(!o)return;
+ refreshDeformations(o);
  $('relief-control').hidden=o.relief===undefined;
  $('relief').value=o.relief??.75;
  $('relief-value').textContent=Number($('relief').value).toFixed(2);
@@ -79,6 +81,22 @@ function refresh(){
  $('scale').value=o.scale;$('scale-value').value=Number(o.scale).toFixed(1);
  $('physicalPreset').value=o.physical?Object.keys(physicalPresets).find(k=>JSON.stringify(physicalPresets[k])===JSON.stringify(o.physical))??'custom':'';$('materialPreset').value='';$('roughness').value=o.roughness;$('metalness').value=o.metalness;
  $('undo').disabled=!session.snapshot().canUndo;$('redo').disabled=!session.snapshot().canRedo;
+}
+function refreshDeformations(object){
+ const operations=object.deformations??[];
+ const list=$('deformation-list');list.replaceChildren();
+ operations.forEach((op,index)=>{
+  const [name,max]=deformationTypes[op.type];
+  const label=document.createElement('label'),slider=document.createElement('input'),value=document.createElement('output'),remove=document.createElement('button');
+  slider.type='range';slider.min=-max;slider.max=max;slider.step='any';slider.value=op.amount;
+  value.textContent=op.amount.toFixed(2);label.append(name+' ',value,slider);
+  slider.addEventListener('input',()=>value.textContent=Number(slider.value).toFixed(2));
+  slider.addEventListener('change',()=>patch({deformations:operations.map((item,i)=>i===index?{...item,amount:Number(slider.value)}:item)}));
+  remove.type='button';remove.textContent='Удалить '+name;remove.addEventListener('click',()=>patch({deformations:operations.filter((_,i)=>i!==index)}));
+  list.append(label,remove);
+ });
+ $('deformation-add').disabled=operations.length>=8;
+ $('deformation-clear').disabled=!operations.length;
 }
 function choose(index){selected=session.select(Number(index))??0;refresh();}
 function patch(values){if(!session.update(values))refresh();}
@@ -125,6 +143,12 @@ $('exposure').addEventListener('input',e=>{
  renderer?.setExposure(value);
 });
 $('render-quality').addEventListener('change',e=>renderer?.setQuality(e.target.value));
+$('deformation-add').addEventListener('click',()=>{
+ const operations=session.snapshot().scene.objects[selected]?.deformations??[];
+ const type=$('deformation-type').value;
+ if(operations.length<8&&Object.hasOwn(deformationTypes,type))patch({deformations:[...operations,{type,amount:.2}]});
+});
+$('deformation-clear').addEventListener('click',()=>patch({deformations:[]}));
 $('relief').addEventListener('input',e=>$('relief-value').textContent=e.target.valueAsNumber.toFixed(2));
 $('relief').addEventListener('change',e=>patch({relief:e.target.valueAsNumber}));
 $('part-name').addEventListener('change',e=>{
