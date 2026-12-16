@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-16T17:23:10.502Z
+Время обновления: 2026-12-16T17:25:24.623Z
 Ветка: main
-Последний commit: 045eefa04f7f4bac51b90cef0f4e3cbfd0db8a7d
-Дата коммита: 2026-12-16T21:22:57+04:00
-Сообщение: Extrude validated SVG outlines in 3D editor with editable depth and offline silhouettes (#421)
+Последний commit: b0838166dadde9d0c771a90db87a2ac67515f531
+Дата коммита: 2026-12-16T21:25:11+04:00
+Сообщение: Skip unchanged 3D meshes during editor history synchronization (#422)
 
 Последние коммиты:
+- b083816 · 2026-12-16 · Skip unchanged 3D meshes during editor history synchronization (#422)
+- 2075f91 · 2026-12-16 · docs: refresh project handoff
 - 045eefa · 2026-12-16 · Extrude validated SVG outlines in 3D editor with editable depth and offline silhouettes (#421)
 - 8c4cc6c · 2026-12-16 · docs: refresh project handoff
 - 27242db · 2026-12-16 · Generate local SVG ornaments from briefs with motion-aware SVG and JSON downloads (#420)
 - a6075f3 · 2026-12-16 · docs: refresh project handoff
 - a89f99d · 2026-12-16 · Import SVG Engine JSON into 3D editor with transformed coordinates and atomic undo (#419)
 - 13ee8aa · 2026-12-16 · docs: refresh project handoff
-- 2067f6d · 2026-12-16 · Scope PWA shell cleanup to its registration and migrate legacy caches safely (#418)
-- ce2b67c · 2026-12-16 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
