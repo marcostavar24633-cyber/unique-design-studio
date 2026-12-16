@@ -7,14 +7,24 @@ const index = new URL('./index.html',self.registration.scope).href;
 const sceneEditor = new URL('./scene-editor.html',self.registration.scope).href;
 const vectorEditor = new URL('./vector.html',self.registration.scope).href;
 const offline = new URL('./offline.html',self.registration.scope).href;
-const CACHE = 'uds-shell-' + self.UDS_BUILD_ID;
+// CacheStorage is shared by all registrations on this origin.
+const prefix = 'uds-shell-' + encodeURIComponent(self.registration.scope) + ':';
+const CACHE = prefix + self.UDS_BUILD_ID;
+async function removePreviousShell(key) {
+  if (key === CACHE) return;
+  if (key.startsWith(prefix)) return caches.delete(key);
+  // A legacy cache has no scope in its name. Verify ownership by its entry URL.
+  if (/^uds-shell-[a-f0-9]{24}$/.test(key) && await caches.match(index, {cacheName: key})) {
+    return caches.delete(key);
+  }
+}
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(urls.map(url => new Request(url, {
     credentials: 'omit', redirect: 'error', cache: 'reload'
   })))));
 });
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('uds-shell-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.map(removePreviousShell))).then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', event => {
   const request = event.request;

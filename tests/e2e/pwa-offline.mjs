@@ -113,7 +113,15 @@ try{
  originUnavailable=false;
  await page.evaluate(() => window.dispatchEvent(new Event('online')));
  await page.locator('#network-offline').waitFor({state:'hidden'});
- assert.ok(await page.evaluate(async () => (await caches.keys()).includes('uds-shell-previous')));
+ assert.ok(await page.evaluate(async () => (await caches.keys()).includes('uds-shell-'+encodeURIComponent(location.origin+'/studio/')+':previous')));
+ const foreign = await page.evaluate(async () => {
+   const other = 'uds-shell-'+encodeURIComponent(location.origin+'/other/studio/')+':previous';
+   const legacy = 'uds-shell-'+'a'.repeat(24);
+   await (await caches.open(other)).put('/other/studio/index.html',new Response('other'));
+   await (await caches.open(legacy)).put('/other/studio/index.html',new Response('legacy'));
+   await (await caches.open('uds-shell-'+'b'.repeat(24))).put('/studio/index.html',new Response('local'));
+   return [other,legacy];
+ });
  newerDocument = true;
  await page.reload({waitUntil:'domcontentloaded'});
  assert.equal(await page.locator('meta[name="test-new-shell"]').count(),0,'active shell must not mix revisions');
@@ -136,8 +144,11 @@ try{
  await page.close();
  const reopened = await context.newPage();
  await reopened.goto(base+'/studio/');
- await reopened.waitForFunction(async () => !(await caches.keys()).includes('uds-shell-previous'));
+ await reopened.waitForFunction(async () => !(await caches.keys()).includes('uds-shell-'+encodeURIComponent(location.origin+'/studio/')+':previous'));
  await reopened.reload({waitUntil:'domcontentloaded'});
+ const remaining = await reopened.evaluate(()=>caches.keys());
+ for (const name of foreign) assert.ok(remaining.includes(name),'preserve other registrations');
+ assert.ok(!remaining.includes('uds-shell-'+'b'.repeat(24)),'remove own legacy shell');
  assert.equal(await reopened.locator('meta[name="test-new-shell"]').count(),1,'new shell is served after activation');
  await reopened.waitForFunction(()=>document.querySelector('#form [data-path="brand"]')?.value==='OFFLINE E2E');
  assert.equal(await reopened.locator('#dashboard').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(13, 20, 22)');
