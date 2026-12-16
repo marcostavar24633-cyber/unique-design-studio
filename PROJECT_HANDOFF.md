@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-15T03:34:08.229Z
+Время обновления: 2026-12-16T16:51:33.444Z
 Ветка: main
-Последний commit: 2b365e9a8e3742a80604dabb957d9a80c9597777
-Дата коммита: 2026-12-15T07:33:53+04:00
-Сообщение: fix(zip): enforce total 64 MiB archive size on current main (#416)
+Последний commit: 349b4ec511f396004e16ba73e3536503264c0dad
+Дата коммита: 2026-12-16T20:51:15+04:00
+Сообщение: Add bounded SVG masks and rotation pivots, prevent edits on disposed 3D scenes (#417)
 
 Последние коммиты:
+- 349b4ec · 2026-12-16 · Add bounded SVG masks and rotation pivots, prevent edits on disposed 3D scenes (#417)
+- cdafa0d · 2026-12-16 · fix(zip): bound complete archive size (#412)
+- 1bfb486 · 2026-12-16 · UDS-04: select saved AI composition versions (#364)
+- b4320f6 · 2026-12-15 · fix: content-aware motion selection (#311)
+- 67661e7 · 2026-12-15 · docs: refresh project handoff
 - 2b365e9 · 2026-12-15 · fix(zip): enforce total 64 MiB archive size on current main (#416)
 - 835af25 · 2026-12-14 · docs: refresh project handoff
 - e987750 · 2026-12-15 · feat(generator): сравнение трёх концепций и оптимизация эффектов карточек (#415)
-- ffb2299 · 2026-12-14 · fix: responsive and accessible cinematic layers (#310)
-- 0818d2d · 2026-12-14 · fix: functional gradient transition controls (#309)
-- 15574e1 · 2026-12-13 · docs: refresh project handoff
-- 0ec2783 · 2026-12-14 · fix(studio): keep mobile Neurons readable and defer inline PWA notices during generation (#414)
-- f6f54b7 · 2026-12-13 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
