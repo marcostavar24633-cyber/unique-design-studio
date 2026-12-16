@@ -37,6 +37,8 @@ function refresh(){
  $('object').innerHTML=scene.objects.map((o,i)=>'<option value="'+i+'">Объект '+(i+1)+' · '+o.geometry+'</option>').join('');
  $('object').value=String(Math.min(selected,scene.objects.length-1));
  const o=scene.objects[selected];if(!o)return;
+ $('edit-depth').hidden=o.geometry!=='extrusion';
+ $('profile-depth').value=o.depth??'';
  $('geometry').value=o.geometry;$('color').value=o.color;
  ['x','y','z'].forEach((a,i)=>{$('p'+a).value=o.position[i];$('r'+a).value=o.rotation[i];});
  $('scale').value=o.scale;$('scale-value').value=Number(o.scale).toFixed(1);
@@ -77,6 +79,7 @@ $('lighting-profile').addEventListener('change',e=>renderer?.setLightingProfile(
 $('object').addEventListener('change',e=>choose(e.target.value));
 $('add-object').addEventListener('click',()=>{session.addObject();});
 $('remove-object').addEventListener('click',()=>{session.removeSelectedObject();});
+$('profile-depth').addEventListener('change',e=>patch({depth:e.target.valueAsNumber}));
 $('geometry').addEventListener('change',e=>patch({geometry:e.target.value}));
 $('color').addEventListener('change',e=>patch({color:e.target.value}));
 ['px','py','pz','rx','ry','rz'].forEach((id,i)=>$(id).addEventListener('change',e=>{const key=i<3?'position':'rotation',slot=i%3,value=Number(e.target.value);if(!Number.isFinite(value))return;const vector=[...session.snapshot().scene.objects[selected][key]];vector[slot]=value;patch({[key]:vector});}));
@@ -95,6 +98,7 @@ $('save').addEventListener('click',()=>{if(!store){status('Хранилище н
 $('load').addEventListener('click',()=>{const id=$('projects').value;if(!id||!store)return;const item=store.load(id);if(!item.valid){status('Не удалось загрузить проект');return;}if(!canSwitchProject())return;projectId=id;projectName=item.name;session.reset(item.scene);updateProjects();status('Проект загружен');});
 $('remove').addEventListener('click',()=>{const id=$('projects').value;if(!id||!store)return;if(store.remove(id)){if(id===projectId)autosave?.cancel();updateProjects();status('Проект удалён');}});
 $('export').addEventListener('click',()=>{const file=exportSceneProject(session.snapshot().scene,{name:projectName});if(!file)return;const url=URL.createObjectURL(new Blob([file],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='scene-project.json';a.click();URL.revokeObjectURL(url);});
+$('vector-mode').addEventListener('change',()=>{$('depth-field').hidden=$('vector-mode').value!=='extrude';});
 $('add-vector').addEventListener('click',()=>$('vector-file').click());
 $('vector-file').addEventListener('change',async event=>{
  const file=event.target.files?.[0];
@@ -103,14 +107,17 @@ $('vector-file').addEventListener('change',async event=>{
  if(file.size>512*1024){status('Размер JSON превышает 512 КиБ');return;}
  const before=session.snapshot(),id=projectId;
  try{
-  const result=convertSvgSceneTo3d(JSON.parse(await file.text()));
+  const extrude=$('vector-mode').value==='extrude';
+  const depth=$('vector-depth').valueAsNumber;
+  if(extrude&&(!Number.isFinite(depth)||depth<.01||depth>1)){status('Глубина должна быть от 0,01 до 1');return;}
+  const result=convertSvgSceneTo3d(JSON.parse(await file.text()),{extrude,depth});
   if(closed)return;
   if(id!==projectId||JSON.stringify(before.scene)!==JSON.stringify(session.snapshot().scene)){
    status('Сцена изменилась. Выберите файл ещё раз.');return;
   }
   if(result.error==='unsupported-mask'){status('Импорт масок в 3D пока недоступен');return;}
   if(result.error==='too-many-shapes'){status('В файле больше 24 фигур');return;}
-  if(!result.valid){status('Проверьте формат композиции SVG Engine');return;}
+  if(!result.valid){status(extrude?'Проверьте заливку, размер и замкнутость контуров. До 64 точек без пересечений.':'Проверьте формат композиции SVG Engine');return;}
   if(!session.appendObjects(result.scene.objects)){status('На сцене может быть не больше 24 объектов');return;}
   status('Добавлено объектов: '+result.scene.objects.length);
  }catch{status('Не удалось прочитать JSON композиции');}

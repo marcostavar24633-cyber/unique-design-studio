@@ -1,3 +1,4 @@
+import {extrudedObject} from './scene-contour.js';
 import {renderDecorativeSvg} from './ai-svg.js';
 import {validateScene} from './ai-scene.js';
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
@@ -11,13 +12,17 @@ function bounds(s){
  const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x=Math.min(...xs),y=Math.min(...ys);
  return[x,y,Math.max(1,Math.max(...xs)-x),Math.max(1,Math.max(...ys)-y)];
 }
-/** Convert validated SVG primitives to safe bounded 3D proxy geometry; not raw SVG extrusion. */
-export function convertSvgSceneTo3d(input){
+/** Convert validated SVG data into bounded primitives or extruded profiles. */
+export function convertSvgSceneTo3d(input,{extrude=false,depth=.15}={}){
  try{
   renderDecorativeSvg(input);
   if(input.shapes.length>24)return{valid:false,scene:null,error:'too-many-shapes'};
   if(input.shapes.some(shape=>shape.mask!==undefined))return{valid:false,scene:null,error:'unsupported-mask'};
   const objects=input.shapes.map((s,i)=>{
+   if(extrude){
+    const paint=input.gradients?.[s.fillGradient]?.stops[0]?.color??s.fill;
+    return extrudedObject(s,input,depth,paint);
+   }
    const [x,y,w,h]=bounds(s);
    const {translate:[tx,ty]=[0,0],scale:[sx,sy]=[1,1],rotate=0,origin=[0,0]}=s.transform??{};
    if(!Array.isArray(origin)||origin.length!==2||!Number.isFinite(origin[0])||!Number.isFinite(origin[1]))throw new Error('Invalid pivot');
@@ -34,6 +39,6 @@ export function convertSvgSceneTo3d(input){
    return{geometry:({circle:'sphere',ellipse:'sphere',rect:'box',line:'cylinder',path:'octahedron',polygon:'octahedron',polyline:'torus'})[s.type],position:[clamp((cx/input.width-.5)*10,-10,10),clamp((.5-cy/input.height)*10,-10,10),clamp((i-(input.shapes.length-1)/2)*.12,-2,2)],rotation:[0,0,rotation],scale:clamp(extent/span*4,.1,5),color,roughness:.48,metalness:0};
   });
   const result=validateScene({background:'#f8fafc',camera:[0,0,12],objects});
-  return result.valid?{...result,source:'svg-bridge',mapping:'bounded-primitives'}:{valid:false,scene:null,error:'invalid-converted-scene'};
+  return result.valid?{...result,source:'svg-bridge',mapping:extrude?'extrusion':'bounded-primitives'}:{valid:false,scene:null,error:'invalid-converted-scene'};
  }catch{return{valid:false,scene:null,error:'invalid-svg-scene'};}
 }

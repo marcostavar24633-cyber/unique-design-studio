@@ -23,7 +23,7 @@ export function generateVectorArt(text,{variant=0}={}){
   const tip=point(0,-length),base=point(0,grid?length:12);
   const left=point(grid?-width*.65:-width,grid?0:-length*.55);
   const right=point(grid?width*.65:width,grid?0:-length*.55);
-  const shoulder=point(grid?bend*.6:bend,grid?-44:-length*.9);
+  const shoulder=point(-Math.abs(bend)*(grid?.6:1),grid?-44:-length*.9);
   const style={fillGradient:i%2,fill:i%2?a:b,opacity:.88};
   shapes.push(angular?{type:'polygon',points:[base,left,tip,right],...style}:
    {type:'path',commands:[['M',...base],['C',...left,...shoulder,...tip],['Q',...right,...base],['Z']],...style});
