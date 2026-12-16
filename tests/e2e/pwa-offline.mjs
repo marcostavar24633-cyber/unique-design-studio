@@ -88,6 +88,10 @@ try{
   if(id==='json'){downloadedArt=Buffer.from(data);assert.equal(JSON.parse(data).shapes.length,16);}
   else assert.match(data,/prefers-reduced-motion:no-preference/);
  }
+ await vectorPage.fill('#brief','Паттерн из колец');
+ const ringDownload=vectorPage.waitForEvent('download');
+ await vectorPage.click('#json');
+ const rings=readFileSync(await (await ringDownload).path());
  await vectorPage.close();
  const scene=await context.newPage();
  const errors=[];
@@ -105,6 +109,10 @@ try{
  assert.equal(await scene.inputValue('#profile-depth'),'0.15');
  await scene.click('#undo');
  assert.equal(await scene.locator('#scene-canvas polygon').count(),0);
+ await scene.setInputFiles('#vector-file',{name:'rings.json',mimeType:'application/json',buffer:rings});
+ await scene.waitForFunction(()=>document.querySelectorAll('#scene-canvas path[fill-rule="evenodd"]').length===16);
+ await scene.click('#undo');
+ assert.equal(await scene.locator('#object option').count(),1);
  await scene.selectOption('#vector-mode','proxy');
  const shape={type:'circle',cx:25,cy:25,r:10,fill:'#336699'};
  const vector={width:100,height:100,shapes:[shape,{...shape,cx:75}]};

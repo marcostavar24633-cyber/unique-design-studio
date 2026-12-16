@@ -114,7 +114,7 @@ $('vector-file').addEventListener('change',async event=>{
   }
   if(result.error==='unsupported-mask'){status('Импорт масок в 3D пока недоступен');return;}
   if(result.error==='too-many-shapes'){status('В файле больше 24 фигур');return;}
-  if(!result.valid){status(extrude?'Проверьте заливку, размер и замкнутость контуров. До 64 точек без пересечений.':'Проверьте формат композиции SVG Engine');return;}
+  if(!result.valid){status(extrude?'Проверьте заливку, размер и замкнутость контуров. До 64 точек вместе с отверстиями, без касаний и пересечений.':'Проверьте формат композиции SVG Engine');return;}
   if(!session.appendObjects(result.scene.objects)){status('На сцене может быть не больше 24 объектов');return;}
   status('Добавлено объектов: '+result.scene.objects.length);
  }catch{status('Не удалось прочитать JSON композиции');}

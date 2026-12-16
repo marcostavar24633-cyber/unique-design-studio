@@ -17,8 +17,8 @@ export function validateScene(input){
   const physical=o.physical===undefined?undefined:validatePhysicalMaterial(o.physical);
   if(physical===null)return fail();
   const extrusion=o.geometry==='extrusion';
-  if(extrusion&&(!validProfile(o.profile)||!finite(o.depth,.01,1)))return fail();
-  objects.push({...(extrusion?{profile:o.profile.map(p=>[...p]),depth:o.depth}:{}),geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness,...(physical===undefined?{}:{physical})});
+  if(extrusion&&(!validProfile(o.profile,o.holes)||!finite(o.depth,.01,1)))return fail();
+  objects.push({...(extrusion?{profile:o.profile.map(p=>[...p]),...(o.holes?.length?{holes:o.holes.map(ring=>ring.map(p=>[...p]))}:{}),depth:o.depth}:{}),geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness,...(physical===undefined?{}:{physical})});
  }
  return {valid:true,scene:{background:input.background,camera:[...input.camera],objects}};
 }

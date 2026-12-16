@@ -10,6 +10,7 @@ export function generateVectorArt(text,{variant=0}={}){
  const colors=brief.match(/#[a-f0-9]{6}(?![a-f0-9])/g)??[];
  const [a=warm?'#f46533':'#3744ca',b=warm?'#ffc14a':'#0aaf98']=colors;
  const grid=/сетк|плитк|паттерн|grid|pattern/.test(brief);
+ const perforated=/кольц|колец|кольцо|отверсти|ring\b/.test(brief);
  const angular=/гран|угол|кристалл|геометр|crystal|angular/.test(brief);
  const count=grid?16:6+Math.floor(random()*12);
  const width=28+random()*54, bend=(random()-.5)*140;
@@ -25,6 +26,20 @@ export function generateVectorArt(text,{variant=0}={}){
   const right=point(grid?width*.65:width,grid?0:-length*.55);
   const shoulder=point(-Math.abs(bend)*(grid?.6:1),grid?-44:-length*.9);
   const style={fillGradient:i%2,fill:i%2?a:b,opacity:.88};
+  if(perforated){
+   const radius=grid?49:Math.sin(Math.PI/count)*153;
+   const offset=grid?0:-160;
+   const loop=r=>{
+    const k=.55228475*r;
+    const at=(x,y)=>point(x,y+offset);
+    return [['M',...at(r,0)],['C',...at(r,k),...at(k,r),...at(0,r)],
+     ['C',...at(-k,r),...at(-r,k),...at(-r,0)],
+     ['C',...at(-r,-k),...at(-k,-r),...at(0,-r)],
+     ['C',...at(k,-r),...at(r,-k),...at(r,0)],['Z']];
+   };
+   shapes.push({type:'path',fillRule:'evenodd',commands:[...loop(radius),...loop(radius*(.32+.4*random()))],...style});
+   continue;
+  }
   shapes.push(angular?{type:'polygon',points:[base,left,tip,right],...style}:
    {type:'path',commands:[['M',...base],['C',...left,...shoulder,...tip],['Q',...right,...base],['Z']],...style});
  }

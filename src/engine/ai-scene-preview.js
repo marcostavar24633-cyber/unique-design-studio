@@ -19,6 +19,10 @@ export function renderSceneFallback(input){
  const body=projected.map(o=>{
  const {x,y,r,color}=o;
  if(o.geometry==='extrusion'){
+  if(o.holes?.length){
+   const path=[o.profile,...o.holes].map(ring=>'M '+ring.map(([px,py])=>[px*r,py*r].join(',')).join(' L ')+' Z').join(' ');
+   return '<path fill-rule="evenodd" d="'+path+'" transform="translate('+x+' '+y+') rotate('+(-o.rotation[2]*180/Math.PI)+')" fill="'+color+'"/>';
+  }
   const points=o.profile.map(([px,py])=>[px*r,py*r].join(',')).join(' ');
   return '<polygon points="'+points+'" transform="translate('+x+' '+y+') rotate('+(-o.rotation[2]*180/Math.PI)+')" fill="'+color+'"/>';
  }
