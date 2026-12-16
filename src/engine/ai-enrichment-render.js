@@ -1,7 +1,8 @@
+import {scenePlayerMarkup} from './scene-player.js';
 import {renderSceneFallback} from './ai-scene-preview.js';
 import {renderDecorativeSvg} from './ai-svg.js';
 import {validateMotionPlan} from './ai-motion.js';
-export function renderEnrichment(rendered,composition,assets={}){
+export function renderEnrichment(rendered,composition,assets={},{interactive=false}={}){
  let html=rendered.html,css=rendered.css;
  const warnings=[];
  if(['ai','procedural'].includes(assets.graphic?.source)){
@@ -22,11 +23,16 @@ export function renderEnrichment(rendered,composition,assets={}){
    return '@keyframes '+name+'{from{opacity:'+e.opacity+';transform:translateY('+e.translateY+'px) scale('+e.scale+')}to{opacity:1;transform:none}}'+selector+'{animation:'+name+' '+e.duration+'ms ease-out '+e.delay+'ms}';
   }).join('')+'}';
  }
- if(['ai','procedural'].includes(assets.spatial?.source)){
+ if(['ai','procedural','project'].includes(assets.spatial?.source)){
   try{
-   const svg=renderSceneFallback(assets.spatial.scene);
-   html=html.replace('</main>','<div class="ai-scene-fallback" aria-hidden="true">'+svg+'</div></main>');
-   css+='.ai-scene-fallback{max-width:640px;margin:24px auto}.ai-scene-fallback svg{display:block;width:100%;height:auto}';
+   if(interactive){
+    const player=scenePlayerMarkup(assets.spatial.scene);
+    html=html.replace('</main>',()=>player+'</main>');
+   }else{
+    const svg=renderSceneFallback(assets.spatial.scene,{thumbnail:true});
+    html=html.replace('</main>','<div class="ai-scene-fallback" aria-hidden="true">'+svg+'</div></main>');
+    css+='.ai-scene-fallback{max-width:640px;margin:24px auto}.ai-scene-fallback svg{display:block;width:100%;height:auto}';
+   }
   }catch{warnings.push('Invalid spatial scene');}
  }
  return {html,css,warnings};

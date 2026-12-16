@@ -146,6 +146,12 @@ export async function generateAiPreview(input, options = {}) {
   const diagnostics={budget,stageUsage,failureCode};
   if (result.source === 'ai') {
     try {
+      if(options.scene==='procedural'){
+        const {generateProceduralScene}=await import('./procedural-scene.js');
+        const text=options.sceneBrief?.trim()||[project.title,project.visualDirection].filter(Boolean).join(', ')||project.brand;
+        const spatial=generateProceduralScene(text.slice(0,1000),{mobile:options.mobile===true,mode:'cinematic'});
+        result.assets={...result.assets,spatial};
+      }
       const base=renderAiComposition(result.composition,content);
       const rendered=result.assets?(await import('./ai-enrichment-render.js')).renderEnrichment(base,result.composition,result.assets):base;
       return {...result,...rendered,...diagnostics,warnings:[...(result.warnings??[]),...(rendered.warnings??[])],review:reviewAiComposition(result.composition,modelBrief),project,content};

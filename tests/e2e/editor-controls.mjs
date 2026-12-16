@@ -669,6 +669,26 @@ try {
   check(aiHtml.includes('--ai-mobile-size:28px') && aiHtml.includes('--ai-font:48px'),'Export lost responsive typography');
   check(aiHtml.includes('<title>Новая версия &lt;тест&gt;</title>') && aiHtml.includes('<h1>Новая версия &lt;тест&gt;</h1>') && aiHtml.includes('#eeeeee'), 'AI HTML lost title or edited style');
   await page.unroute('https://example.test/api/generate-landing');
+  await page.setInputFiles('#ai-scene-file',join(root,'studio/showcase/orbit.json'));
+  await page.getByText('Сцена добавлена. В предпросмотре показана SVG-проекция.',{exact:true}).waitFor();
+  const scenePreview=await aiFrame.evaluate(frame=>frame.srcdoc);
+  check(scenePreview.includes('ai-scene-fallback')&&!scenePreview.includes('<script'),'3D draft must remain a script-free SVG preview');
+  await page.check('#ai-webgl-export');
+  const [interactiveDownload]=await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button',{name:'Скачать ИИ-сайт (HTML)',exact:true}).click()
+  ]);
+  const interactiveHtml=readFileSync(await interactiveDownload.path(),'utf8');
+  check(interactiveHtml.includes('data-uds-player')&&interactiveHtml.includes('fill-rule="evenodd"'),'3D export lost scene player or SVG holes');
+  const exportedSite=await page.context().newPage();
+  try{
+    await exportedSite.route('**/*',route=>route.abort());
+    await exportedSite.setContent(interactiveHtml);
+    await exportedSite.locator('[data-uds-player] button').click();
+    await exportedSite.getByText('3D недоступно.',{exact:false}).waitFor();
+    check(await exportedSite.locator('[data-uds-player] svg').isVisible(),'Offline export lost SVG');
+  }finally{await exportedSite.close();}
+  await page.uncheck('#ai-webgl-export');
   await (await import('./design-pipeline.mjs')).testDesignPipeline(page);
   await page.click('#ptab-editor');
 

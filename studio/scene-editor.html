@@ -31,6 +31,8 @@
 <div class="actions"><button id="hdr-load" type="button" disabled>Открыть HDR</button><button id="hdr-reset" type="button" disabled>Сбросить</button></div>
 <p class="hint" id="hdr-status" role="status">Загрузка WebGL…</p>
 </details>
+<button type="button" id="export-scene-html">Скачать сцену HTML</button>
+<p class="hint">В HTML остаётся SVG. По кнопке «Открыть в 3D» подключается Three.js с jsDelivr. Настройки предпросмотра и файл HDR не включаются.</p>
 <label>Импорт SVG<select id="vector-mode"><option value="proxy">Примитивы</option><option value="extrude">Экструзия контуров</option></select></label>
 <div id="depth-field" hidden><label>Глубина относительно размера<input id="vector-depth" type="number" min="0.01" max="1" step="0.01" value="0.15"></label></div>
 <div id="edit-depth" hidden><label>Глубина выбранного контура<input id="profile-depth" type="number" min="0.01" max="1" step="0.01"></label></div>
