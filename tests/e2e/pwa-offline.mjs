@@ -69,6 +69,25 @@ try{
  assert.equal(await page.locator('#form [data-path="brand"]').inputValue(),'OFFLINE E2E');
  assert.ok(await page.evaluate(() => document.styleSheets.length > 0));
  await page.locator('#network-offline').waitFor({state:'visible'});
+ const vector=await context.newPage();
+ await vector.setViewportSize({width:320,height:740});
+ await vector.emulateMedia({reducedMotion:'reduce'});
+ await vector.goto(base+'/studio/vector.html');
+ await vector.fill('#brief','Паттерн #123456 #908070');
+ await vector.click('#next');
+ await vector.check('#motion');
+ await vector.locator('#reduced').waitFor();
+ await vector.locator('img').evaluate(img=>img.decode());
+ assert.equal(await vector.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.match(await vector.locator('figcaption').textContent(),/Вариант 2/);
+ for(const id of ['svg','json']){
+  const download=vector.waitForEvent('download');
+  await vector.click('#'+id);
+  const data=readFileSync(await (await download).path(),'utf8');
+  if(id==='json')assert.equal(JSON.parse(data).shapes.length,16);
+  else assert.match(data,/prefers-reduced-motion:no-preference/);
+ }
+ await vector.close();
  const scene=await context.newPage();
  const errors=[];
  scene.on('pageerror',error=>errors.push(error.message));

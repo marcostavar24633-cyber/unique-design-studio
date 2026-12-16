@@ -12,3 +12,10 @@ test('pre-cancelled pipeline never calls provider',async()=>{
  const result=await generateEnrichedDesign(brief,{signal:controller.signal,request:async()=>{calls++;}});
  assert.equal(result.source,'unavailable');assert.equal(calls,0);
 });
+
+test('procedural option builds vector art from the brief without a graphics request',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign(brief,{svg:'procedural',request:async(_, {stage})=>{stages.push(stage);return responses[stage];}});
+ assert.equal(result.assets.graphic.source,'procedural');
+ assert.equal(stages.includes('svg'),false);
+});

@@ -5,6 +5,7 @@ const allowed = new Set(urls);
 const home = new URL('./',self.registration.scope).href;
 const index = new URL('./index.html',self.registration.scope).href;
 const sceneEditor = new URL('./scene-editor.html',self.registration.scope).href;
+const vectorEditor = new URL('./vector.html',self.registration.scope).href;
 const offline = new URL('./offline.html',self.registration.scope).href;
 const CACHE = 'uds-shell-' + self.UDS_BUILD_ID;
 self.addEventListener('install', event => {
@@ -23,7 +24,7 @@ self.addEventListener('fetch', event => {
   if (url.search && !(url.href === new URL('./studio.css?v=effects-preview-20261123', self.registration.scope).href)) return;
   const navigation = request.mode === 'navigate';
   const key = navigation && url.href === home ? index : url.origin + url.pathname;
-  if (!allowed.has(key) || (navigation && url.href !== home && url.href !== index && url.href !== sceneEditor)) return;
+  if (!allowed.has(key) || (navigation && url.href !== home && url.href !== index && url.href !== sceneEditor && url.href !== vectorEditor)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     // Keep HTML and its assets on the same installed build until activation.
