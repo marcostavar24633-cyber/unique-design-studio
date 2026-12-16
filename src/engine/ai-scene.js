@@ -18,7 +18,9 @@ export function validateScene(input){
   if(physical===null)return fail();
   const extrusion=o.geometry==='extrusion';
   if(extrusion&&(!validProfile(o.profile,o.holes)||!finite(o.depth,.01,1)))return fail();
-  objects.push({...(extrusion?{profile:o.profile.map(p=>[...p]),...(o.holes?.length?{holes:o.holes.map(ring=>ring.map(p=>[...p]))}:{}),depth:o.depth}:{}),geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness,...(physical===undefined?{}:{physical})});
+  if(o.part!==undefined&&(typeof o.part!=='string'||o.part.length>64||/[<>\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(o.part)))return fail();
+  const part=o.part?.trim();
+  objects.push({...(part?{part}:{}),...(extrusion?{profile:o.profile.map(p=>[...p]),...(o.holes?.length?{holes:o.holes.map(ring=>ring.map(p=>[...p]))}:{}),depth:o.depth}:{}),geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness,...(physical===undefined?{}:{physical})});
  }
  return {valid:true,scene:{background:input.background,camera:[...input.camera],objects}};
 }

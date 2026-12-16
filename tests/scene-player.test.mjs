@@ -20,3 +20,24 @@ test('export validates scene again, drops untrusted fields and embeds no remote 
  assert.throws(()=>scenePlayerMarkup(scene));
  assert.deepEqual(renderEnrichment(base,{},{spatial},{interactive:true}).warnings,['Invalid spatial scene']);
 });
+
+import {createSceneEditorSession} from '../src/engine/ai-scene-session.js';
+import {validateScene} from '../src/engine/ai-scene.js';
+
+test('named parts survive history and JSON, support grouping and reject markup',()=>{
+ const session=createSceneEditorSession(orbitExample());
+ for(const i of [0,1]){
+  session.select(i);
+  assert.ok(session.update({part:'  Обивка  '}));
+ }
+ const copy=validateScene(JSON.parse(JSON.stringify(session.snapshot().scene))).scene;
+ assert.equal(copy.objects.filter(o=>o.part==='Обивка').length,2);
+ assert.match(scenePlayerMarkup(copy),/"part":"Обивка"/);
+ for(const part of ['</script>',42,'a'.repeat(65),'\u202e'])assert.equal(session.update({part}),false);
+ assert.ok(session.update({part:''}));
+ assert.equal(session.snapshot().scene.objects[1].part,undefined);
+ session.undo();
+ assert.equal(session.snapshot().scene.objects[1].part,'Обивка');
+ session.redo();
+ assert.equal(session.snapshot().scene.objects[1].part,undefined);
+});

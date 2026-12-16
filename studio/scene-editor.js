@@ -50,9 +50,10 @@ function syncRenderer(){
 function refresh(){
  const scene=session.snapshot().scene;selected=session.select(Math.min(session.snapshot().selectedIndex??0,scene.objects.length-1));
  $('object-count').textContent=scene.objects.length+' объект(ов)';
- $('object').innerHTML=scene.objects.map((o,i)=>'<option value="'+i+'">Объект '+(i+1)+' · '+o.geometry+'</option>').join('');
+ $('object').replaceChildren(...scene.objects.map((o,i)=>new Option((o.part||'Объект')+' '+(i+1)+' · '+o.geometry,String(i))));
  $('object').value=String(Math.min(selected,scene.objects.length-1));
  const o=scene.objects[selected];if(!o)return;
+ $('part-name').value=o.part??'';
  $('edit-depth').hidden=o.geometry!=='extrusion';
  $('profile-depth').value=o.depth??'';
  $('geometry').value=o.geometry;$('color').value=o.color;
@@ -95,6 +96,11 @@ $('bloom').addEventListener('change',e=>{const value=Number(e.target.value);$('b
 $('exposure').addEventListener('input',e=>{const value=Number(e.target.value);$('exposure-value').textContent=value.toFixed(2);renderer?.setExposure(value);});
 $('render-quality').addEventListener('change',e=>renderer?.setQuality(e.target.value));
 $('lighting-profile').addEventListener('change',e=>renderer?.setLightingProfile(e.target.value));
+$('part-name').addEventListener('change',e=>{
+ const name=e.target.value.trim();
+ if(/[<>]/.test(name)){refresh();alert('Уберите угловые скобки из названия детали.');return;}
+ patch({part:name});
+});
 $('object').addEventListener('change',e=>choose(e.target.value));
 $('add-object').addEventListener('click',()=>{session.addObject();});
 $('remove-object').addEventListener('click',()=>{session.removeSelectedObject();});

@@ -669,7 +669,9 @@ try {
   check(aiHtml.includes('--ai-mobile-size:28px') && aiHtml.includes('--ai-font:48px'),'Export lost responsive typography');
   check(aiHtml.includes('<title>Новая версия &lt;тест&gt;</title>') && aiHtml.includes('<h1>Новая версия &lt;тест&gt;</h1>') && aiHtml.includes('#eeeeee'), 'AI HTML lost title or edited style');
   await page.unroute('https://example.test/api/generate-landing');
-  await page.setInputFiles('#ai-scene-file',join(root,'studio/showcase/orbit.json'));
+  const namedProject=JSON.parse(readFileSync(join(root,'studio/showcase/orbit.json'),'utf8'));
+  for(const object of namedProject.scene.objects.slice(0,2))object.part='Корпус';
+  await page.setInputFiles('#ai-scene-file',{name:'assembly.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(namedProject))});
   await page.getByText('Сцена добавлена. В предпросмотре показана SVG-проекция.',{exact:true}).waitFor();
   const scenePreview=await aiFrame.evaluate(frame=>frame.srcdoc);
   check(scenePreview.includes('ai-scene-fallback')&&!scenePreview.includes('<script'),'3D draft must remain a script-free SVG preview');
@@ -684,8 +686,11 @@ try {
   try{
     await exportedSite.route('**/*',route=>route.abort());
     await exportedSite.setContent(interactiveHtml);
+    const part=exportedSite.getByRole('checkbox',{name:'Корпус',exact:true});
+    await part.check();
     await exportedSite.locator('[data-uds-player] button').click();
     await exportedSite.getByText('3D недоступно.',{exact:false}).waitFor();
+    check(await part.isChecked(),'Offline fallback lost grouped selection');
     check(await exportedSite.locator('[data-uds-player] svg').isVisible(),'Offline export lost SVG');
   }finally{await exportedSite.close();}
   await page.uncheck('#ai-webgl-export');
