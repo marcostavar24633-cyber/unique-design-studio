@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-16T16:51:33.444Z
+Время обновления: 2026-12-16T16:53:46.938Z
 Ветка: main
-Последний commit: 349b4ec511f396004e16ba73e3536503264c0dad
-Дата коммита: 2026-12-16T20:51:15+04:00
-Сообщение: Add bounded SVG masks and rotation pivots, prevent edits on disposed 3D scenes (#417)
+Последний commit: 2067f6d38630abf0dc0dd62876a2eeabfee72d28
+Дата коммита: 2026-12-16T20:53:13+04:00
+Сообщение: Scope PWA shell cleanup to its registration and migrate legacy caches safely (#418)
 
 Последние коммиты:
+- 2067f6d · 2026-12-16 · Scope PWA shell cleanup to its registration and migrate legacy caches safely (#418)
+- ce2b67c · 2026-12-16 · docs: refresh project handoff
 - 349b4ec · 2026-12-16 · Add bounded SVG masks and rotation pivots, prevent edits on disposed 3D scenes (#417)
 - cdafa0d · 2026-12-16 · fix(zip): bound complete archive size (#412)
 - 1bfb486 · 2026-12-16 · UDS-04: select saved AI composition versions (#364)
 - b4320f6 · 2026-12-15 · fix: content-aware motion selection (#311)
 - 67661e7 · 2026-12-15 · docs: refresh project handoff
 - 2b365e9 · 2026-12-15 · fix(zip): enforce total 64 MiB archive size on current main (#416)
-- 835af25 · 2026-12-14 · docs: refresh project handoff
-- e987750 · 2026-12-15 · feat(generator): сравнение трёх концепций и оптимизация эффектов карточек (#415)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
