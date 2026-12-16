@@ -9,6 +9,23 @@ function scenePlayer(data,geometryFor,environmentFor,light){
  const root=document.querySelector('[data-uds-player]');
  const box=root.querySelector('div'),toggle=root.querySelector('button'),status=root.querySelector('span');
  const fallback=box.querySelector('svg');
+ const parts=new Map();
+ const panel=document.createElement('fieldset');
+ const legend=document.createElement('legend');
+ legend.textContent='Выберите детали';
+ panel.append(legend);
+ let highlight=()=>{};
+ for(const {part} of data.objects){
+  if(!part||parts.has(part))continue;
+  const label=document.createElement('label'),input=document.createElement('input');
+  label.style.cssText='display:inline-flex;align-items:center;padding:12px;overflow-wrap:anywhere;cursor:pointer';
+  input.type='checkbox';
+  input.onchange=()=>highlight();
+  label.append(input,part);
+  panel.append(label);
+  parts.set(part,input);
+ }
+ if(parts.size)root.append(panel);
  let release=null,revision=0;
  function stop(){
   revision++;
@@ -27,6 +44,7 @@ function scenePlayer(data,geometryFor,environmentFor,light){
   let renderer,environment,observer;
   const meshes=[];
   release=()=>{
+   highlight=()=>{};
    observer?.disconnect();
    for(const mesh of meshes){mesh.geometry.dispose();mesh.material.dispose();}
    environment?.dispose();
@@ -74,18 +92,48 @@ function scenePlayer(data,geometryFor,environmentFor,light){
     renderer.setSize(w,h,false);
     render();
    }
+   highlight=()=>{
+    meshes.forEach((mesh,i)=>{
+     const active=parts.get(data.objects[i].part)?.checked;
+     mesh.material.emissive.setHex(active?0x008aff:0);
+    });
+    render();
+   };
+   highlight();
+   function pick(e){
+    const rect=canvas.getBoundingClientRect();
+    const ray=new T.Raycaster();
+    ray.setFromCamera(new T.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera);
+    const hit=ray.intersectObjects(meshes,false)[0];
+    const part=hit&&data.objects[meshes.indexOf(hit.object)]?.part;
+    if(part){
+     const input=parts.get(part);
+     input.click();
+     status.textContent=part+(input.checked?' — выбрано':' — выбор снят');
+    }
+   }
    let drag;
    canvas.onpointerdown=e=>{
+    if(!e.isPrimary){drag=null;return;}
     if(e.button!==0)return;
     canvas.setPointerCapture(e.pointerId);
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+    drag={moved:false,id:e.pointerId,x:e.clientX,y:e.clientY};
    };
    canvas.onpointermove=e=>{
     if(!drag||drag.id!==e.pointerId)return;
+    if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+    drag.moved=true;
     group.rotation.y+=(e.clientX-drag.x)*.012;
     group.rotation.x+=(e.clientY-drag.y)*.012;
     drag.x=e.clientX;drag.y=e.clientY;render();
    };
+   canvas.onpointerup=e=>{
+    if(drag?.id!==e.pointerId)return;
+    const tap=!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6;
+    drag=null;
+    if(tap&&parts.size)pick(e);
+   };
+   canvas.onpointercancel=()=>{drag=null;};
    canvas.onlostpointercapture=()=>{drag=null;};
    canvas.onkeydown=e=>{
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
@@ -101,7 +149,7 @@ function scenePlayer(data,geometryFor,environmentFor,light){
    observer.observe(box);
    toggle.textContent='Вернуть рисунок';
    toggle.disabled=false;
-   status.textContent='Вращайте мышью, пальцем или стрелками.';
+   status.textContent='Вращайте мышью, пальцем или стрелками.'+(parts.size?' Нажмите на деталь для выбора.':'');
    canvas.focus({preventScroll:true});
   }catch{
    if(ticket!==revision)return;
