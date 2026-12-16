@@ -68,3 +68,28 @@ test('AI First explicitly renders compound scene in site preview and HTML export
  assert.match(exported.html,/data-uds-player/);
  assert.match(exported.html,/Крышка/);
 });
+
+test('shared part descriptors can be reused in independent groups without being treated as cycles',()=>{
+ const shared={geometry:'box',position:[.5,0,0],scale:.5};
+ const compiled=compileSceneAssembly({background:'#ffffff',camera:[0,0,8],assemblies:[
+  {part:'Левая',position:[-2,0,0],children:[shared]},
+  {part:'Правая',position:[2,0,0],children:[shared]}
+ ]});
+ assert.equal(compiled.valid,true);
+ assert.equal(compiled.partCount,2);
+ assert.deepEqual(compiled.scene.objects.map(o=>o.position),[[-1.5,0,0],[2.5,0,0]]);
+ assert.deepEqual(compiled.scene.objects.map(o=>o.part),['Левая','Правая']);
+ assert.deepEqual(compiled,compileSceneAssembly({background:'#ffffff',camera:[0,0,8],assemblies:[
+  {part:'Левая',position:[-2,0,0],children:[shared]},
+  {part:'Правая',position:[2,0,0],children:[shared]}
+ ]}));
+});
+
+test('shared references still respect the maximum expanded object budget',()=>{
+ const shared={geometry:'sphere'};
+ const compiled=compileSceneAssembly({background:'#ffffff',camera:[0,0,8],assemblies:[
+  {children:Array.from({length:24},()=>shared)},
+  {children:[shared]}
+ ]});
+ assert.equal(compiled.valid,false);
+});
