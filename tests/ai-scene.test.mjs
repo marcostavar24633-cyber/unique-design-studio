@@ -52,3 +52,12 @@ test('AI scene preserves bounded deformation operations',()=>{
 test('rejects sparse deformation lists even before geometry creation',()=>{
  assert.equal(validateScene({...scene,objects:[{...object,deformations:Array(2)}]}).valid,false);
 });
+
+test('AI prompt exposes custom contours and semantic parts',async()=>{
+ const profile=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]];
+ const result=await generateScene({}, {request:async prompt=>{
+  assert.match(prompt,/geometry extrusion/);assert.match(prompt,/shared part names/);
+  return {...scene,objects:[{...object,geometry:'extrusion',profile,depth:.2,part:'Frame'}]};
+ }});
+ assert.equal(result.source,'ai');assert.deepEqual(result.scene.objects[0].profile,profile);assert.equal(result.scene.objects[0].part,'Frame');
+});
