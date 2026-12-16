@@ -9,6 +9,7 @@ import {createSceneEditorSession} from '../src/engine/ai-scene-session.js';
 import {createSceneAutosave} from '../src/engine/ai-scene-autosave.js';
 import {createBrowserSceneProjectStore} from '../src/engine/ai-scene-project-store.js';
 import {exportSceneProject,importSceneProject} from '../src/engine/ai-scene-project.js';
+import {setupHdrPreview} from './scene-hdri.js';
 
 const physicalPresets={glass:{transmission:1,ior:1.5,thickness:.3},frosted:{transmission:.85,ior:1.45,thickness:.5},lacquer:{clearcoat:1,clearcoatRoughness:.1}};
 const $=id=>document.getElementById(id);
@@ -65,7 +66,9 @@ function patch(values){if(!session.update(values))refresh();}
 function updateProjects(){
  if(!store)return;const items=store.list();$('projects').innerHTML='<option value="">Выберите проект</option>'+items.map(x=>'<option value="'+x.id+'">'+x.name.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</option>').join('');
 }
+const hdrAvailable=setupHdrPreview(()=>renderer);
 function showFallback(){
+ hdrAvailable(false);
  renderer=null;
  hint.textContent='Упрощённый просмотр без WebGL. Выберите объект в списке. Вращение и свойства материалов видны только в 3D.';
  syncRenderer();
@@ -84,6 +87,7 @@ async function startViewport(){
   });
   if(!renderer)return showFallback();
   viewport.querySelector('canvas').addEventListener('webglcontextlost',showFallback,{once:true});
+  hdrAvailable(true);
   hint.textContent=interactiveHint;
  }catch{if(!closed)showFallback();}
 }
