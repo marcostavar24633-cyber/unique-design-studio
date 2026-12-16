@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-16T16:53:46.938Z
+Время обновления: 2026-12-16T16:56:21.852Z
 Ветка: main
-Последний commit: 2067f6d38630abf0dc0dd62876a2eeabfee72d28
-Дата коммита: 2026-12-16T20:53:13+04:00
-Сообщение: Scope PWA shell cleanup to its registration and migrate legacy caches safely (#418)
+Последний commit: a89f99ddae23982978751059f5abc6eec46dec88
+Дата коммита: 2026-12-16T20:56:03+04:00
+Сообщение: Import SVG Engine JSON into 3D editor with transformed coordinates and atomic undo (#419)
 
 Последние коммиты:
+- a89f99d · 2026-12-16 · Import SVG Engine JSON into 3D editor with transformed coordinates and atomic undo (#419)
+- 13ee8aa · 2026-12-16 · docs: refresh project handoff
 - 2067f6d · 2026-12-16 · Scope PWA shell cleanup to its registration and migrate legacy caches safely (#418)
 - ce2b67c · 2026-12-16 · docs: refresh project handoff
 - 349b4ec · 2026-12-16 · Add bounded SVG masks and rotation pivots, prevent edits on disposed 3D scenes (#417)
 - cdafa0d · 2026-12-16 · fix(zip): bound complete archive size (#412)
 - 1bfb486 · 2026-12-16 · UDS-04: select saved AI composition versions (#364)
 - b4320f6 · 2026-12-15 · fix: content-aware motion selection (#311)
-- 67661e7 · 2026-12-15 · docs: refresh project handoff
-- 2b365e9 · 2026-12-15 · fix(zip): enforce total 64 MiB archive size on current main (#416)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
