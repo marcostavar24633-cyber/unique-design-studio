@@ -110,3 +110,9 @@ test('assembly preserves local deformations without leaking to sibling meshes',(
  scene.assemblies[0].deformations=operations;
  assert.equal(compileSceneAssembly(scene).valid,false);
 });
+
+test('assembly rejects malformed optional flat objects',()=>{
+ for(const objects of [null,{},'invalid',42])assert.equal(compileSceneAssembly({...input(),objects}).valid,false);
+ assert.equal(compileSceneAssembly({...input(),objects:[]}).valid,true);
+ assert.equal(compileSceneAssembly(input()).valid,true);
+});
