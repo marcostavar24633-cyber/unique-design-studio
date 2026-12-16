@@ -58,3 +58,20 @@ test('a server limit retains accounting and never sends another request',async()
   assert.equal(result.budget.blocked,true);
   assert.equal(result.source,'library');
 });
+
+test('studio pipeline builds local scene without sharing its brief or spending a fourth AI call',async()=>{
+ const answers=[direction,ux,layout(12)];
+ const env={AI:{run:async()=>({response:JSON.stringify(answers.shift())})}};
+ const result=await generateAiPreview(project,{endpoint,pipeline:true,maxCalls:3,scene:'procedural',sceneBrief:'3 синих куба',fetch:(url,init)=>{
+  const body=JSON.parse(init.body);
+  assert.equal(body.scene,false);
+  assert.ok(!init.body.includes('3 синих куба'));
+  return worker.fetch(new Request(url,{...init,headers:{...init.headers,Origin:'https://marcostavar24633-cyber.github.io'}}),env);
+ }});
+ assert.equal(result.source,'ai');
+ assert.equal(result.budget.used,3);
+ assert.equal(result.assets.spatial.source,'procedural');
+ assert.equal(result.assets.spatial.scene.objects.length,3);
+ assert.match(result.html,/ai-scene-fallback/);
+ assert.doesNotMatch(result.html,/<script/);
+});

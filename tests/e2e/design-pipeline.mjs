@@ -13,6 +13,8 @@ export async function testDesignPipeline(page) {
     const body=route.request().postDataJSON();
     assert.equal(body.task,'ai-design-pipeline');
     assert.equal(body.maxCalls,6);
+    assert.equal(body.scene,false);
+    assert.ok(!JSON.stringify(body).includes('6 стеклянных кубов'));
     calls++;
     if(calls===2)await waiting;
     const elements=body.brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1}));
@@ -22,9 +24,12 @@ export async function testDesignPipeline(page) {
   });
   try {
     await page.getByLabel('Сравнить два ИИ-дизайна').check();
+    await page.check('#ai-local-scene');
+    await page.getByLabel('Описание локальной 3D-сцены').fill('6 стеклянных кубов');
     await page.getByLabel('Лимит обращений к ИИ за запуск').fill('6');
     await start.click();
     await page.getByText('Обращений к ИИ: 6 из 6. Учтено токенов: 27.').waitFor();
+    assert.match(await preview.getAttribute('srcdoc'),/ai-scene-fallback/);
     await page.getByRole('button',{name:'Применить · Макет ИИ №2'}).click();
     assert.match(await preview.getAttribute('srcdoc'),/id="ai-second"/);
     await page.getByRole('button',{name:'Отменить правку',exact:true}).click();

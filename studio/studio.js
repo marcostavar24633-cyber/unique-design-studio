@@ -4913,12 +4913,30 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiPipelineToggle.type='checkbox';
  const aiPipelineLabel=document.createElement('label');
  aiPipelineLabel.append(aiPipelineToggle,document.createTextNode(' ИИ-команда: креативный директор, UX и UI'));
- const aiAssetOptions=['SVG-графика','Анимации','3D-композиция (статический предпросмотр)','Сравнить два ИИ-дизайна','Автоматическая коррекция'].map(label=>{
+ const aiAssetOptions=['SVG-графика','Анимации','3D-композиция от ИИ','Сравнить два ИИ-дизайна','Автоматическая коррекция'].map(label=>{
    const input=document.createElement('input');input.type='checkbox';
    const wrapper=document.createElement('label');wrapper.append(input,document.createTextNode(' '+label));
    return {input,wrapper};
  });
  for(const option of aiAssetOptions) option.input.addEventListener('change',()=>{if(option.input.checked)aiPipelineToggle.checked=true;});
+ const local3d=document.createElement('label');
+ const localToggle=document.createElement('input');
+ localToggle.type='checkbox';
+ localToggle.id='ai-local-scene';
+ const sceneBrief=document.createElement('input');
+ sceneBrief.placeholder='Например, синий узел, 5 золотых сфер';
+ sceneBrief.setAttribute('aria-label','Описание локальной 3D-сцены');
+ sceneBrief.maxLength=500;
+ sceneBrief.hidden=true;
+ local3d.append(localToggle,' 3D по описанию без дополнительного запроса к ИИ');
+ localToggle.onchange=()=>{
+   if(localToggle.checked){aiPipelineToggle.checked=true;aiAssetOptions[2].input.checked=false;}
+   sceneBrief.hidden=!localToggle.checked;
+   updateDesignLimit();
+ };
+ aiAssetOptions[2].input.addEventListener('change',()=>{
+   if(aiAssetOptions[2].input.checked){localToggle.checked=false;sceneBrief.hidden=true;}
+ });
  const budgetLabel=document.createElement('label');
  budgetLabel.textContent='Лимит обращений к ИИ за запуск ';
  const limitInput=document.createElement('input');
@@ -4939,6 +4957,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    budgetNote.textContent='От '+limitInput.min+' до '+maximum+'. Лимит одного запуска на Worker, включая повторы. Не ограничивает Neurons или внутренние запросы стороннего сервера.';
  }
  aiPipelineToggle.addEventListener('change',()=>{
+   if(!aiPipelineToggle.checked){localToggle.checked=false;sceneBrief.hidden=true;}
    if(!aiPipelineToggle.checked)for(const option of aiAssetOptions)option.input.checked=false;
    updateDesignLimit();
  });
@@ -5365,7 +5384,31 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiRefreshVersions.addEventListener('click',refreshAiVersions);
  const aiExportDraft=document.createElement('button');
  aiExportDraft.type='button'; aiExportDraft.textContent='Скачать ИИ-сайт (HTML)';
- aiEditPanel.append(aiSaveDraft,aiExportDraft);
+ const sceneFile=document.createElement('input');
+ sceneFile.id='ai-scene-file';sceneFile.type='file';sceneFile.accept='.json,application/json';sceneFile.hidden=true;
+ const attachScene=draftButton('Вставить 3D-проект из JSON',()=>sceneFile.click());
+ const interactiveLabel=document.createElement('label');
+ const interactiveScene=document.createElement('input');
+ interactiveScene.type='checkbox';
+ interactiveScene.id='ai-webgl-export';
+ interactiveLabel.append(interactiveScene,' Интерактивное 3D в HTML. При открытии 3D загружается Three.js с jsDelivr. Без сети останется SVG.');
+ sceneFile.onchange=async()=>{
+   const file=sceneFile.files?.[0];
+   sceneFile.value='';
+   if(!file||!aiDraft)return;
+   if(dirtyCopy&&!applyContent())return;
+   const draft=aiDraft;
+   try{
+     if(file.size>128*1024)throw new Error('size');
+     const {importSceneProject}=await import('../src/engine/ai-scene-project.js');
+     const project=importSceneProject(await file.text());
+     if(!project.valid)throw new Error('scene');
+     if(!currentDraft(draft)||dirtyCopy)return;
+     commitDraft({...draft,assets:{...draft.assets,spatial:{source:'project',scene:project.scene}}});
+     aiPreviewStatus.textContent='Сцена добавлена. В предпросмотре показана SVG-проекция.';
+   }catch{aiPreviewStatus.textContent='Выберите JSON из 3D-редактора размером до 128 КиБ.';}
+ };
+ aiEditPanel.append(attachScene,sceneFile,interactiveLabel,aiSaveDraft,aiExportDraft);
  function groupControls(title, fields, action) {
    const group = document.createElement('fieldset');
    const legend = document.createElement('legend');
@@ -5384,7 +5427,11 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    const draft=aiDraft;
    if(!draft || draft.projectId!==result.project.id) return;
    try {
-     const rendered=renderDraft(draft);
+     const rendered=renderDraft(draft,{interactive:interactiveScene.checked});
+     if(interactiveScene.checked&&!rendered.html.includes('data-uds-player')){
+       aiPreviewStatus.textContent='Сначала добавьте 3D-сцену или отключите интерактивное 3D.';
+       return;
+     }
      if(aiDraft!==draft || result.project.id!==draft.projectId) return;
      const html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(draft.content.title || result.project.brand || 'Индивидуальный сайт')+'</title><meta name="description" content="'+esc(draft.content.description || result.project.description || '')+'"><style>body{margin:0}'+rendered.css+'</style></head><body>'+rendered.html+'</body></html>';
      const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
@@ -5470,7 +5517,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  }
  aiMoveUp.addEventListener('click',()=>moveAiSection(-1));
  aiMoveDown.addEventListener('click',()=>moveAiSection(1));
- $('#auto-endpoint')?.closest('.field')?.append(aiPipelineLabel,...aiAssetOptions.map(o=>o.wrapper),budgetLabel,budgetNote,aiPreviewButton,cancelDesign,designUsage,aiRefreshVersions,aiVersionSelect,aiRestoreDraft,aiPreviewStatus,aiEditPanel,aiPreviewFrame);
+ $('#auto-endpoint')?.closest('.field')?.append(aiPipelineLabel,...aiAssetOptions.map(o=>o.wrapper),local3d,sceneBrief,budgetLabel,budgetNote,aiPreviewButton,cancelDesign,designUsage,aiRefreshVersions,aiVersionSelect,aiRestoreDraft,aiPreviewStatus,aiEditPanel,aiPreviewFrame);
  aiPreviewButton.addEventListener('click',async()=>{
    const endpoint=($('#auto-endpoint')?.value || getDefaultAiEndpoint()).trim();
    if (!endpoint) {aiPreviewStatus.textContent='Укажите адрес AI-сервера';return;}
@@ -5486,7 +5533,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    designRun=controller;
    const started=Date.now();
    const timeout=setTimeout(()=>controller.abort('timeout'),180000);
-   const settings=[aiPreviewButton,aiRestoreDraft,aiPipelineToggle,limitInput,...aiAssetOptions.map(o=>o.input)];
+   const settings=[aiPreviewButton,aiRestoreDraft,aiPipelineToggle,limitInput,localToggle,sceneBrief,...aiAssetOptions.map(o=>o.input)];
    settings.forEach(el=>el.disabled=true);
    cancelDesign.hidden=false;
    designUsage.textContent='';
@@ -5495,7 +5542,8 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    try {
      const {generateAiPreview}=await import('../src/engine/index.js');
      const preview=await generateAiPreview(state.raw,{endpoint,pipeline:aiPipelineToggle.checked,
-       svg:aiAssetOptions[0].input.checked,motion:aiAssetOptions[1].input.checked,scene:aiAssetOptions[2].input.checked,
+       svg:aiAssetOptions[0].input.checked,motion:aiAssetOptions[1].input.checked,scene:localToggle.checked?'procedural':aiAssetOptions[2].input.checked,
+       sceneBrief:sceneBrief.value,mobile:matchMedia('(max-width: 850px)').matches,
        compare:aiAssetOptions[3].input.checked,refine:aiAssetOptions[4].input.checked,
        maxCalls:Number(limitInput.value),signal:controller.signal});
      if(result.project.id!==projectId)return;

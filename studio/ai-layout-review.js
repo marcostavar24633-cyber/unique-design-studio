@@ -5,9 +5,9 @@ import { renderEnrichment } from '../src/engine/ai-enrichment-render.js';
 
 export const widths = [320, 375, 390, 768, 1024, 1280, 1440];
 
-export function renderDraft(draft) {
+export function renderDraft(draft, options) {
   const base = renderAiComposition(draft.composition, draft.content);
-  return draft.assets ? renderEnrichment(base, draft.composition, draft.assets) : base;
+  return draft.assets ? renderEnrichment(base, draft.composition, draft.assets,options) : base;
 }
 
 // All values come from the validated renderer. Never load a supplied HTML document.
