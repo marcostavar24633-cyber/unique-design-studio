@@ -21,7 +21,8 @@ function euler([x,y,z,w]){
  const m12=2*(x*y-z*w),m11=1-2*(y*y+z*z);
  const m32=2*(y*z+x*w),m22=1-2*(x*x+z*z);
  const ry=Math.asin(Math.max(-1,Math.min(1,m13)));
- return Math.abs(m13)<.9999999?[Math.atan2(-m23,m33),ry,Math.atan2(-m12,m11)]:[Math.atan2(m32,m22),ry,0];
+ const angles=Math.abs(m13)<.9999999?[Math.atan2(-m23,m33),ry,Math.atan2(-m12,m11)]:[Math.atan2(m32,m22),ry,0];
+ return angles.map(v=>v===0?0:v);
 }
 function rotate([x,y,z],[qx,qy,qz,qw]){
  const uv=[qy*z-qz*y,qz*x-qx*z,qx*y-qy*x];
