@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-16T17:40:57.882Z
+Время обновления: 2026-12-16T17:43:40.075Z
 Ветка: main
-Последний commit: 1e2b4226a3a61ff2d0f2ce36cf93eef478134db7
-Дата коммита: 2026-12-16T21:40:43+04:00
-Сообщение: Preserve validated cutouts in SVG extrusion, scene projects and offline previews (#423)
+Последний commit: a7049c0555438658ec89c95137409186378233f1
+Дата коммита: 2026-12-16T21:43:25+04:00
+Сообщение: Restore SVG drafts and save validated variants locally for offline editing (#424)
 
 Последние коммиты:
+- a7049c0 · 2026-12-16 · Restore SVG drafts and save validated variants locally for offline editing (#424)
+- a74ea49 · 2026-12-16 · docs: refresh project handoff
 - 1e2b422 · 2026-12-16 · Preserve validated cutouts in SVG extrusion, scene projects and offline previews (#423)
 - 5f432c9 · 2026-12-16 · docs: refresh project handoff
 - b083816 · 2026-12-16 · Skip unchanged 3D meshes during editor history synchronization (#422)
 - 2075f91 · 2026-12-16 · docs: refresh project handoff
 - 045eefa · 2026-12-16 · Extrude validated SVG outlines in 3D editor with editable depth and offline silhouettes (#421)
 - 8c4cc6c · 2026-12-16 · docs: refresh project handoff
-- 27242db · 2026-12-16 · Generate local SVG ornaments from briefs with motion-aware SVG and JSON downloads (#420)
-- a6075f3 · 2026-12-16 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
