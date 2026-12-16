@@ -16,10 +16,22 @@ export function convertSvgSceneTo3d(input){
  try{
   renderDecorativeSvg(input);
   if(input.shapes.length>24)return{valid:false,scene:null,error:'too-many-shapes'};
+  if(input.shapes.some(shape=>shape.mask!==undefined))return{valid:false,scene:null,error:'unsupported-mask'};
   const objects=input.shapes.map((s,i)=>{
-   const[x,y,w,h]=bounds(s),tx=s.transform?.translate??[0,0],sc=s.transform?.scale??[1,1],span=Math.max(1,Math.min(input.width,input.height));
+   const [x,y,w,h]=bounds(s);
+   const {translate:[tx,ty]=[0,0],scale:[sx,sy]=[1,1],rotate=0,origin=[0,0]}=s.transform??{};
+   if(!Array.isArray(origin)||origin.length!==2||!Number.isFinite(origin[0])||!Number.isFinite(origin[1]))throw new Error('Invalid pivot');
+   const [ox,oy]=origin, angle=rotate*Math.PI/180;
+   const cos=Math.cos(angle),sin=Math.sin(angle);
+   // SVG translate scale rotate applies rotation first, in a downward Y axis.
+   const dx=x+w/2-ox,dy=y+h/2-oy;
+   const cx=tx+sx*(ox+dx*cos-dy*sin);
+   const cy=ty+sy*(oy+dx*sin+dy*cos);
+   const span=Math.min(input.width,input.height);
+   const extent=Math.max(w*Math.hypot(sx*cos,sy*sin),h*Math.hypot(sx*sin,sy*cos));
+   const rotation=rotate===0?0:Math.atan2(-sy*sin,sx*cos);
    const color=[s.fill,s.stroke].find(v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v))??'#64748b';
-   return{geometry:({circle:'sphere',ellipse:'sphere',rect:'box',line:'cylinder',path:'octahedron',polygon:'octahedron',polyline:'torus'})[s.type],position:[clamp(((x+w/2+tx[0])/input.width-.5)*10,-10,10),clamp((.5-(y+h/2+tx[1])/input.height)*10,-10,10),clamp((i-(input.shapes.length-1)/2)*.12,-2,2)],rotation:[0,0,(s.transform?.rotate??0)*Math.PI/180],scale:clamp(Math.max(w,h)/span*4*sc[0],.1,5),color,roughness:.48,metalness:0};
+   return{geometry:({circle:'sphere',ellipse:'sphere',rect:'box',line:'cylinder',path:'octahedron',polygon:'octahedron',polyline:'torus'})[s.type],position:[clamp((cx/input.width-.5)*10,-10,10),clamp((.5-cy/input.height)*10,-10,10),clamp((i-(input.shapes.length-1)/2)*.12,-2,2)],rotation:[0,0,rotation],scale:clamp(extent/span*4,.1,5),color,roughness:.48,metalness:0};
   });
   const result=validateScene({background:'#f8fafc',camera:[0,0,12],objects});
   return result.valid?{...result,source:'svg-bridge',mapping:'bounded-primitives'}:{valid:false,scene:null,error:'invalid-converted-scene'};
