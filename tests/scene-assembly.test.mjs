@@ -68,3 +68,20 @@ test('AI First explicitly renders compound scene in site preview and HTML export
  assert.match(exported.html,/data-uds-player/);
  assert.match(exported.html,/Крышка/);
 });
+
+test('assembly preserves local deformations without leaking to sibling meshes',()=>{
+ const scene=input();
+ const operations=[{type:'twist',amount:1},{type:'taper',amount:.3}];
+ scene.assemblies[0].children[0].deformations=operations;
+ const compiled=compileSceneAssembly(scene);
+ assert.equal(compiled.valid,true);
+ assert.deepEqual(compiled.scene.objects[0].deformations,operations);
+ assert.equal(compiled.scene.objects[1].deformations,undefined);
+ assert.deepEqual(importSceneProject(exportSceneProject(compiled.scene)).scene,compiled.scene);
+ assert.match(scenePlayerMarkup(compiled.scene),/"deformations":/);
+ scene.assemblies[0].children[0].deformations=[{type:'twist',amount:99}];
+ assert.equal(compileSceneAssembly(scene).valid,false);
+ scene.assemblies[0].children[0].deformations=operations;
+ scene.assemblies[0].deformations=operations;
+ assert.equal(compileSceneAssembly(scene).valid,false);
+});
