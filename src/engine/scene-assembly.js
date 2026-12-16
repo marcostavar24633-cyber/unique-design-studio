@@ -41,11 +41,11 @@ export function compileSceneAssembly(input,{maxObjects=24,maxDepth=5}={}){
   !Number.isInteger(maxDepth)||maxDepth<1||maxDepth>8)return bad();
  const output=Array.isArray(input.objects)?[...input.objects]:[];
  if(output.length>maxObjects||input.assemblies.length>maxObjects)return bad();
- const visited=new Set();
+ const active=new Set();
  let nodes=0;
  function walk(node,parent,depth){
-  if(!node||typeof node!=='object'||Array.isArray(node)||visited.has(node)||depth>maxDepth||++nodes>64)return false;
-  visited.add(node);
+  if(!node||typeof node!=='object'||Array.isArray(node)||active.has(node)||depth>maxDepth||++nodes>64)return false;
+  active.add(node);
   const pos=node.position??origin,rot=node.rotation??origin,scale=node.scale??1;
   if(!vec3(pos,-10,10)||!vec3(rot,-7,7)||!finite(scale,.1,5)||
    (node.part!==undefined&&!nameOk(node.part)))return false;
@@ -69,6 +69,7 @@ export function compileSceneAssembly(input,{maxObjects=24,maxDepth=5}={}){
    for(const key of ['color','roughness','metalness','physical'])if(Object.hasOwn(node,key))material[key]=node[key];
    for(const child of node.children)if(!walk(child,{q,position:worldPos,scale:worldScale,part:name,material},depth+1))return false;
   }
+  active.delete(node);
   return node.geometry!==undefined||node.children?.length>0;
  }
  const parent={q:identity,position:origin,scale:1,part:undefined,material:{color:'#7189ff',roughness:.45,metalness:.15}};
