@@ -1,0 +1,16 @@
+// Both snapshots come from the scene validator. Preserve the live orbit camera
+// during edits, including undo back to the first history entry.
+export function syncSceneRenderer(renderer,{scene,length}){
+ const current=renderer.getScene();
+ if(length===1||current.objects.length!==scene.objects.length||current.background!==scene.background){
+  return renderer.setScene(scene);
+ }
+ for(const [index,object] of scene.objects.entries()){
+  if(JSON.stringify(current.objects[index])===JSON.stringify(object))continue;
+  // Clearing a preset must also remove the previous physical material.
+  if(!renderer.updateObject(index,{...object,physical:object.physical},{notify:false})){
+   return renderer.setScene(scene);
+  }
+ }
+ return true;
+}
