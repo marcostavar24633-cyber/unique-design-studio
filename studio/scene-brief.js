@@ -45,6 +45,6 @@ export function mountSceneBrief(session){
  });
  apply.addEventListener('click',()=>{
   if(!selected)return;
-  status.textContent=session.applyComposition(selected)?'Сцена применена. Для возврата нажмите ↶.':'Этот вариант уже открыт.';
+  status.textContent=session.applyComposition({...selected,look:session.snapshot().scene.look})?'Сцена применена. Для возврата нажмите ↶.':'Этот вариант уже открыт.';
  });
 }

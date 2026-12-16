@@ -47,7 +47,22 @@ function syncRenderer(){
  if(cameraChanged)renderer.setScene(snapshot.scene);
  else syncSceneRenderer(renderer,snapshot);
 }
+let appliedLook=null;
+function syncLook(scene){
+ const look=scene.look??{lighting:'studio',exposure:1,bloom:0};
+ $('lighting-profile').value=look.lighting;
+ for(const key of ['exposure','bloom']){
+  $(key).value=look[key];
+  $(key+'-value').textContent=look[key].toFixed(2);
+ }
+ if(!renderer)return;
+ if(appliedLook?.lighting!==look.lighting)renderer.setLightingProfile(look.lighting);
+ if(appliedLook?.exposure!==look.exposure)renderer.setExposure(look.exposure);
+ if(appliedLook?.bloom!==look.bloom)renderer.setBloom(look.bloom);
+ appliedLook=look;
+}
 function refresh(){
+ syncLook(session.snapshot().scene);
  const scene=session.snapshot().scene;selected=session.select(Math.min(session.snapshot().selectedIndex??0,scene.objects.length-1));
  $('object-count').textContent=scene.objects.length+' объект(ов)';
  $('object').replaceChildren(...scene.objects.map((o,i)=>new Option((o.part||'Объект')+' '+(i+1)+' · '+o.geometry,String(i))));
@@ -88,14 +103,25 @@ async function startViewport(){
   });
   if(!renderer)return showFallback();
   viewport.querySelector('canvas').addEventListener('webglcontextlost',showFallback,{once:true});
+  appliedLook={lighting:$('lighting-profile').value,exposure:1,bloom:0};
+  syncLook(session.snapshot().scene);
   hdrAvailable(true);
   hint.textContent=interactiveHint;
  }catch{if(!closed)showFallback();}
 }
-$('bloom').addEventListener('change',e=>{const value=Number(e.target.value);$('bloom-value').textContent=value.toFixed(2);renderer?.setBloom(value);});
-$('exposure').addEventListener('input',e=>{const value=Number(e.target.value);$('exposure-value').textContent=value.toFixed(2);renderer?.setExposure(value);});
+for(const id of ['lighting-profile','exposure','bloom']){
+ $(id).addEventListener('change',()=>session.setLook({
+  lighting:$('lighting-profile').value,
+  exposure:$('exposure').valueAsNumber,
+  bloom:$('bloom').valueAsNumber
+ }));
+}
+$('exposure').addEventListener('input',e=>{
+ const value=e.target.valueAsNumber;
+ $('exposure-value').textContent=value.toFixed(2);
+ renderer?.setExposure(value);
+});
 $('render-quality').addEventListener('change',e=>renderer?.setQuality(e.target.value));
-$('lighting-profile').addEventListener('change',e=>renderer?.setLightingProfile(e.target.value));
 $('part-name').addEventListener('change',e=>{
  const name=e.target.value.trim();
  if(/[<>]/.test(name)){refresh();alert('Уберите угловые скобки из названия детали.');return;}

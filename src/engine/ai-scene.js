@@ -1,3 +1,4 @@
+import {sceneLightingProfile} from './ai-scene-lighting.js';
 import {validProfile} from './scene-contour.js';
 import {graphicsDirection,graphicsDirectionPrompt} from './ai-graphics-director.js';
 import {validatePhysicalMaterial} from './ai-scene-physical-materials.js';
@@ -8,6 +9,8 @@ const color=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
 export function validateScene(input){
  const fail=()=>({valid:false,scene:null});
  if(!input||!color(input.background)||!vector(input.camera,-20,20)||Math.hypot(...input.camera)<2||!Array.isArray(input.objects)||!input.objects.length||input.objects.length>24)return fail();
+ const look=input.look;
+ if(look!==undefined&&(!look||!Object.hasOwn(look,'lighting')||!sceneLightingProfile(look.lighting)||!finite(look.exposure,.25,3)||!finite(look.bloom,0,1)))return fail();
  const objects=[];
  for(const raw of input.objects){
   const preset=raw?.materialPreset===undefined?null:sceneMaterialPreset(raw.materialPreset);
@@ -22,7 +25,7 @@ export function validateScene(input){
   const part=o.part?.trim();
   objects.push({...(part?{part}:{}),...(extrusion?{profile:o.profile.map(p=>[...p]),...(o.holes?.length?{holes:o.holes.map(ring=>ring.map(p=>[...p]))}:{}),depth:o.depth}:{}),geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness,...(physical===undefined?{}:{physical})});
  }
- return {valid:true,scene:{background:input.background,camera:[...input.camera],objects}};
+ return {valid:true,scene:{...(look?{look:{lighting:look.lighting,exposure:look.exposure,bloom:look.bloom}}:{}),background:input.background,camera:[...input.camera],objects}};
 }
 export async function generateScene(brief,{request,graphicsMode,deviceOptions}={}){
  try{

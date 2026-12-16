@@ -41,3 +41,23 @@ test('named parts survive history and JSON, support grouping and reject markup',
  session.redo();
  assert.equal(session.snapshot().scene.objects[1].part,undefined);
 });
+
+test('scene look persists through history and HTML with strict lighting and numeric limits',()=>{
+ const session=createSceneEditorSession(orbitExample());
+ const look={lighting:'cinematic',exposure:1.75,bloom:.45};
+ assert.ok(session.setLook(look));
+ session.select(0);
+ session.update({color:'#123456'});
+ const scene=session.snapshot().scene;
+ assert.deepEqual(scene.look,look);
+ assert.match(scenePlayerMarkup(scene),/"ambient":0.65/);
+ assert.match(scenePlayerMarkup(orbitExample()),/"ambient":1.6/);
+ for(const patch of [{lighting:'constructor'},{lighting:'</script>'},{exposure:0},{exposure:3.1},{bloom:-1},{bloom:1.1},{bloom:'1'}]){
+  assert.equal(session.setLook({...look,...patch}),false);
+ }
+ session.undo();
+ session.undo();
+ assert.equal(session.snapshot().scene.look,undefined);
+ session.redo();
+ assert.deepEqual(session.snapshot().scene.look,look);
+});

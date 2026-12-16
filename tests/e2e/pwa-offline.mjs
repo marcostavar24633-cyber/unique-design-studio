@@ -147,8 +147,17 @@ try{
  await scene.click('#undo');
  assert.equal(await scene.locator('#object option').count(),1);
  await scene.click('#redo');
+ await scene.selectOption('#lighting-profile','cinematic');
+ await scene.locator('#exposure').press('ArrowRight');
+ await scene.locator('#bloom').press('ArrowRight');
+ await scene.click('#undo');
+ assert.equal(await scene.inputValue('#bloom'),'0');
+ await scene.click('#redo');
  await scene.click('#save');
  await scene.reload();
+ await scene.waitForFunction(()=>document.querySelector('#lighting-profile').value==='cinematic');
+ assert.equal(await scene.inputValue('#exposure'),'1.05');
+ assert.equal(await scene.inputValue('#bloom'),'0.05');
  await scene.locator('#scene-canvas circle').waitFor();
  assert.equal(await scene.locator('#object option').count(),2);
  const orbit=await context.newPage();
