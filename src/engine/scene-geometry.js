@@ -1,6 +1,7 @@
+import {deformVertices} from './scene-deformation.js';
 import {surfacePoint} from './scene-surface.js';
 // Shared by editor and HTML player. Input objects have passed validateScene.
-export function sceneGeometry(THREE,o){
+export function baseSceneGeometry(THREE,o){
  switch(o.geometry){
   case 'droplet':
   case 'spindle':
@@ -24,11 +25,11 @@ export function sceneGeometry(THREE,o){
    g.computeVertexNormals();
    return g;
   }
-  case 'box':return new THREE.BoxGeometry(1,1,1);
+  case 'box':return o.deformations?.length?new THREE.BoxGeometry(1,1,1,8,24,8):new THREE.BoxGeometry(1,1,1);
   case 'sphere':return new THREE.SphereGeometry(.5,32,24);
   case 'torus':return new THREE.TorusGeometry(.4,.15,16,32);
-  case 'cone':return new THREE.ConeGeometry(.5,1,32);
-  case 'cylinder':return new THREE.CylinderGeometry(.5,.5,1,32);
+  case 'cone':return new THREE.ConeGeometry(.5,1,32,o.deformations?.length?24:1);
+  case 'cylinder':return new THREE.CylinderGeometry(.5,.5,1,32,o.deformations?.length?24:1);
   case 'octahedron':return new THREE.OctahedronGeometry(.65);
   case 'knot':return new THREE.TorusKnotGeometry(.36,.12,96,12,2,3);
   case 'extrusion':{
@@ -47,10 +48,22 @@ export function sceneGeometry(THREE,o){
     const points=signed(ring)*signed(o.profile)>0?[...ring].reverse():ring;
     shape.holes.push(trace(new THREE.Path(),points));
    }
-   const geometry=new THREE.ExtrudeGeometry(shape,{depth:o.depth,bevelEnabled:false,steps:1});
+   const geometry=new THREE.ExtrudeGeometry(shape,{depth:o.depth,bevelEnabled:false,steps:o.deformations?.length?12:1});
    geometry.center();
    return geometry;
   }
   default:throw new Error('Unsupported scene geometry');
  }
+}
+
+export function sceneGeometry(THREE,o){
+ const g=baseSceneGeometry(THREE,o);
+ if(!o.deformations?.length)return g;
+ try{
+  const position=g.getAttribute('position');
+  position.array.set(deformVertices(position.array,o.deformations));
+  position.needsUpdate=true;
+  g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();
+  return g;
+ }catch(error){g.dispose();throw error;}
 }

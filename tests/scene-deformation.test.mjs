@@ -16,3 +16,18 @@ test('invalid operations and vertices fail closed',()=>{
  for(const v of [[NaN,0,0],[1,2],['1',0,0],[11,0,0]])assert.throws(()=>deformVertices(v));
  assert.throws(()=>deformVertices([0,0,0],Array(9).fill({type:'bend',amount:0})));
 });
+
+test('typed vertex buffers remain unchanged and produce finite results',()=>{
+ const vertices=new Float32Array([-.5,-.5,0,.5,.5,0,0,.25,.5]);
+ const before=Array.from(vertices);
+ const result=deformVertices(vertices,[{type:'twist',amount:2},{type:'bend',amount:.4},{type:'wave',amount:.2}]);
+ assert.equal(result.length,vertices.length);
+ assert.ok(result.every(Number.isFinite));
+ assert.deepEqual(Array.from(vertices),before);
+ assert.notDeepEqual(result,before);
+});
+test('sparse operations and vertex budgets fail closed',()=>{
+ assert.throws(()=>deformVertices([0,0,0],Array(2)));
+ assert.throws(()=>deformVertices(new Float32Array(300003)));
+ assert.throws(()=>deformVertices([0,10,0],Array(8).fill({type:'bend',amount:1})));
+});

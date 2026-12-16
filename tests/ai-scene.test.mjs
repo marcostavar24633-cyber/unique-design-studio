@@ -41,3 +41,14 @@ test('rejects sparse coordinate vectors before rendering or export',()=>{
  for(const input of [{...scene,camera:sparse},{...scene,objects:[{...object,position:sparse}]},{...scene,objects:[{...object,rotation:Array(3)}]}])assert.equal(validateScene(input).valid,false);
  assert.equal(validateScene(scene).valid,true);
 });
+
+test('AI scene preserves bounded deformation operations',()=>{
+ const deformations=[{type:'twist',amount:1},{type:'wave',amount:.2}];
+ const input={...scene,objects:[{...object,deformations}]};
+ assert.deepEqual(validateScene(input).scene.objects[0].deformations,deformations);
+ for(const invalid of [[{type:'wave',amount:2}],[{type:'unknown',amount:0}],Array(9).fill(deformations[0])])assert.equal(validateScene({...scene,objects:[{...object,deformations:invalid}]}).valid,false);
+});
+
+test('rejects sparse deformation lists even before geometry creation',()=>{
+ assert.equal(validateScene({...scene,objects:[{...object,deformations:Array(2)}]}).valid,false);
+});
