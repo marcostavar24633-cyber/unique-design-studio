@@ -4,7 +4,7 @@ import {validateMotionPlan} from './ai-motion.js';
 export function renderEnrichment(rendered,composition,assets={}){
  let html=rendered.html,css=rendered.css;
  const warnings=[];
- if(assets.graphic?.source==='ai'){
+ if(['ai','procedural'].includes(assets.graphic?.source)){
   try{
    const svg=renderDecorativeSvg(assets.graphic.scene);
    html=html.replace('</main>','<div class="ai-decoration" aria-hidden="true">'+svg+'</div></main>');

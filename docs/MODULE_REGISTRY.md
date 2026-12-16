@@ -99,3 +99,7 @@ studio/design-comparison.js, studio/studio.js и studio/studio.css добавл�
 - В `src/engine/ai-svg.js` поле `masks` принимает до 16 силуэтов circle, ellipse, rect, polygon или path. Индекс `shape.mask` начинается с нуля. Пара `transform.origin` задаёт центр поворота в координатах фигуры. Маска встроена в SVG и не требует сети.
 - В `src/engine/ai-scene-interactive.js` после dispose методы setScene и updateObject возвращают false. Обработчик change у OrbitControls снимается. Создание и замена геометрии используют одну фабрику.
 - Регрессии проверяют `tests/ai-svg.test.mjs` и `tests/ai-scene-interactive.test.mjs`.
+
+## Генератор SVG-орнаментов
+
+`studio/vector.html` работает локально после установки кеша PWA. `src/engine/procedural-vector.js` строит кривые или полигоны по тексту, номеру варианта и двум HEX-цветам. Поддерживаются радиальная композиция и сетка. Текст влияет на параметры через ключевые слова и хеш. Для AI First опция `generateEnrichedDesign(brief,{request,svg:'procedural'})` заменяет только запрос векторной графики. Остальные AI-этапы требуют сети.

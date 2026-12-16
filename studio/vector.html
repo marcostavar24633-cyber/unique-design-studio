@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SVG-орнаменты · Unique Design Studio</title>
+<link rel="stylesheet" href="vector.css">
+<script type="module" src="vector.js"></script>
+</head>
+<body>
+<header><a href="index.html">← Студия</a><strong>UNIQUE / SVG</strong><a href="scene-editor.html">3D-редактор →</a></header>
+<main>
+<section>
+<h1>SVG-орнаменты</h1>
+<label for="brief">Описание</label>
+<textarea id="brief" rows="3" maxlength="500" aria-describedby="hint">Лепестки на закате #fd623c #5b38cd</textarea>
+<p id="hint">Попробуйте «кристалл», «паттерн» или «тёплый». Для своей палитры укажите два цвета в формате #RRGGBB.</p>
+<label><input type="checkbox" id="motion"> Медленное вращение в SVG</label>
+<p id="reduced" hidden>Вращение отключено в настройках устройства.</p>
+<button id="next">Другой вариант</button>
+<div><a id="svg" download="unique.svg">Скачать SVG</a><a id="json" download="unique.json">Скачать JSON</a></div>
+<p>SVG работает без сети. JSON содержит геометрию для импорта в 3D-редактор.</p>
+</section>
+<figure><img alt="Предпросмотр орнамента" width="512" height="512"><figcaption aria-live="polite"></figcaption></figure>
+</main>
+</body></html>
