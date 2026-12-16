@@ -4,8 +4,11 @@ import {mountSceneEnvironment} from './ai-scene-environment.js';
 import {sceneLightingProfile} from './ai-scene-lighting.js';
 import {sceneGeometry} from './scene-geometry.js';
 
+import {configureSceneShadows} from './ai-scene-shadows.js';
+import {mountScenePostprocessing} from './ai-scene-postprocessing.js';
+
 // Export only this fixed player and validated scene data. No provider code is executed.
-function scenePlayer(data,geometryFor,environmentFor,light){
+function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postprocess){
  const root=document.querySelector('[data-uds-player]');
  const box=root.querySelector('div'),toggle=root.querySelector('button'),status=root.querySelector('span');
  const fallback=box.querySelector('svg');
@@ -41,11 +44,15 @@ function scenePlayer(data,geometryFor,environmentFor,light){
   const ticket=++revision;
   toggle.disabled=true;
   status.textContent='Загрузка 3D…';
-  let renderer,environment,observer;
+  let renderer,environment,observer,pipeline;
+  const compact=box.clientWidth<650||navigator.connection?.saveData||navigator.deviceMemory<=2;
+  const lights=[];
   const meshes=[];
   release=()=>{
    highlight=()=>{};
    observer?.disconnect();
+   pipeline?.dispose();
+   for(const lamp of lights)lamp.shadow?.dispose?.();
    for(const mesh of meshes){mesh.geometry.dispose();mesh.material.dispose();}
    environment?.dispose();
    renderer?.dispose();
@@ -54,19 +61,29 @@ function scenePlayer(data,geometryFor,environmentFor,light){
   try{
    const [T,{RoomEnvironment}]=await Promise.all([import('three'),import('three/addons/environments/RoomEnvironment.js')]);
    if(ticket!==revision)return;
+   const bloom=data.look?.bloom??0;
+   const effects=!compact&&bloom>0?await Promise.all([
+    import('three/addons/postprocessing/EffectComposer.js'),
+    import('three/addons/postprocessing/RenderPass.js'),
+    import('three/addons/postprocessing/UnrealBloomPass.js'),
+    import('three/addons/postprocessing/OutputPass.js')
+   ]).then(modules=>Object.assign({},...modules)).catch(()=>null):null;
+   if(ticket!==revision)return;
    const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.1,100);
    scene.background=new T.Color(data.background);
    camera.position.set(...data.camera);
    camera.lookAt(0,0,0);
    renderer=new T.WebGLRenderer({antialias:true});
    renderer.toneMapping=T.ACESFilmicToneMapping;
+   renderer.toneMappingExposure=data.look?.exposure??1;
    environment=environmentFor(T,renderer,scene,RoomEnvironment);
-   scene.add(new T.HemisphereLight(0xffffff,0x444444,light.ambient));
+   lights.push(new T.HemisphereLight(0xffffff,0x444444,light.ambient));
    for(const [color,power,position] of [[light.keyColor,light.key,[5,8,6]],[light.fillColor,light.fill,[-5,2,4]],[light.rimColor,light.rim,[0,4,-6]]]){
     const lamp=new T.DirectionalLight(color,power);
     lamp.position.set(...position);
-    scene.add(lamp);
+    lights.push(lamp);
    }
+   scene.add(...lights);
    const group=new T.Group();
    scene.add(group);
    for(const o of data.objects){
@@ -78,11 +95,19 @@ function scenePlayer(data,geometryFor,environmentFor,light){
     mesh.scale.setScalar(o.scale);
     group.add(mesh);
    }
+   shadowsFor(T,renderer,lights,meshes,compact?'economy':'balanced');
+   if(effects)pipeline=postprocess({...effects,renderer,scene,camera,Vector2:T.Vector2,bloomStrength:bloom});
    const canvas=renderer.domElement;
    canvas.tabIndex=0;
    canvas.setAttribute('aria-label','Вращение сцены мышью, пальцем или клавишами со стрелками');
    canvas.style.cssText='display:block;width:100%;height:100%;touch-action:pan-y';
-   const render=()=>{if(ticket===revision)renderer.render(scene,camera);};
+   const render=()=>{if(ticket!==revision)return;
+    if(pipeline){
+     try{pipeline.render();return;}catch{
+      pipeline.dispose();pipeline=null;renderer.setRenderTarget(null);
+     }
+    }
+    renderer.render(scene,camera);};
    function resize(){
     if(ticket!==revision)return;
     const w=Math.max(1,box.clientWidth),h=Math.max(1,box.clientHeight);
@@ -90,6 +115,7 @@ function scenePlayer(data,geometryFor,environmentFor,light){
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,w<650?1:1.5,1600/Math.max(w,h)));
     renderer.setSize(w,h,false);
+    pipeline?.resize(w,h,renderer.getPixelRatio());
     render();
    }
    highlight=()=>{
@@ -166,7 +192,7 @@ export function scenePlayerMarkup(input){
  const {valid,scene}=validateScene(input);
  if(!valid)throw new TypeError('Invalid scene');
  const data=JSON.stringify(scene).replaceAll('<','\\u003c');
- const code='('+scenePlayer.toString()+')('+data+','+sceneGeometry.toString()+','+mountSceneEnvironment.toString()+','+JSON.stringify(sceneLightingProfile('studio'))+');';
+ const code='('+scenePlayer.toString()+')('+data+','+sceneGeometry.toString()+','+mountSceneEnvironment.toString()+','+JSON.stringify(sceneLightingProfile(scene.look?.lighting))+','+configureSceneShadows.toString()+','+mountScenePostprocessing.toString()+');';
  return '<section data-uds-player aria-label="Объёмная композиция" style="max-width:960px;margin:1.5rem auto;text-align:center">'+
   '<div style="width:100%;aspect-ratio:3/2">'+renderSceneFallback(scene,{thumbnail:true}).replace('<svg ','<svg style="width:100%;height:100%;display:block" ')+'</div>'+
   '<button type="button" hidden style="cursor:pointer;padding:12px 20px;margin:12px;border:0;border-radius:8px;background:#1a2740;color:white">Открыть в 3D</button>'+
