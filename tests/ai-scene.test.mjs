@@ -35,3 +35,9 @@ test('AI material preset resolves to existing scene material fields',async()=>{
  assert.equal(result.source,'ai');assert.equal(result.scene.objects[0].roughness,.12);assert.equal(result.scene.objects[0].metalness,1);
  assert.equal(validateScene({...scene,objects:[{...object,materialPreset:'constructor'}]}).valid,false);
 });
+
+test('rejects sparse coordinate vectors before rendering or export',()=>{
+ const sparse=[0,,5];
+ for(const input of [{...scene,camera:sparse},{...scene,objects:[{...object,position:sparse}]},{...scene,objects:[{...object,rotation:Array(3)}]}])assert.equal(validateScene(input).valid,false);
+ assert.equal(validateScene(scene).valid,true);
+});
