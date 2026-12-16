@@ -1,6 +1,6 @@
 // Pure local-space deformation, independent of Three.js and rendering.
 export function deformVertices(vertices, operations=[]){
- if(!Array.isArray(vertices)&&!ArrayBuffer.isView(vertices))throw new TypeError('Invalid vertices');
+ if(!Array.isArray(vertices)&&!(ArrayBuffer.isView(vertices)&&Number.isInteger(vertices.length)))throw new TypeError('Invalid vertices');
  if(vertices.length%3||vertices.length>300000||!Array.isArray(operations)||operations.length>8)throw new RangeError('Geometry budget exceeded');
  const limits={twist:Math.PI,bend:1,taper:.8,wave:.5};
  const ops=Array.from(operations,op=>{
