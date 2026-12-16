@@ -1,4 +1,3 @@
-import {setupHdrPreview} from './scene-hdri.js';
 import {orbitExample} from './orbit-example.js';
 import {syncSceneRenderer} from '../src/engine/scene-render-sync.js';
 import {convertSvgSceneTo3d} from '../src/engine/ai-scene-svg-bridge.js';
@@ -9,6 +8,7 @@ import {createSceneEditorSession} from '../src/engine/ai-scene-session.js';
 import {createSceneAutosave} from '../src/engine/ai-scene-autosave.js';
 import {createBrowserSceneProjectStore} from '../src/engine/ai-scene-project-store.js';
 import {exportSceneProject,importSceneProject} from '../src/engine/ai-scene-project.js';
+import {setupHdrPreview} from './scene-hdri.js';
 
 const physicalPresets={glass:{transmission:1,ior:1.5,thickness:.3},frosted:{transmission:.85,ior:1.45,thickness:.5},lacquer:{clearcoat:1,clearcoatRoughness:.1}};
 const $=id=>document.getElementById(id);
