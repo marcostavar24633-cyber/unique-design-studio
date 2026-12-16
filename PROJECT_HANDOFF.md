@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-16T19:46:13.966Z
+Время обновления: 2026-12-16T19:47:10.719Z
 Ветка: main
-Последний commit: cf6c6d39dfbb2ee35f9625fd0130aae6d46f5920
-Дата коммита: 2026-12-16T23:45:58+04:00
-Сообщение: fix(3D): support reusing shared scene parts across separate groups (#435)
+Последний commit: 9bce58c8206c1f9eca0789e3478c30e17905a70e
+Дата коммита: 2026-12-16T23:46:56+04:00
+Сообщение: fix(3d): reject incomplete coordinate vectors (#436)
 
 Последние коммиты:
+- 9bce58c · 2026-12-16 · fix(3d): reject incomplete coordinate vectors (#436)
+- 6a1b254 · 2026-12-16 · docs: refresh project handoff
 - cf6c6d3 · 2026-12-16 · fix(3D): support reusing shared scene parts across separate groups (#435)
 - 3b425bd · 2026-12-16 · docs: refresh project handoff
 - 7b893e3 · 2026-12-16 · 3D P0 — bounded vertex deformation primitives (#433)
 - 5ad75d9 · 2026-12-16 · docs: refresh project handoff
 - 868f2d7 · 2026-12-16 · 3D P0 — universal hierarchical compound scene geometry (#432)
 - 7ba1a38 · 2026-12-16 · docs: refresh project handoff
-- d0aa775 · 2026-12-16 · Generate editable parametric surfaces on request across WebGL, SVG and HTML (#431)
-- 3adea9b · 2026-12-16 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
