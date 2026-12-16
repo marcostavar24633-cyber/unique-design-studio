@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-16T19:56:52.834Z
+Время обновления: 2026-12-16T20:00:10.263Z
 Ветка: main
-Последний commit: 701634dc7faea536c628b9178ae5d1e5796c4335
-Дата коммита: 2026-12-16T23:56:40+04:00
-Сообщение: Integrate 3D deformation pipeline on current main (#439)
+Последний commit: 936decf0536b167a74e9e271676737edcf574425
+Дата коммита: 2026-12-16T23:59:56+04:00
+Сообщение: feat(ai): direct original brief-driven spatial compositions (#440)
 
 Последние коммиты:
+- 936decf · 2026-12-16 · feat(ai): direct original brief-driven spatial compositions (#440)
+- 88b3178 · 2026-12-16 · docs: refresh project handoff
 - 701634d · 2026-12-16 · Integrate 3D deformation pipeline on current main (#439)
 - a1a9113 · 2026-12-16 · docs: refresh project handoff
 - bc8c73a · 2026-12-16 · fix(3D): synchronize lighting and cinematic effects during scene edits (#437)
 - 26df570 · 2026-12-16 · docs: refresh project handoff
 - 9bce58c · 2026-12-16 · fix(3d): reject incomplete coordinate vectors (#436)
 - 6a1b254 · 2026-12-16 · docs: refresh project handoff
-- cf6c6d3 · 2026-12-16 · fix(3D): support reusing shared scene parts across separate groups (#435)
-- 3b425bd · 2026-12-16 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
