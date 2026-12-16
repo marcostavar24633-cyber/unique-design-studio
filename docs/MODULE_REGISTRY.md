@@ -90,3 +90,9 @@ Three.js 0.180.0 подставлен из пакета npm для провер�
 studio/design-comparison.js, studio/studio.js и studio/studio.css добавляют в быстрые действия редактора сравнение текущего и двух альтернативных макетов. Приоритеты выбора по порядку — критические ошибки, ошибки высокого приоритета, оценка качества и сходство с реестром. При равенстве оценок и метрик интерфейс оставляет выбор пользователю. Оценка программная, без Vision. Операция меняет только designVariant и поддерживает отмену.
 
 В src/engine/effects.js наклон, магнитное смещение, внутренний параллакс, голографический эффект и два варианта подсветки используют один отложенный кадр для активной карточки. Экспорт включает только выбранную формулу. Тесты в tests/brief-variants.test.mjs, tests/card-pointer.test.mjs и tests/e2e/generator-sections-quiz.mjs.
+
+## Маски SVG и завершение работы 3D-редактора
+
+- В `src/engine/ai-svg.js` поле `masks` принимает до 16 силуэтов circle, ellipse, rect, polygon или path. Индекс `shape.mask` начинается с нуля. Пара `transform.origin` задаёт центр поворота в координатах фигуры. Маска встроена в SVG и не требует сети.
+- В `src/engine/ai-scene-interactive.js` после dispose методы setScene и updateObject возвращают false. Обработчик change у OrbitControls снимается. Создание и замена геометрии используют одну фабрику.
+- Регрессии проверяют `tests/ai-svg.test.mjs` и `tests/ai-scene-interactive.test.mjs`.

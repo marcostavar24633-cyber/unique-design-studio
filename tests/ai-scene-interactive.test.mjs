@@ -57,6 +57,9 @@ test('replacing a physical material disposes the previous material once',()=>{
   assert.equal(original.disposals,1);
   assert.equal(materials[1].options.clearcoat,.8);
   mounted.dispose();
+  assert.equal(mounted.updateObject(0,{geometry:"sphere"}),false);
+  assert.equal(mounted.setScene(input),false);
+  assert.equal(mounted.updateObject(0,{physical:{clearcoat:.4}}),false);
   assert.deepEqual(materials.map(material=>material.disposals),[1,1]);
  }finally{if(previous===undefined)delete globalThis.ResizeObserver;else globalThis.ResizeObserver=previous;}
 });
