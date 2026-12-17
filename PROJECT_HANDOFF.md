@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-17T14:23:31.029Z
+Время обновления: 2026-12-17T14:33:15.062Z
 Ветка: main
-Последний commit: 64dbc46c7606bbd21a8bdb125ef42b0cafecd8d6
-Дата коммита: 2026-12-17T18:23:15+04:00
-Сообщение: Bind canonical element roles to typed source content (#462)
+Последний commit: b069485c72878386eabd0547ac482911961a96b1
+Дата коммита: 2026-12-17T18:33:01+04:00
+Сообщение: Embed Three.js in standalone offline HTML exports from AI First and scene editor (#463)
 
 Последние коммиты:
+- b069485 · 2026-12-17 · Embed Three.js in standalone offline HTML exports from AI First and scene editor (#463)
+- 8f93dc9 · 2026-12-17 · docs: refresh project handoff
 - 64dbc46 · 2026-12-17 · Bind canonical element roles to typed source content (#462)
 - d3a9ad0 · 2026-12-17 · docs: refresh project handoff
 - e3b4eda · 2026-12-17 · Normalize explicit AI element notation at generation boundary (#461)
 - aad98f4 · 2026-12-17 · docs: refresh project handoff
 - 4751ae6 · 2026-12-17 · Recover numeric AI layout without changing semantic content (#460)
 - 0751384 · 2026-12-17 · docs: refresh project handoff
-- 8ff7d15 · 2026-12-17 · Recover invalid optional AI decoration and expose bounded failure diagnostics (#459)
-- f2d84b3 · 2026-12-17 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
