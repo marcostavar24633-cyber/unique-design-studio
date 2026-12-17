@@ -11,6 +11,7 @@ export function mountTransition(THREE,element){
     surface?.material.dispose();
     renderer?.domElement.remove();
     renderer?.dispose();
+    renderer?.forceContextLoss?.();
   };
   try{
     if(!element||element.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
@@ -48,7 +49,7 @@ export function mountTransition(THREE,element){
     };
     canvas.addEventListener('webglcontextlost',canvasCleanup,{once:true});
     element.append(canvas);
-    observer=new ResizeObserver(draw);
+    observer=new element.ownerDocument.defaultView.ResizeObserver(draw);
     observer.observe(element);
     draw();
     return disposed?null:canvasCleanup;
@@ -58,9 +59,10 @@ export function mountTransition(THREE,element){
 /** Mount only visible transitions, release GPU resources when they leave the viewport. */
 export function mountPageTransitions(THREE,root=document){
   const nodes=Array.from(root.querySelectorAll('[data-ai-transition-geometry]'));
-  const active=new Map();
+  const active=new Map(),visible=new Set();
+  const limit=2;
   const start=node=>{
-    if(active.has(node))return;
+    if(active.has(node)||active.size>=limit)return;
     const cleanup=mountTransition(THREE,node);
     if(cleanup)active.set(node,cleanup);
   };
@@ -69,9 +71,13 @@ export function mountPageTransitions(THREE,root=document){
   let observer;
   if(Observer){
     observer=new Observer(entries=>{
-      for(const entry of entries)if(entry.isIntersecting)start(entry.target);else stop(entry.target);
+      for(const entry of entries){
+        if(entry.isIntersecting)visible.add(entry.target);
+        else{visible.delete(entry.target);stop(entry.target);}
+      }
+      for(const node of visible)start(node);
     },{rootMargin:'150px'});
     nodes.forEach(node=>observer.observe(node));
   }else nodes.slice(0,2).forEach(start);
-  return ()=>{observer?.disconnect();for(const node of active.keys())stop(node);};
+  return ()=>{observer?.disconnect();visible.clear();for(const node of active.keys())stop(node);};
 }
