@@ -31,6 +31,8 @@ jobs:
       - run: npm install --no-save playwright
       - run: npx playwright install chromium
       - run: node --test tests/ai-transition-offline-browser.test.mjs
+        env:
+          UDS_OFFLINE_TRANSITION_TEST: '1'
       - uses: actions/upload-artifact@v4
         with:
           name: packed-three-runtime
