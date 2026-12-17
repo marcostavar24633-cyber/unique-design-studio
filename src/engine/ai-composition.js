@@ -225,6 +225,10 @@ function repairOptionalStyle(style,role){
     const value=key==='imageRatio'&&typeof style[key]==='string'?style[key].replace(':','/'):style[key];
     if(allowed.includes(value))out[key]=value;
   }
+  if(role==='image')for(const key of ['imageRatio','mobileImageRatio']){
+    const value=typeof style[key]==='string'?style[key].replace(':','/'):null;
+    if(value&&elementStyle({[key]:value},role))out[key]=value;
+  }
   // Spatial recovery is independent and uses its own strict validator.
   if(style.spatial!=null)out.spatial=style.spatial;
   return out;
