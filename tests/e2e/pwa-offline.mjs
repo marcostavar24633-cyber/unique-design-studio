@@ -44,6 +44,31 @@ try{
  const context=await browser.newContext();
  const page=await context.newPage();
  const base='http://127.0.0.1:'+server.address().port;
+ // Reproduce the reported unstyled, uninitialised scene editor on mobile.
+ const recovery=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ const recoveryPage=await recovery.newPage();
+ await recoveryPage.route('**/studio/scene-editor.css',route=>route.abort());
+ await recoveryPage.route('**/studio/scene-editor.js',route=>route.abort());
+ await recoveryPage.route('https://cdn.jsdelivr.net/**',route=>route.abort());
+ await recoveryPage.goto(base+'/studio/scene-editor.html#orbit');
+ await recoveryPage.locator('#scene-boot-notice[data-state="error"]').waitFor();
+ assert.equal(await recoveryPage.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(13, 20, 22)');
+ assert.equal(await recoveryPage.locator('#scene-workspace').evaluate(el=>el.inert),true);
+ assert.equal(await recoveryPage.locator('#save-status').textContent(),'Ошибка загрузки');
+ assert.equal(await recoveryPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.equal(await recoveryPage.locator('style#scene-editor-style').count(),1);
+ await recoveryPage.evaluate(()=>localStorage.setItem('test-scene-recovery','keep'));
+ await recoveryPage.unroute('**/studio/scene-editor.js');
+ await recoveryPage.locator('#scene-retry').click();
+ await recoveryPage.waitForFunction(()=>document.querySelector('#scene-boot-notice')?.dataset.state==='ready');
+ await recoveryPage.locator('#scene-canvas path[fill-rule="evenodd"]').waitFor();
+ assert.equal(await recoveryPage.locator('#scene-workspace').evaluate(el=>el.inert),false);
+ assert.equal(await recoveryPage.locator('#scene-boot-notice').isVisible(),false);
+ assert.equal(await recoveryPage.evaluate(()=>location.hash),'#orbit');
+ assert.equal(await recoveryPage.evaluate(()=>localStorage.getItem('test-scene-recovery')),'keep');
+ assert.equal(await recoveryPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await recovery.close();
+
  await page.goto(base+'/studio/');
  await page.waitForFunction(()=>navigator.serviceWorker.getRegistration().then(r=>r?.active?.state==='activated'),null,{timeout:60000});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
@@ -196,6 +221,12 @@ try{
  previous = false;
  await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
  await page.waitForSelector('#pwa-update',{state:'attached'});
+ const waitingScene=await context.newPage();
+ await waitingScene.goto(base+'/studio/scene-editor.html');
+ await waitingScene.locator('#scene-update').waitFor({state:'visible'});
+ assert.match(await waitingScene.locator('#scene-update').textContent(),/Сохраните сцену/);
+ await waitingScene.close();
+
  await page.setViewportSize({width:375,height:812});
  await page.evaluate(()=>{
    document.body.classList.remove('dashboard-mode','workspace-settings-collapsed');
