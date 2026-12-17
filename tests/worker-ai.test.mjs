@@ -172,7 +172,7 @@ test('корневой адрес показывает статус сервис
 test('health endpoint доступен без Origin и возвращает статус AI Worker', async () => {
   const res = await worker.fetch(new Request('https://w.dev/health'));
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true, service: 'unique-design-studio-ai', capabilities:{spatialUi:1} });
+  assert.deepEqual(await res.json(), { ok: true, service: 'unique-design-studio-ai', capabilities:{spatialUi:1,designDiagnostics:1} });
 });
 
 test('лимит ответа модели — 8192 токена', async () => {
@@ -837,6 +837,44 @@ const directRequest = { ...designRequest, task:'ai-composition' };
 const directionReply = JSON.stringify({concept:'Original',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']});
 const uxReply = JSON.stringify({sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]});
 const uiReply = JSON.stringify({sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]});
+
+test('Worker preserves a validated UI layout with malformed optional decoration and reports the omission',async()=>{
+ const broken=JSON.parse(uiReply);
+ broken.sections[0].elements[0].style={spatial:{type:'extrusion',depth:99}};
+ const env=aiReturning(directionReply,uxReply,JSON.stringify(broken));
+ const response=await worker.fetch(request({...designRequest,maxCalls:3}),env);
+ const body=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(body.design.source,'ai');
+ assert.deepEqual(body.design.spatialUi,{surfaces:0,extrusions:0,contours:0});
+ assert.ok(body.design.warnings.includes('invalid spatial decoration omitted'));
+ assert.equal(body.design.composition.sections[0].elements[0].style.spatial,undefined);
+ assert.equal(body.budget.used,3);
+ assert.equal(env.calls.length,3);
+});
+
+test('failed Worker design exposes bounded stage and reason to the client without model data',async()=>{
+ const {generateAiPreview}=await import('../src/engine/index.js');
+ const planned=JSON.parse(uxReply);planned.sections[0].contentKeys.push('description','cta');
+ const invalid=JSON.parse(uiReply);
+ invalid.sections[0].elements.push({role:'text',contentKey:'description',column:1,span:12,row:2,mobileOrder:2},{role:'action',contentKey:'cta',column:1,span:12,row:2,mobileOrder:3});
+ const env=aiReturning(directionReply,JSON.stringify(planned),JSON.stringify(invalid),JSON.stringify(invalid));
+ let payload;
+ const preview=await generateAiPreview({brand:'Test',niche:'Sculpture',title:'Offer',description:'Original work',cta:'Explore',ctaUrl:'#contacts'},{pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing',fetch:async(_,init)=>{
+  const res=await worker.fetch(request(JSON.parse(init.body)),env);payload=await res.clone().json();return res;
+ }});
+ assert.equal(preview.source,'library');
+ assert.equal(preview.failureStage,'ui');
+ assert.equal(preview.failureKind,'invalid-layout');
+ assert.equal(preview.budget.used,4);
+ assert.deepEqual(preview.stageUsage.map(x=>x.stage),['creative','ux','ui','ui']);
+ assert.equal(payload.failureKind,'invalid-layout');
+ assert.equal(payload.errors,undefined);
+ assert.equal(payload.design,undefined);
+ // A third-party endpoint cannot inject arbitrary diagnostic text into the UI.
+ const unknown=await generateAiPreview({brand:'Test',niche:'Sculpture',title:'Offer'},{pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing',fetch:async()=>new Response(JSON.stringify({stage:'<script>bad</script>',failureKind:'arbitrary provider output',budget:{used:4,limit:4}}),{status:502})});
+ assert.equal(unknown.failureStage,undefined);assert.equal(unknown.failureKind,undefined);
+});
 
 test('design budgets reject malformed limits and avoid starting an unaffordable variant', async () => {
   const env = aiReturning('{}');

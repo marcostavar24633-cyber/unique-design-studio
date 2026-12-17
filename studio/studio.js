@@ -4969,6 +4969,12 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  cancelDesign.hidden=true;
  const designUsage=document.createElement('small');
  designUsage.setAttribute('role','status');
+ function designFailureMessage(preview){
+   const stages=new Map([['creative','Креативная концепция'],['ux','UX-архитектура'],['ui','UI-макет'],['ranking','Сравнение макетов'],['client-validation','Проверка ответа в студии'],['rendering','Отрисовка'],['transport','Связь с AI-сервером'],['cancelled','Проектирование']]);
+   const reasons=new Map([['stage-response','Ответ этапа не прошёл проверку.'],['response-unavailable','Не получен пригодный ответ модели.'],['invalid-json','Ответ не соответствует формату JSON.'],['invalid-layout','Некорректные параметры или сетка макета.'],['content-mismatch','Не сохранён обязательный контент.'],['architecture-mismatch','Макет не соответствует утверждённой структуре.'],['structural-review','Обнаружены критичные замечания к структуре.']]);
+   const stage=stages.get(preview.failureStage),reason=reasons.get(preview.failureKind);
+   return [stage?'Этап: '+stage+'.':'',reason||''].filter(Boolean).join(' ');
+ }
  function reportDesignUsage(preview,started){
    const b=preview.budget;
    const known=Number.isInteger(b?.used)&&Number.isInteger(b?.limit);
@@ -4977,7 +4983,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    const info=known?'Обращений к ИИ: '+b.used+' из '+b.limit+'.':'Сервер не подтвердил расход и лимит.';
    designUsage.textContent=info+(b?.blocked?' Лимит исчерпан.':'')+(tokens?' Учтено токенов: '+tokens+'.':'');
    logAi({kind:'text',label:'ИИ-композиция',status:preview.source==='ai'?'ok':'error',
-     error:preview.source==='ai'?'':info,ms:Date.now()-started,tokens:tokens||null,attempts:known?b.used:null});
+     error:preview.source==='ai'?'':[info,designFailureMessage(preview)].filter(Boolean).join(' '),ms:Date.now()-started,tokens:tokens||null,attempts:known?b.used:null});
  }
  const aiPreviewStatus=document.createElement('p');
  aiPreviewStatus.setAttribute('role','status');
@@ -5555,7 +5561,8 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      if(controller.signal.aborted)throw new Error('cancelled');
      reportDesignUsage(preview,started);
      if(preview.source!=='ai'){
-       aiPreviewStatus.textContent=preview.failureCode==='call_budget_exhausted'?'Не хватило обращений для завершения макета. Предыдущий результат сохранён.':'ИИ-композиция недоступна. Основной проект не изменён.';
+       const failure=preview.failureCode==='call_budget_exhausted'?'Не хватило обращений для завершения макета. Предыдущий результат сохранён.':'ИИ-композиция недоступна. Основной проект не изменён.';
+       aiPreviewStatus.textContent=[failure,designFailureMessage(preview)].filter(Boolean).join(' ');
        return;
      }
      const options=preview.alternatives?.length?[preview,...preview.alternatives].map(item=>({
@@ -5575,6 +5582,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      aiPreviewStatus.textContent='ИИ-композиция готова. Структурная оценка: '+preview.review.score+'/100. '+(preview.direction?.concept||'')+
        volumeNote+
        (preview.warnings?.includes('spatial UI intent not applied')?' Запланированное объёмное оформление не удалось реализовать; сохранён корректный макет.':'')+
+       (preview.warnings?.includes('invalid spatial decoration omitted')?' Некорректные параметры объёма исключены; сохранено допустимое оформление.':'')+
        (aiAssetOptions[3].input.checked&&!options.length?' Получен один проверенный макет.':'')+
        (preview.warnings?.length?' Часть дополнительных эффектов недоступна.':'');
      if(options.length){

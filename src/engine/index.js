@@ -87,7 +87,9 @@ export async function generateAiPreview(input, options = {}) {
     key,value && typeof value==='object' && !Array.isArray(value)
       ? {role:Object.hasOwn(value,'src')?'image':'action',label:value.label,alt:value.alt}:value
   ]))};
-  let budget, failureCode, stageUsage=[];
+  let budget, failureCode, failureStage, failureKind, stageUsage=[];
+  const stages=new Set(['creative','ux','ui','ranking','cancelled']);
+  const kinds=new Set(['stage-response','response-unavailable','invalid-json','invalid-layout','content-mismatch','architecture-mismatch','structural-review','cancelled']);
   async function send(task, settings={}) {
     const response=await (options.fetch||globalThis.fetch)(options.endpoint,{
       method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
@@ -99,6 +101,8 @@ export async function generateAiPreview(input, options = {}) {
     if(Array.isArray(entries)) stageUsage=entries.slice(0,17);
     if(!response.ok){
       failureCode=payload?.code;
+      failureStage=stages.has(payload?.stage)?payload.stage:undefined;
+      failureKind=kinds.has(payload?.failureKind)?payload.failureKind:undefined;
       throw new Error('AI design HTTP '+response.status);
     }
     return payload;
@@ -112,9 +116,9 @@ export async function generateAiPreview(input, options = {}) {
         compare:options.compare===true,refine:options.refine===true
       });
       const design=payload.design;
-      if(design?.source!=='ai')throw new Error('AI pipeline unavailable');
+      if(design?.source!=='ai'){failureStage='client-validation';throw new Error('AI pipeline unavailable');}
       const checked=await generateAiComposition(modelBrief,{request:async()=>design.composition});
-      if(checked.source!=='ai')throw new Error('Invalid design');
+      if(checked.source!=='ai'){failureStage='client-validation';failureKind=checked.failureKind;throw new Error('Invalid design');}
       const {validateCreativeDirection}=await import('./ai-creative-direction.js');
       const direction=validateCreativeDirection(design.direction).direction;
       const variant=Number.isInteger(design.variant)&&design.variant>0&&design.variant<=3?design.variant:1;
@@ -140,10 +144,10 @@ export async function generateAiPreview(input, options = {}) {
       result={...checked,direction,variant,alternatives,architecture:design.architecture,
         warnings:Array.isArray(design.warnings)?design.warnings:[],assets:design.assets,
         ranking:design.ranking,refinement:design.refinement,usage:payload.usage};
-    }catch{result={source:'unavailable',fallbackReason:'AI pipeline failed'};}
+    }catch{result={source:'unavailable',fallbackReason:'AI pipeline failed'};if(!failureStage&&!budget)failureStage='transport';}
   }else result=await generateAiComposition(modelBrief,{request});
   if(options.signal?.aborted)return {source:'cancelled',budget,stageUsage};
-  const diagnostics={budget,stageUsage,failureCode};
+  const diagnostics={budget,stageUsage,failureCode,failureStage,failureKind:failureKind??result.failureKind};
   if (result.source === 'ai') {
     try {
       if(options.scene==='procedural'){
@@ -156,7 +160,7 @@ export async function generateAiPreview(input, options = {}) {
       const rendered=result.assets?(await import('./ai-enrichment-render.js')).renderEnrichment(base,result.composition,result.assets):base;
       return {...result,...rendered,...diagnostics,warnings:[...(result.warnings??[]),...(rendered.warnings??[])],review:reviewAiComposition(result.composition,modelBrief),project,content};
     } catch {
-      return {...diagnostics,source:'library',fallbackReason:'AI rendering failed',generated:generate(input,options)};
+      return {...diagnostics,failureStage:'rendering',source:'library',fallbackReason:'AI rendering failed',generated:generate(input,options)};
     }
   }
   return {...diagnostics,source:'library',fallbackReason:result.fallbackReason,generated:generate(input,options)};
