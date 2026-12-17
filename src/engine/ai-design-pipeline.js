@@ -11,7 +11,7 @@ export async function generateAiDesign(brief,{request,signal}={}){
   if(signal?.aborted)throw new Error('Cancelled');
   return response;
  };
- const fail=(stage,errors)=>({source:'unavailable',stage,errors,stages,composition:null});
+ const fail=(stage,errors,failureKind='stage-response')=>({source:'unavailable',stage,errors,stages,composition:null,failureKind});
  if(typeof request!=='function')return fail('creative',['AI provider unavailable']);
  const creative=await generateCreativeDirection(brief,{request:call('creative')});
  if(creative.source!=='ai')return fail('creative',creative.errors);
@@ -19,20 +19,21 @@ export async function generateAiDesign(brief,{request,signal}={}){
  const ux=await generateUxArchitecture(brief,creative.direction,{request:call('ux')});
  if(ux.source!=='ai')return fail('ux',ux.errors);
  stages.push('ux');
- let feedback='',safeCandidate=null,attempts=0;
+ let feedback='',safeCandidate=null,attempts=0,failureKind='stage-response';
  for(let attempt=0;attempt<2&&!signal?.aborted;attempt++){
   attempts=attempt+1;
-  const result=await generateAiComposition({...brief,creativeDirection:creative.direction,uxArchitecture:ux.architecture,correction:feedback},{request:call('ui')});
-  if(result.source!=='ai'){feedback=result.fallbackReason;continue;}
+  const result=await generateAiComposition({...brief,creativeDirection:creative.direction,uxArchitecture:ux.architecture,correction:feedback},{request:call('ui'),recoverSpatial:true});
+  if(result.source!=='ai'){feedback=result.fallbackReason;failureKind=result.failureKind;continue;}
   const planned=ux.architecture.sections;
   const actual=result.composition.sections;
   if(actual.length!==planned.length||planned.some((s,i)=>s.id!==actual[i].id||s.contentKeys.some(k=>!actual[i].elements.some(e=>e.contentKey===k)))){
-   feedback='Preserve planned section IDs, order and content coverage.';continue;
+   feedback='Preserve planned section IDs, order and content coverage.';failureKind='architecture-mismatch';continue;
   }
   const review = reviewAiComposition(result.composition, brief);
   const blocking = review.issues.filter(issue => ['critical','high'].includes(issue.severity));
   if (blocking.length) {
     feedback = blocking.map(issue => issue.message).join('; ');
+    failureKind='structural-review';
     continue;
   }
   const spatialIntent=assessSpatialIntent(result.composition,creative.direction.spatialIntent);
@@ -48,7 +49,7 @@ export async function generateAiDesign(brief,{request,signal}={}){
  }
  if(safeCandidate&&!signal?.aborted){
   stages.push('ui');
-  return {...safeCandidate,attempts,warnings:[SPATIAL_INTENT_WARNING]};
+  return {...safeCandidate,attempts,warnings:[...(safeCandidate.warnings??[]),SPATIAL_INTENT_WARNING]};
  }
- return fail('ui',[signal?.aborted?'Cancelled':feedback]);
+ return fail('ui',[signal?.aborted?'Cancelled':feedback],signal?.aborted?'cancelled':failureKind);
 }

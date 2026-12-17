@@ -108,7 +108,7 @@ export default {
       }, 200, origin);
     }
     if (url.pathname === '/health') {
-      return json({ ok: true, service: 'unique-design-studio-ai', capabilities:{ spatialUi:SPATIAL_UI_CAPABILITY } }, 200, origin);
+      return json({ ok: true, service: 'unique-design-studio-ai', capabilities:{ spatialUi:SPATIAL_UI_CAPABILITY,designDiagnostics:1 } }, 200, origin);
     }
     if (url.pathname === '/api/diagnostics') {
       if (request.method !== 'GET') return json({ error: 'Метод не поддерживается' }, 405, origin);
@@ -374,7 +374,7 @@ export default {
             return extractJson(modelOutput(result));
           },
         });
-        if (design.source !== 'ai') return reply({error:'AI design generation failed',stage:design.stage},502);
+        if (design.source !== 'ai') return reply({error:'AI design generation failed',stage:design.stage,failureKind:design.failureKind},502);
         return reply({design},200);
       }
 

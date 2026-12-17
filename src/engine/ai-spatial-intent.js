@@ -37,3 +37,4 @@ export function assessSpatialIntent(composition,intent){
 }
 
 export const SPATIAL_INTENT_WARNING='spatial UI intent not applied';
+export const SPATIAL_DECORATION_WARNING='invalid spatial decoration omitted';
