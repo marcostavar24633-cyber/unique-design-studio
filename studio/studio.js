@@ -5611,7 +5611,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    if(!draft || draft.projectId!==result.project.id) return;
    try {
      const rendered=renderDraft(draft,{interactive:interactiveScene.checked});
-     if(interactiveScene.checked&&!rendered.html.includes('data-uds-player')){
+     if(interactiveScene.checked&&!rendered.html.includes('data-uds-player')&&!rendered.html.includes('data-ai-transition-geometry=')){
        aiPreviewStatus.textContent='Сначала добавьте 3D-сцену или отключите интерактивное 3D.';
        return;
      }
@@ -5621,7 +5621,10 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      if(!currentDraft(draft)||dirtyCopy)return;
      let html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(draft.content.title || result.project.brand || 'Индивидуальный сайт')+'</title><meta name="description" content="'+esc(draft.content.description || result.project.description || '')+'"><style>body{margin:0}'+rendered.css+'</style></head><body>'+bodyHtml+'</body></html>';
      const offline=interactiveScene.checked&&offlineScene.checked;
-     if(offline&&hasTransitions)throw new Error('Offline transition runtime requires rebuild');
+     if(offline&&hasTransitions){
+       aiPreviewStatus.textContent='Автономный экспорт пространственных переходов пока недоступен. Отключите автономный режим для скачивания HTML.';
+       return;
+     }
      if(offline){
        html=await (await import('./offline-scene.js')).embedSceneRuntime(html);
        if(!currentDraft(draft)||dirtyCopy)return;
