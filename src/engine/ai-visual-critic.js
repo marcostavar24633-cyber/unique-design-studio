@@ -1,4 +1,20 @@
 const weights={originality:20,composition:15,business:15,typography:10,color:10,imagery:10,mobile:10,ux:5,motion:5};
+// Workers AI structured output uses the same bounds as the independent validator.
+export function visualReviewSchema(){
+ const scores=Object.fromEntries(Object.entries(weights).map(([key,max])=>[key,{
+  type:'integer',minimum:0,maximum:key==='motion'?0:max
+ }]));
+ return {
+  type:'object',additionalProperties:false,required:['scores','issues'],
+  properties:{
+   scores:{type:'object',additionalProperties:false,required:Object.keys(scores),properties:scores},
+   issues:{type:'array',maxItems:5,items:{
+    type:'object',additionalProperties:false,required:['severity','message'],
+    properties:{severity:{type:'string',enum:['critical','high','medium','low']},message:{type:'string',minLength:1,maxLength:240}}
+   }}
+  }
+ };
+}
 export function validateVisualReview(input){
  const scores={},issues=[];
  for(const [key,max] of Object.entries(weights)){
