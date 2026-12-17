@@ -28,6 +28,9 @@ jobs:
             if(runtime[name]===undefined)throw Error('Missing '+name);
           }
           JS
+      - run: npm install --no-save playwright
+      - run: npx playwright install chromium
+      - run: node --test tests/ai-transition-offline-browser.test.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: packed-three-runtime
