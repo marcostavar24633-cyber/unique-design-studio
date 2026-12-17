@@ -5728,7 +5728,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      if(controller.signal.aborted)throw new Error('cancelled');
      reportDesignUsage(preview,started);
      if(preview.source!=='ai'){
-       const failure=preview.failureCode==='call_budget_exhausted'?'Не хватило обращений для завершения макета. Предыдущий результат сохранён.':'ИИ-композиция недоступна. Основной проект не изменён.';
+       const failure=preview.failureCode==='call_budget_exhausted'?'Не хватило обращений для завершения макета. Предыдущий результат сохранён.':'ИИ-композиция недоступна. Шаблон не подставлен. Основной проект не изменён.';
        aiPreviewStatus.textContent=[failure,designFailureMessage(preview)].filter(Boolean).join(' ');
        return;
      }
@@ -5753,9 +5753,10 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
        (preview.warnings?.includes('content role repaired')?' Исправлены семантические роли элементов по исходному типу контента.':'')+
        (preview.warnings?.includes('element notation repaired')?' Исправлены обозначения элементов ответа ИИ; исходный контент сохранён.':'')+
        (preview.warnings?.includes('numeric layout repaired')?' Автоматически исправлены параметры сетки или оформления; контент и структура сохранены.':'')+
-       (aiAssetOptions[3].input.checked&&!options.length?' Получен один проверенный макет.':'')+
+       (aiAssetOptions[3].input.checked&&!options.length?' Получен один проверенный макет. Повторяющиеся варианты не добавляются.':'')+
        (preview.warnings?.some(w=>!['content role repaired','element notation repaired','numeric layout repaired'].includes(w))?' Часть дополнительных эффектов недоступна.':'');
      if(options.length){
+       aiPreviewStatus.textContent+=' Получено оригинальных макетов: '+options.length+' из 10.';
        clearTimeout(timeout);
        cancelDesign.hidden=true;
        await compareLayouts(options,true);
