@@ -23,23 +23,32 @@ test('stops on failed creative stage',async()=>{
  assert.equal(result.stage,'creative');assert.equal(calls,1);
 });
 
-test('director requests a heading and rejects incompatible media roles before rendering', async () => {
- for (const role of ['text','image']) {
+test('AI team binds the title to a heading without changing its content or spending another call', async () => {
+ for (const role of ['text','image','metric']) {
+   const broken=structuredClone(ui);
+   broken.sections[0].elements[0].role=role;
+   const strict=await generateAiComposition(brief,{request:async()=>broken});
+   if(role==='image')assert.equal(strict.source,'unavailable');
    let attempts=0;
    const result=await generateAiDesign(brief,{request:async(prompt,{stage})=>{
      if(stage==='creative') return direction;
      if(stage==='ux') return ux;
-     if(++attempts===2){
-       assert.match(prompt,role==='text'?/No page heading/:/Incompatible role for title/);
-       return ui;
-     }
-     const broken=structuredClone(ui);
-     broken.sections[0].elements[0].role=role;
-     return broken;
+     attempts++;return broken;
    }});
-   assert.equal(attempts,2);
+   assert.equal(attempts,1);
    assert.equal(result.review.score,100);
+   assert.equal(result.composition.sections[0].elements[0].role,'heading');
+   assert.ok(result.warnings.includes('content role repaired'));
  }
+});
+
+test('structural review still blocks a page without a heading when content has no canonical title',async()=>{
+ const b={content:{description:'Original text'},requiredKeys:['description']};
+ const plan={sections:[{...ux.sections[0],contentKeys:['description']}]};
+ const bad={sections:[{...ui.sections[0],elements:[{...ui.sections[0].elements[0],contentKey:'description',role:'text'}]}]};
+ let attempts=0;
+ const r=await generateAiDesign(b,{request:async(_,{stage})=>stage==='creative'?direction:stage==='ux'?plan:(attempts++,bad)});
+ assert.equal(r.source,'unavailable');assert.equal(r.failureKind,'structural-review');assert.equal(attempts,2);
 });
 
 test('only the model generation boundary can discard invalid optional spatial decoration',async()=>{
@@ -193,4 +202,26 @@ test('notation repair recognizes a unique exact value even when its spelling is 
  assert.equal(r.source,'ai');assert.equal(r.composition.sections[0].elements[0].contentKey,'title');
  assert.deepEqual(r.warnings,['element notation repaired']);
  assert.equal((await generateAiComposition(b,{request:async()=>model})).source,'unavailable');
+});
+
+test('typed role recovery preserves explicit canonical content keys, geometry and native links',async()=>{
+ const b={content:{title:'Offer',description:'Original work',cta:{role:'action',label:'Explore'},hero:{role:'image',alt:'Product'},features:['a','b'],metric:99},requiredKeys:['title','description','cta','hero','features','metric']};
+ const roles=['text','action','heading','text','image','metric'];
+ const keys=b.requiredKeys;
+ const model={sections:[{id:'intro',purpose:'Offer',elements:keys.map((contentKey,i)=>({role:roles[i],contentKey,column:1,span:12,row:i+1,mobileOrder:i+1,...(i===0?{style:{spatial:{type:'extrusion',depth:5}}}:i===2?{style:{spatial:{type:'surface',depth:4,tiltX:3}}}:{})}))}]};
+ const before=structuredClone(model);
+ const strict=await generateAiComposition(b,{request:async()=>model});
+ assert.equal(strict.source,'unavailable');
+ assert.equal(strict.failureKind,'invalid-layout'); // Under incorrect roles, optional spatial properties are also invalid.
+ const repaired=await generateAiComposition(b,{request:async()=>model,recoverContract:true,recoverSpatial:true,recoverLayout:true});
+ assert.equal(repaired.source,'ai');
+ assert.deepEqual(repaired.warnings,['content role repaired']);
+ assert.deepEqual(repaired.composition.sections[0].elements.map(e=>[e.role,e.contentKey,e.row]),[
+  ['heading','title',1],['text','description',2],['action','cta',3],['image','hero',4],['list','features',5],['metric','metric',6]
+ ]);
+ assert.deepEqual(repaired.spatialUi,{surfaces:1,extrusions:1,contours:0});
+ assert.deepEqual(model,before);
+ const plain=structuredClone(model);for(const e of plain.sections[0].elements)delete e.style;
+ const incompatible=await generateAiComposition(b,{request:async()=>plain});
+ assert.equal(incompatible.failureKind,'content-mismatch');assert.deepEqual(incompatible.failureDetails,['element-role']);
 });
