@@ -1,3 +1,5 @@
+import {generateAiPreview,generate} from '../../src/engine/index.js';
+import {examples} from '../helpers.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {generateAiDesign} from '../../src/engine/ai-design-pipeline.js';
@@ -44,6 +46,14 @@ assert.ok(recovered.warnings.includes('content role repaired'));
 assert.deepEqual(recovered.spatialUi,generated.spatialUi);
 const repaired=renderAiComposition(recovered.composition,content);
 const repairedDoc='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+repaired.css+'</style>'+repaired.html;
+const project={title:'Light',description:'Table light',brand:'Form',cta:'Catalog',ctaUrl:'#catalog',
+ images:{hero:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}};
+const depth=await generateAiPreview(project,{request:async()=>({sections:[{
+ id:'hero',purpose:'Light',style:{background:'#17221c',foreground:'#e8ffca'},elements:
+ ['title','description','cta','hero'].map((contentKey,i)=>({contentKey,role:['heading','text','action','image'][i],column:1,row:i+1,span:12,mobileOrder:i+1}))
+}]})});
+assert.equal(depth.source,'ai');
+const classic=generate(examples.find(e=>e.id==='hair')).html;
 const browser=await chromium.launch({headless:true});
 try{
  for(const width of [1280,390,320]){
@@ -93,6 +103,28 @@ try{
   assert.notEqual(await link.evaluate(el=>getComputedStyle(el).boxShadow),'none');
   assert.equal(await link.getAttribute('href'),'#ai-details');
   assert.deepEqual(errors,[]);
+  await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+depth.css+'</style>'+depth.html);
+  const photo=page.locator('[data-ai-spatial-role="image"]');
+  const action=page.getByRole('link',{name:'Catalog'});
+  for(const block of [photo,action])assert.notEqual(await block.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  assert.equal(await action.evaluate(el=>getComputedStyle(el).color),'rgb(23, 34, 28)');
+  assert.equal(await action.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(232, 255, 202)');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
+  if(width===1280){
+   await photo.hover();
+   assert.equal(await photo.evaluate(el=>getComputedStyle(el).transform),'none');
+   await page.emulateMedia({reducedMotion:'no-preference'});
+   await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-ai-spatial-role="image"]')).transform!=='none');
+  }
+  await page.emulateMedia({forcedColors:'active'});
+  for(const block of [photo,action])assert.equal(await block.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  await page.emulateMedia({forcedColors:'none',reducedMotion:'reduce'});
+  await page.route('https://**/*',route=>route.abort());
+  await page.setContent(classic,{waitUntil:'domcontentloaded'});
+  for(const selector of ['.ds-button','.items>.item']){
+   const css=await page.locator(selector).first().evaluate(el=>getComputedStyle(el).boxShadow);
+   assert.notEqual(css,'none',selector+' needs default depth');
+  }
   await page.close();
  }
  console.log('Spatial UI: AI design pipeline, desktop/mobile layout, semantic link, reduced motion and forced colors.');
