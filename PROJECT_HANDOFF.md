@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-17T04:13:27.145Z
+Время обновления: 2026-12-17T07:58:00.775Z
 Ветка: main
-Последний commit: 678812a4216f714dc9e761f82284197cf1b99de5
-Дата коммита: 2026-12-17T08:13:05+04:00
-Сообщение: AI Spatial UI: original faceted contours with contrast-safe projection (#454)
+Последний commit: 37fe74827422a4749dbde74eb42d43f3c843ec22
+Дата коммита: 2026-12-17T11:57:47+04:00
+Сообщение: AI Spatial UI: export original contours as physical 3D scene projects (#455)
 
 Последние коммиты:
+- 37fe748 · 2026-12-17 · AI Spatial UI: export original contours as physical 3D scene projects (#455)
+- abe9b91 · 2026-12-17 · docs: refresh project handoff
 - 678812a · 2026-12-17 · AI Spatial UI: original faceted contours with contrast-safe projection (#454)
 - 06878e5 · 2026-12-17 · docs: refresh project handoff
 - d3299e6 · 2026-12-17 · AI Spatial UI Engine: procedural relief, surfaces and interactive actions (#453)
 - 2003ba3 · 2026-12-17 · docs: refresh project handoff
 - 978ade4 · 2026-12-17 · AI First: place generated 3D scenes in semantically suitable sections (#452)
 - 9837e91 · 2026-12-17 · docs: refresh project handoff
-- 9df41e2 · 2026-12-17 · Integrate 3D UTF-8 project limits and robust autosave (#449)
-- 8d9f613 · 2026-12-17 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
