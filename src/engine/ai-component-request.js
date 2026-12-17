@@ -9,7 +9,7 @@ export async function requestComponentVariants(input, {sectionId, elementIndex, 
   if(typeof request!=='function') return empty('provider-unavailable');
   if(signal?.aborted) return empty('cancelled');
   const prompt=[
-    'Return JSON only: {"styles":[{}, {}, {}]}. Propose three distinct styles for the selected element.',
+    'Return JSON only: {"styles":[...]}. Propose ten distinct styles for the selected element.',
     'Change style only. No HTML, CSS, URLs, content, or layout changes.',
     'Allowed integer fields: fontSize 12–112, mobileFontSize 12–64, fontWeight 100–900, lineHeight 100–200, letterSpacing -4–12, imageRadius 0–48, focalX/focalY 0–100.',
     'Allowed align: start/center/end. Image ratio: 1/1,4/3,3/4,16/9,9/16,3/2. Image fit: cover/contain. Keep mobile body and action text at least 16px.',
@@ -20,7 +20,7 @@ export async function requestComponentVariants(input, {sectionId, elementIndex, 
   try {
     const response=await request(prompt,{signal});
     if(signal?.aborted) return empty('cancelled');
-    if(typeof response==='string' && response.length>32000) return empty('response-too-large');
+    if(typeof response==='string' && response.length>64000) return empty('response-too-large');
     const parsed=typeof response==='string'?JSON.parse(response):response;
     const variants=componentVariants(base.composition,sectionId,elementIndex,parsed?.styles);
     return variants.length?{source:'ai',variants,reason:null}:empty('no-valid-variants');
