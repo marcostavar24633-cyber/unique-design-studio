@@ -177,8 +177,8 @@ export function rankDesignVariants(input, options = {}) {
   const normalized = normalizeProject(input);
   const source = settings.diverse && normalized !== input ? input : exportProject(normalized);
   const baseVariant = Number(source?.designVariant);
-  const start = Number.isFinite(baseVariant) ? Math.max(0, Math.min(settings.diverse ? 1000000 : 999996, Math.trunc(baseVariant))) : 0;
-  const count = Number.isInteger(settings.count) ? Math.max(1, Math.min(5, settings.count)) : 3;
+  const start = Number.isFinite(baseVariant) ? Math.max(0, Math.min(settings.diverse ? 1000000 : 999991, Math.trunc(baseVariant))) : 0;
+  const count = Number.isInteger(settings.count) ? Math.max(1, Math.min(10, settings.count)) : 3;
   const variants = [];
   let ids = Array.from({length:count}, (_, index) => start + index);
   if (settings.diverse) {
