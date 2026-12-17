@@ -8,6 +8,7 @@ import { demoFields } from './demo-fields.js';
 import { compareDirections } from './ai-ranking.js';
 import { directions } from './ai-directions.js';
 import { changeContent, createDraftHistory } from './ai-draft.js';
+import { createSpatialControls } from './ai-spatial-controls.js';
 import { selectProjects, previewDocument } from './project-library.js';
 import { setupWorkspace } from './workspace.js';
 // Веб-студия: редактор проекта, живой предпросмотр, концепция, проверка и реестр проектов.
@@ -5009,6 +5010,8 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  const aiElementSelect=document.createElement('select');
  aiElementSelect.setAttribute('aria-label','Элемент ИИ-секции');
  aiEditPanel.append(aiElementSelect);
+ const aiSectionSpatial=createSpatialControls(document,{scope:'section',onApply:spatial=>applyAiEdit({type:'section-style',sectionId:aiSectionSelect.value,style:{spatial}})});
+ const aiElementSpatial=createSpatialControls(document,{scope:'element',onApply:spatial=>applyAiEdit({type:'element-style',sectionId:aiSectionSelect.value,elementIndex:Number(aiElementSelect.value),style:{spatial}})});
  const aiTypeFields={};
  for(const [key,label,min,max] of [['fontSize','Шрифт ПК',12,112],['mobileFontSize','Шрифт телефона',12,64],['fontWeight','Насыщенность',100,900]]) {
    const field=document.createElement('label');
@@ -5035,6 +5038,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  function syncAiElementFields(){
    const element=selectedElement();
    fillCopy(element);
+   aiElementSpatial.sync(element?.role,element?.style?.spatial);
    for(const [key,input] of Object.entries(aiTypeFields)) input.value=element?.style?.[key]??'';
    for(const [key,input] of Object.entries(aiPlacementFields)) input.value=element?.[key]??'';
  }
@@ -5062,6 +5066,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiEditPanel.append(aiApplyType);
  function syncAiStyleFields(){
    const style=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.style || {};
+   aiSectionSpatial.sync('section',style.spatial);
    for(const [key,value] of Object.entries({background:'#ffffff',foreground:'#111111',gap:24,padding:48})) aiStyleFields[key].value=style[key]??value;
  }
  aiSectionSelect.addEventListener('change',()=>changeSelection(aiSectionSelect,()=>{syncAiStyleFields();refreshAiElements();}));
@@ -5419,9 +5424,9 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    group.append(action);
    return group;
  }
- groupControls('Оформление секции',aiStyleFields,aiApplyStyle);
+ groupControls('Оформление секции',aiStyleFields,aiApplyStyle).after(aiSectionSpatial.element);
  const placement = groupControls('Положение в сетке',aiPlacementFields,aiApplyPlacement);
- placement.before(groupControls('Типографика',aiTypeFields,aiApplyType));
+ placement.before(groupControls('Типографика',aiTypeFields,aiApplyType),aiElementSpatial.element);
  aiExportDraft.addEventListener('click',async()=>{
    if (dirtyCopy && !applyContent()) return;
    const draft=aiDraft;
