@@ -35,3 +35,23 @@ test('standard/local and AI text generation retain spatial choice through export
   }
  }
 });
+
+test('AI composition uses selected depth without overwriting authored geometry',async()=>{
+ const {completeDepth}=await import('../src/engine/ai-spatial-depth.js');
+ const element=(role,contentKey,row,style)=>({role,contentKey,column:1,span:12,row,mobileOrder:row,...(style?{style}:{})});
+ const design={composition:{sections:[{id:'intro',purpose:'Offer',style:{background:'#112233',foreground:'#ffffff',radius:48},elements:[
+  element('heading','title',1),element('action','cta',2),
+  element('image','photo',3,{spatial:{type:'surface',depth:2,radius:12}})
+ ]}]}};
+ const original=JSON.stringify(design);
+ assert.equal(completeDepth(design,'off'),design);
+ const soft=completeDepth(design,'soft').composition.sections[0];
+ const deep=completeDepth(design,'cinematic').composition.sections[0];
+ assert.equal(deep.style.spatial.type,'surface');
+ assert.equal(deep.style.spatial.radius,32);
+ assert.equal(deep.elements[0].style.spatial.type,'extrusion');
+ assert.ok(deep.elements[0].style.spatial.depth>soft.elements[0].style.spatial.depth);
+ assert.ok(deep.elements[1].style.spatial.depth>soft.elements[1].style.spatial.depth);
+ assert.equal(deep.elements[2].style.spatial.depth,2);
+ assert.equal(JSON.stringify(design),original);
+});
