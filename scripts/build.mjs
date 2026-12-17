@@ -12,6 +12,16 @@ const dist = root + 'dist/';
 rmSync(dist, { recursive: true, force: true });
 for (const dir of ['studio', 'src', 'design-system']) cpSync(root + dir, dist + dir, { recursive: true });
 writePwaIcons(dist + 'studio/');
+// A single published scene document carries its own stylesheet. A partial HTTP
+// cache or failed CSS request must not leave the editor as unstyled controls.
+// Keep the standalone CSS source as the only editable style definition.
+const sceneHtmlPath = dist + 'studio/scene-editor.html';
+const sceneHtml = readFileSync(sceneHtmlPath, 'utf8');
+const sceneStyle = readFileSync(dist + 'studio/scene-editor.css', 'utf8');
+const sceneStyleLink = '<link rel="stylesheet" href="scene-editor.css">';
+if (!sceneHtml.includes(sceneStyleLink) || /<\/style/i.test(sceneStyle)) throw new Error('Invalid scene editor stylesheet source');
+writeFileSync(sceneHtmlPath, sceneHtml.replace(sceneStyleLink, () => '<style id="scene-editor-style">'+sceneStyle+'</style>'));
+
 const staticFiles = [];
 function collectStatic(dir, prefix) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

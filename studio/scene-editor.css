@@ -12,3 +12,9 @@
 #scene-variants svg{display:block;width:100%;margin-bottom:4px;border-radius:5px}
 #scene-variants button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 #apply-scene{background:var(--accent);color:#0d1416}
+
+/* Startup and update messages stay readable even if the editor module fails. */
+.scene-notice{margin:12px 16px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);overflow-wrap:anywhere}
+.scene-notice a{display:inline-block;margin:4px 0;padding:8px 10px;color:#a5f2de;min-height:44px}
+.scene-notice[data-state="error"]{border-color:#e4a96b}
+.scene-notice[hidden],.scene-notice [hidden]{display:none}
