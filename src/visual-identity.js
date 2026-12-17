@@ -72,6 +72,15 @@ const SHAPES = [
   { id:"brutal", radius:{ small:"0px", medium:"0px", large:"0px", pill:"0px" }, button:"block", card:"hard-frame", line:"heavy" }
 ];
 
+// Additional explicit presets preserve the legacy automatic selection pool.
+SHAPES.push(
+  {id:"micro-radius",radius:{small:"2px",medium:"4px",large:"6px",pill:"2px"},button:"precision-rectangle",card:"outlined-panel",line:"technical"},
+  {id:"classic",radius:{small:"6px",medium:"12px",large:"16px",pill:"12px"},button:"rounded-rectangle",card:"soft-edge",line:"subtle"},
+  {id:"pill-soft",radius:{small:"16px",medium:"32px",large:"48px",pill:"999px"},button:"capsule",card:"organic-soft",line:"none"},
+  {id:"gallery-frame",radius:{small:"0px",medium:"4px",large:"8px",pill:"0px"},button:"square",card:"ruled-panel",line:"strong"},
+  {id:"sculptural",radius:{small:"20px",medium:"36px",large:"56px",pill:"999px"},button:"capsule",card:"organic-soft",line:"subtle"}
+);
+
 const LAYOUTS = {
   "product-first": { grid:"12-column-product", density:"balanced", hero:"product-stage", imageRatio:"4:5", cardLayout:"comparison-cards", alignment:"left" },
   catalog: { grid:"12-column-catalog", density:"dense", hero:"category-led", imageRatio:"1:1", cardLayout:"catalog-grid", alignment:"left" },
@@ -134,7 +143,7 @@ export function createVisualIdentity(input = {}) {
   const typography = choose(typographyOptions, seed + "|type");
   const shape = input.shapeId
     ? SHAPES.find(item => item.id === input.shapeId)
-    : choose(SHAPES.filter(item => archetype === "brutalist" ? item.id === "brutal" || item.id === "hard-editorial" : item.id !== "brutal"), seed + "|shape");
+    : choose(SHAPES.slice(0,5).filter(item => archetype === "brutalist" ? item.id === "brutal" || item.id === "hard-editorial" : item.id !== "brutal"), seed + "|shape");
   if (!shape) throw new TypeError("Unknown shapeId");
 
   const layout = { ...(LAYOUTS[archetype] ?? LAYOUTS.minimal) };
