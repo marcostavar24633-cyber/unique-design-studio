@@ -151,6 +151,10 @@ export async function generateAiPreview(input, options = {}) {
   const diagnostics={budget,stageUsage,failureCode,failureStage,failureKind:failureKind??result.failureKind,failureDetails:failureDetails.length?failureDetails:sanitizeLayoutIssues(result.failureDetails)};
   if (result.source === 'ai') {
     try {
+      const {completeDepth}=await import('./ai-spatial-depth.js');
+      const finish=design=>completeDepth(design,options.spatialDepth??(project.passthrough.surfaceDepth!=='off'));
+      result=finish(result);
+      if(result.alternatives)result.alternatives=result.alternatives.map(finish);
       if(options.scene==='procedural'){
         const {generateProceduralScene}=await import('./procedural-scene.js');
         const text=options.sceneBrief?.trim()||[project.title,project.visualDirection].filter(Boolean).join(', ')||project.brand;

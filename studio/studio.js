@@ -777,6 +777,7 @@ const GROUPS = [
     ['@revealEffect', 'Появление блоков', 'revealEffect', '25 вариантов: выезд с краёв, масштаб, размытие, шторка, поворот и объёмный вход. Ручной выбор включает появление. При «уменьшить движение» контент виден сразу'],
     ['revealSpeed', 'Скорость появления блоков', 'motionSpeed', '50% — медленно и плавно, 100% — стандартная скорость, 200% — быстро. Учитывается системная настройка уменьшения движения.'],
     ['textRevealSpeed', 'Скорость появления текста', 'motionSpeed', 'Отдельная скорость для анимированных заголовков. 50% — медленно, 100% — стандартно, 200% — быстро.'],
+    ['@surfaceDepth', 'Объём кнопок и карточек', 'surfaceDepth', 'Для сайта и новых ИИ-композиций. Индивидуальное оформление элементов сохраняется.'],
     ['@buttonStyle', 'Стиль кнопок', 'buttonStyle', '15 стилей: капсула, градиент, свечение, объём, выезжающая заливка, стрелка, стекло, неон и другие. Цвета — из палитры, контраст сохраняется'],
     ['@typeStyle', 'Стиль типографики', 'typeStyle', '15 стилей оформления заголовков поверх выбранных шрифтов: плотный, воздушный, прописные с разрядкой, курсив, крупный, капитель, маркер, нумерация и другие. Цвета не меняются'],
     ['@sectionLayout', 'Раскладка секций', 'sectionLayout', '15 раскладок: журнальная, смещённая, рамки, центр, липкий заголовок, чередование сторон, полосы, колонки, панели, рельс, узкая, широкая, номер секции, карточки-секции'],
@@ -958,7 +959,7 @@ function writeCrop(role, index, viewport, axis, value) {
 
 const VISUAL_PREVIEW_CONTROLS = new Set([
   'stylePreset', 'arch', 'navStyle', 'palette', 'imageMask', 'visualIdentityPalette', 'visualIdentityShape',
-  'cinematicLayers', 'sectionLayout', 'buttonStyle', 'cardEffect', 'heroEffect', 'motionStyle', 'effectMode',
+  'cinematicLayers', 'sectionLayout', 'surfaceDepth', 'buttonStyle', 'cardEffect', 'heroEffect', 'motionStyle', 'effectMode',
   'artDirectionPreset', 'graphicDirection', 'textEffect', 'fontPair', 'typeStyle', 'revealEffect', 'mechanic',
 ]);
 let visualPreviewFrame = null;
@@ -1218,6 +1219,7 @@ function buildForm() {
     else if (type === 'layout') control = layoutControl(id);
     else if (type === 'revealEffect') control = `<select id="${id}" data-special="revealEffect"${d}><option value="">Авто — по плану движения</option>${Object.entries(REVEALS).map(([k, v]) => `<option value="${k}"${state.raw.revealEffect === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
     else if (type === 'motionSpeed') { const value = Math.min(200, Math.max(50, Number(state.raw[path]) || 100)); control = `<label for="${id}">Скорость: <output id="${id}-out">${value}%</output></label><input id="${id}" type="range" min="50" max="200" step="10" value="${value}" data-special="${path}">`; }
+    else if (type === 'surfaceDepth') control = `<select id="${id}" data-special="surfaceDepth"${d}><option value="">3D — по умолчанию</option><option value="off"${state.raw.surfaceDepth==='off'?' selected':''}>Без дополнительного объёма</option></select>`;
     else if (type === 'buttonStyle') control = `<select id="${id}" data-special="buttonStyle"${d}><option value="">Авто — по архитектуре и классу</option>${Object.entries(BUTTONS).map(([k, v]) => `<option value="${k}"${state.raw.buttonStyle === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
     else if (type === 'cinematicLayers') control = `<select id="${id}" data-special="cinematicLayers"${d}><option value="">Авто — по направлению графики</option>${Object.entries(CINEMATIC_PRESETS).map(([k, v]) => `<option value="${k}"${state.raw.cinematicLayers === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select>`;
     else if (type === 'graphicDirection') control = `<select id="${id}" data-special="graphicDirection"${d}><option value="">Авто</option>${Object.entries(GRAPHIC_DIRECTIONS).map(([k, v]) => `<option value="${k}"${state.raw.graphicDirection === k ? ' selected' : ''}>${esc(v.ru)}</option>`).join('')}</select>`;
@@ -2986,7 +2988,7 @@ $('#form').addEventListener('input', e => {
       if (!state.raw.heroEffect) state.raw.heroEffect = 'none';
     }
   }
-  else if (['revealEffect', 'revealSpeed', 'textRevealSpeed', 'buttonStyle', 'cardEffect', 'heroEffect', 'motionStyle', 'artDirectionPreset', 'typeStyle', 'sectionLayout', 'textAnimation', 'buttonAnimation'].includes(t.dataset.special)) { const key = t.dataset.special; if (t.value) state.raw[key] = t.value; else delete state.raw[key]; if ((key === 'cardEffect' || key === 'heroEffect') && t.value) state.raw.effectMode = 'mixed'; const output = $('#form').querySelector(`#f-${key}-out`); if (output) output.value = t.value + '%'; }
+  else if (['surfaceDepth', 'revealEffect', 'revealSpeed', 'textRevealSpeed', 'buttonStyle', 'cardEffect', 'heroEffect', 'motionStyle', 'artDirectionPreset', 'typeStyle', 'sectionLayout', 'textAnimation', 'buttonAnimation'].includes(t.dataset.special)) { const key = t.dataset.special; if (t.value) state.raw[key] = t.value; else delete state.raw[key]; if ((key === 'cardEffect' || key === 'heroEffect') && t.value) state.raw.effectMode = 'mixed'; const output = $('#form').querySelector(`#f-${key}-out`); if (output) output.value = t.value + '%'; }
   else if (t.dataset.special === 'cinematicLayers') { if (t.value) state.raw.cinematicLayers = t.value; else delete state.raw.cinematicLayers; }
   else if (t.dataset.special === 'graphicDirection') { if (t.value) state.raw.graphicDirection = t.value; else delete state.raw.graphicDirection; }
   else if (t.dataset.special === 'textEffect' || t.dataset.special === 'fontPair') { const key = t.dataset.special; if (t.value) state.raw[key] = t.value; else delete state.raw[key]; if (key === 'fontPair' && t.value) state.raw.fonts = 'web'; }
