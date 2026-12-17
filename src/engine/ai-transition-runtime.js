@@ -1,0 +1,52 @@
+import {createTransitionSurface} from './ai-transition-three.js';
+
+// Explicit mounting by the host; CSS gradients remain visible on failure.
+export function mountTransition(THREE,element){
+  let renderer,surface,observer,scene,light;
+  const canvasCleanup=()=>{
+    observer?.disconnect();
+    surface?.geometry.dispose();
+    surface?.material.dispose();
+    renderer?.domElement.remove();
+    renderer?.dispose();
+  };
+  try{
+    if(!element||element.ownerDocument.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
+    const settings=JSON.parse(element.dataset.aiTransitionGeometry);
+    const from=element.dataset.aiTransitionFrom,to=element.dataset.aiTransitionTo;
+    const angle=Number(element.dataset.aiTransitionLight)*Math.PI/180;
+    scene=new THREE.Scene();
+    const camera=new THREE.OrthographicCamera(-1,1,1,-1,0.1,20);
+    camera.position.set(0,0,5);
+    scene.add(new THREE.AmbientLight(0xffffff,1.5));
+    light=new THREE.DirectionalLight(0xffffff,1.2);
+    light.position.set(Math.sin(angle)*3,Math.cos(angle)*3,4);
+    scene.add(light);
+    renderer=new THREE.WebGLRenderer({alpha:true,antialias:true});
+    renderer.setPixelRatio(Math.min(element.ownerDocument.defaultView.devicePixelRatio||1,1.5));
+    const canvas=renderer.domElement;
+    canvas.style.cssText='display:block;width:100%;height:100%;pointer-events:none;mask-image:linear-gradient(to bottom,transparent,#000 24%,#000 76%,transparent)';
+    canvas.setAttribute('aria-hidden','true');
+    let mobile;
+    const draw=()=>{
+      try{
+        const w=element.clientWidth,h=element.clientHeight;
+        if(!w||!h)return;
+        const next=w<=700;
+        if(!surface||mobile!==next){
+          const replacement=createTransitionSurface(THREE,settings,{mobile:next,from,to});
+          if(!replacement){canvasCleanup();return;}
+          if(surface){scene.remove(surface);surface.geometry.dispose();surface.material.dispose();}
+          surface=replacement;mobile=next;scene.add(surface);
+        }
+        renderer.setSize(w,h,false);
+        renderer.render(scene,camera);
+      }catch{canvasCleanup();}
+    };
+    element.append(canvas);
+    observer=new ResizeObserver(draw);
+    observer.observe(element);
+    draw();
+    return canvasCleanup;
+  }catch{canvasCleanup();return null;}
+}
