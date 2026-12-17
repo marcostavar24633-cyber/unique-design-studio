@@ -54,7 +54,8 @@ export function renderAiComposition(input, content) {
       horizon:'radial-gradient(ellipse at 50% 50%,#ffffff'+light+',transparent 65%),'+linear(180),
       immersion:'linear-gradient(180deg,'+base+',color-mix(in srgb,'+base+' '+(100-Math.round(t.depth/2))+'%,#000000 '+Math.round(t.depth/2)+'%),'+target+')'
     }[t.kind]:'';
-    const transitionHtml=transition?'<div class="ai-transition" aria-hidden="true" style="--ai-transition-height:'+t.height+'px;--ai-transition-mobile:'+t.mobileHeight+'px;background:'+esc('linear-gradient(to bottom,'+base+' 0%,transparent 24%,transparent 76%,'+target+' 100%),'+transition)+'"></div>':'';
+    const geometryAttributes=t?.geometry?' data-ai-transition-geometry="'+esc(JSON.stringify(t.geometry))+'" data-ai-transition-from="'+esc(base)+'" data-ai-transition-to="'+esc(target)+'" data-ai-transition-light="'+(globalLight??t.angle)+'"':'';
+    const transitionHtml=transition?'<div class="ai-transition" aria-hidden="true"'+geometryAttributes+' style="--ai-transition-height:'+t.height+'px;--ai-transition-mobile:'+t.mobileHeight+'px;background:'+esc('linear-gradient(to bottom,'+base+' 0%,transparent 24%,transparent 76%,'+target+' 100%),'+transition)+'"></div>':'';
     const edge=s.edge;
     const nextBackground=result.composition.sections[index+1]?.style.background||'#ffffff';
     const edgeStyle=edge&&!s.spatial&&!transition?'--ai-edge-height:'+Math.max(...edge)+'px;--ai-edge-shape:polygon(0 0,100% 0,'+edge.map((n,i)=>[100*i/(edge.length-1),n]).reverse().map(([x,y])=>x+'% '+y+'px').join(',')+');--ai-edge-color:'+palette.background+';--ai-edge-next:'+nextBackground:'';
