@@ -50,3 +50,24 @@ export function mountTransition(THREE,element){
     return canvasCleanup;
   }catch{canvasCleanup();return null;}
 }
+
+/** Mount only visible transitions, release GPU resources when they leave the viewport. */
+export function mountPageTransitions(THREE,root=document){
+  const nodes=Array.from(root.querySelectorAll('[data-ai-transition-geometry]'));
+  const active=new Map();
+  const start=node=>{
+    if(active.has(node))return;
+    const cleanup=mountTransition(THREE,node);
+    if(cleanup)active.set(node,cleanup);
+  };
+  const stop=node=>{active.get(node)?.();active.delete(node);};
+  const Observer=root.ownerDocument?.defaultView?.IntersectionObserver??root.defaultView?.IntersectionObserver;
+  let observer;
+  if(Observer){
+    observer=new Observer(entries=>{
+      for(const entry of entries)if(entry.isIntersecting)start(entry.target);else stop(entry.target);
+    },{rootMargin:'150px'});
+    nodes.forEach(node=>observer.observe(node));
+  }else nodes.slice(0,2).forEach(start);
+  return ()=>{observer?.disconnect();for(const node of active.keys())stop(node);};
+}
