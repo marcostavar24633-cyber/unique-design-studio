@@ -338,6 +338,22 @@ export default {
       return json({ error: 'Некорректный JSON' }, 400, origin);
     }
 
+    if(input?.task==='ai-component-variants'){
+      if(typeof input.prompt!=='string'||!input.prompt.trim()||input.prompt.length>6000)return json({error:'Invalid component prompt'},400,origin);
+      const budget=designBudget(1,request.signal);
+      try {
+        const {result}=await runTextModel(env,MODEL,{
+          messages:[{role:'system',content:'Return only JSON with a styles array of at most ten numeric component style objects. Never return HTML, CSS or scripts.'},{role:'user',content:input.prompt}],
+          max_tokens:4000,temperature:0.6,...NO_THINKING
+        },budget.forStage('component'));
+        const parsed=extractJson(modelOutput(result));
+        if(!Array.isArray(parsed?.styles))return json({error:'Invalid component response'},502,origin);
+        return json({styles:parsed.styles.slice(0,10),budget:budget.snapshot(),stageUsage:budget.usage},200,origin);
+      } catch {
+        return json({error:'Component generation unavailable',budget:budget.snapshot()},502,origin);
+      }
+    }
+
     if (input?.task === 'ai-design-pipeline' || input?.task === 'ai-composition') {
       const pipeline = input.task === 'ai-design-pipeline';
       const brief = input.brief;
@@ -350,7 +366,7 @@ export default {
       }
 
       // Up to three variants with two UI attempts, two refinements and three assets.
-      const ceiling = pipeline ? 3 * 4 + 2 + 3 : 2;
+      const ceiling = pipeline ? 10 * 4 + 2 + 3 : 2;
       const { maxCalls = ceiling } = input;
       if (!Number.isInteger(maxCalls) || maxCalls < 0 || maxCalls > ceiling) {
         return json({error:'Invalid maxCalls', maxAllowed:ceiling},400,origin);
@@ -379,7 +395,7 @@ export default {
       if (pipeline) {
         const design = await generateEnrichedDesign(brief, {
           svg:input.svg === true, motion:input.motion === true, scene:input.scene === true,
-          variants:input.compare === true ? 2 : 1, refine:input.refine === true, signal,
+          variants:input.compare === true ? 10 : 1, refine:input.refine === true, signal,
           request: async (prompt, { stage }) => {
             const { result } = await call(prompt, stage, 0.5);
             return extractJson(modelOutput(result));

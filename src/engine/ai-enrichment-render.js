@@ -51,7 +51,7 @@ export function renderEnrichment(rendered,composition,assets={},{interactive=fal
      const placed=insertSceneSection(html,placement,markup);
      if(placed===null)throw new Error('Spatial target missing');
      html=placed;
-     css+='.ai-spatial{min-width:0;width:100%;grid-column:var(--scene-col)/span var(--scene-span);grid-row:var(--scene-row);align-self:center;overflow-wrap:anywhere}.ai-spatial [data-uds-player]{max-width:100%}@media(max-width:700px){.ai-spatial{order:var(--scene-mobile)}}';
+     css+='.ai-spatial{min-width:0;width:100%;grid-column:var(--scene-col)/span var(--scene-span);grid-row:var(--scene-row);align-self:center;overflow-wrap:anywhere}.ai-spatial [data-uds-player]{max-width:100%}@media(max-width:700px){.ai-spatial{grid-column:1/-1;grid-row:auto;order:var(--scene-mobile)}}';
     }else{
      // Unstructured/standalone callers keep the existing appendix behavior.
      html=html.replace('</main>',()=>markup+'</main>');

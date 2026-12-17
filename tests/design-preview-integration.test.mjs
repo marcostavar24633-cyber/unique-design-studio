@@ -56,7 +56,7 @@ test('a server limit retains accounting and never sends another request',async()
   assert.equal(result.failureCode,'call_budget_exhausted');
   assert.equal(result.stageUsage.length,1);
   assert.equal(result.budget.blocked,true);
-  assert.equal(result.source,'library');
+  assert.equal(result.source,'unavailable');
 });
 
 test('studio pipeline builds local scene without sharing its brief or spending a fourth AI call',async()=>{

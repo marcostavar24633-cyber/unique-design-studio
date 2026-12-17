@@ -25,6 +25,8 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      - run: npm install --prefix /tmp/uds-runtime three@0.180.0 esbuild@0.25.12
+      - run: node scripts/pack-scene-runtime.mjs /tmp/uds-runtime
       - run: npm run build
       - uses: actions/configure-pages@v6
       - id: artifact-name

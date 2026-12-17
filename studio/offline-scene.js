@@ -7,6 +7,15 @@ export async function embedSceneRuntime(html){
  const bytes=Uint8Array.from(atob(payload),c=>c.charCodeAt(0));
  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
  const module=new Blob([await new Response(stream).arrayBuffer()],{type:'text/javascript'});
+ if(html.includes('data-uds-transition-player')){
+  const probe=URL.createObjectURL(module);
+  try{
+   const runtime=await import(probe);
+   for(const name of ['AmbientLight','OrthographicCamera','MeshStandardMaterial','DoubleSide']){
+    if(runtime[name]===undefined)throw new Error('Offline transition runtime requires rebuild');
+   }
+  }finally{URL.revokeObjectURL(probe);}
+ }
  const url=await new Promise((resolve,reject)=>{
   const reader=new FileReader();
   reader.onload=()=>resolve(reader.result);

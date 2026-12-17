@@ -1157,7 +1157,7 @@ function buildForm() {
   const p = normalizeProject(state.raw);
   const effectMode = state.raw.effectMode || (state.raw.cardEffect || state.raw.heroEffect ? 'mixed' : 'auto');
   const autoEffectsAvailable = effectMode === 'auto' || (effectMode === 'mixed' && (!state.raw.cardEffect || !state.raw.heroEffect));
-  const quickActions = `<section class="editor-quick-actions" aria-label="Быстрые действия"><strong>Быстрые действия</strong><small>Дополняются только пустые поля по нише. Контакты, тарифы, калькулятор и фото «До и после» задаются вручную.</small><button type="button" data-demo-fill title="Сохранит заполненные поля и фотографии">Дополнить пустые поля примерами</button>${state.raw.demoContent ? '<button type="button" data-demo-ack>Я заменил примеры на проверенные данные</button>' : ''}<button type="button" data-compare-design>Сравнить 3 варианта</button><button type="button" data-refresh-design>Новый вариант дизайна</button><button type="button" data-refresh-effects${autoEffectsAvailable ? '' : ' disabled'} title="${autoEffectsAvailable ? 'Обновить автоматически подобранные эффекты' : 'Переключите режим эффектов на «Авто» или «Смешанный»'}">Новый вариант эффектов</button></section>`;
+  const quickActions = `<section class="editor-quick-actions" aria-label="Быстрые действия"><strong>Быстрые действия</strong><small>Дополняются только пустые поля по нише. Контакты, тарифы, калькулятор и фото «До и после» задаются вручную.</small><button type="button" data-demo-fill title="Сохранит заполненные поля и фотографии">Дополнить пустые поля примерами</button>${state.raw.demoContent ? '<button type="button" data-demo-ack>Я заменил примеры на проверенные данные</button>' : ''}<button type="button" data-compare-design>Сравнить 10 вариантов</button><button type="button" data-refresh-design>Новый вариант дизайна</button><button type="button" data-refresh-effects${autoEffectsAvailable ? '' : ' disabled'} title="${autoEffectsAvailable ? 'Обновить автоматически подобранные эффекты' : 'Переключите режим эффектов на «Авто» или «Смешанный»'}">Новый вариант эффектов</button></section>`;
   const editorNavigation = `<div class="editor-navigation"><label for="editor-section-select">Раздел редактора</label><div class="editor-navigation__controls"><select id="editor-section-select" data-editor-category aria-label="Раздел редактора"><option value="all"${editorSectionFilter === 'all' ? ' selected' : ''}>Все разделы</option>${GROUPS.map(([title]) => `<option value="${esc(title)}"${editorSectionFilter === title ? ' selected' : ''}>${esc(title)}</option>`).join('')}</select><input type="search" data-editor-search value="${esc(editorFieldQuery)}" placeholder="Найти настройку…" aria-label="Найти настройку"></div><small data-editor-nav-status aria-live="polite"></small></div>`;
   const pagesPanel = '<details class="site-pages"><summary>Страницы сайта · ' + esc(state.raw.sitePages?.activePath || '/') + '</summary><small>Для новой страницы введите адрес и название. После добавления выберите её в списке. Бренд, стили, шапка и подвал общие. Для ZIP укажите корневой HTTPS-адрес на главной.</small></details>';
   const html = editorNavigation + pagesPanel + quickActions + GROUPS.map(([title, open, fields]) => `<details class="group"${open ? ' open' : ''}><summary>${title}</summary><div class="fields">${fields.map(([path, label, type = 'text', hint = '']) => {
@@ -4953,10 +4953,10 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    const pipeline=aiPipelineToggle.checked;
    const compareDesigns=pipeline && aiAssetOptions[3].input.checked;
    const extras=aiAssetOptions.slice(0,3).filter(o=>o.input.checked).length;
-   const maximum=pipeline?(compareDesigns?12:4)+extras+(aiAssetOptions[4].input.checked?2:0):2;
+   const maximum=pipeline?(compareDesigns?40:4)+extras+(aiAssetOptions[4].input.checked?2:0):2;
    limitInput.min=String(pipeline?(compareDesigns?6:3):1);
    limitInput.max=String(maximum);
-   limitInput.value=String(compareDesigns?maximum-4:maximum);
+   limitInput.value=String(compareDesigns?Math.min(maximum,12+extras+(aiAssetOptions[4].input.checked?2:0)):maximum);
    budgetNote.textContent='От '+limitInput.min+' до '+maximum+'. Лимит одного запуска на Worker, включая повторы. Не ограничивает Neurons или внутренние запросы стороннего сервера.';
  }
  aiPipelineToggle.addEventListener('change',()=>{
@@ -5153,6 +5153,72 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  }
  copyPanel.append(copyLabel,linkLabel,applyCopy,copyHint);
  aiElementSelect.after(copyPanel);
+ const componentPanel=document.createElement('div');
+ const componentIntent=document.createElement('input');
+ componentIntent.placeholder='Например: объёмный заголовок';
+ componentIntent.setAttribute('aria-label','Пожелания к дизайну элемента');
+ const componentStatus=document.createElement('small');
+ componentStatus.setAttribute('role','status');
+ const componentOptions=document.createElement('div');
+ let componentSession=null,componentRun=0;
+ function clearComponent(){
+   componentRun++;
+   componentSession?.cancel();
+   componentOptions.replaceChildren();
+   componentStatus.textContent='';
+   componentGenerate.disabled=false;
+ }
+ const componentGenerate=draftButton('AI-дизайн элемента',async()=>{
+   if(!currentDraft(aiDraft)||!selectedElement()||designRun)return;
+   if(dirtyCopy&&!applyContent())return;
+   clearComponent();
+   const run=componentRun, draft=aiDraft, sectionId=aiSectionSelect.value,index=Number(aiElementSelect.value);
+   componentGenerate.disabled=true;
+   componentStatus.textContent='Генерация и проверка вариантов…';
+   try{
+     const {createComponentSession}=await import('./ai-component-session.js');
+     const {reviewComponentVariants}=await import('./ai-component-quality.js');
+     if(run!==componentRun||!currentDraft(draft))return;
+     componentSession=createComponentSession({
+       getDraft:()=>currentDraft(aiDraft)?aiDraft:null,
+       applyDraft:next=>commitDraft(next),
+       review:reviewComponentVariants,
+       request:async(prompt,{signal})=>{
+         const endpoint=($('#auto-endpoint')?.value||getDefaultAiEndpoint()).trim();
+         const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'ai-component-variants',prompt}),signal});
+         if(!response.ok)throw new Error('AI request failed');
+         return response.json();
+       }
+     });
+     const session=componentSession;
+     const output=await session.generate(sectionId,index,componentIntent.value);
+     if(run!==componentRun||!currentDraft(draft))return;
+     componentStatus.textContent=output.variants.length?'Выберите вариант оформления':'Подходящие варианты не получены.';
+     output.variants.forEach((composition,i)=>{
+       const button=draftButton('Применить вариант '+(i+1),()=>{
+         if(run!==componentRun||!currentDraft(draft)||aiSectionSelect.value!==sectionId||Number(aiElementSelect.value)!==index)return;
+         if(session.apply(i))clearComponent();
+       });
+       const preview=draftButton('Посмотреть вариант '+(i+1),()=>{
+         if(run===componentRun&&currentDraft(draft))showAiPreview(renderDraft({...draft,composition}));
+       });
+       componentOptions.append(preview,button);
+     });
+   }catch{if(run===componentRun)componentStatus.textContent='Не удалось получить варианты.';}
+   finally{if(run===componentRun)componentGenerate.disabled=false;}
+ });
+ const componentCancel=draftButton('Отмена AI-дизайна',()=>{
+   clearComponent();
+   if(currentDraft(aiDraft))showAiPreview(renderDraft(aiDraft));
+ });
+ componentPanel.append(componentIntent,componentGenerate,componentCancel,componentStatus,componentOptions);
+ copyPanel.after(componentPanel);
+ for(const select of [aiSectionSelect,aiElementSelect])select.addEventListener('change',()=>{
+   clearComponent();
+   if(currentDraft(aiDraft))showAiPreview(renderDraft(aiDraft));
+ });
+ document.addEventListener('uds-project-changed',clearComponent);
+
  function selectedElement() {
    return aiDraft?.composition.sections.find(s => s.id === aiSectionSelect.value)?.elements[Number(aiElementSelect.value)];
  }
@@ -5197,8 +5263,18 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    if (next !== aiDraft) commitDraft(next,{record:false});
  }
 
+ let previewRevision=0;
  function showAiPreview(rendered) {
-   aiPreviewFrame.srcdoc = '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+rendered.html+'</html>';
+   const revision=++previewRevision;
+   const wrap=body=>'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+body+'</html>';
+   aiPreviewFrame.setAttribute('sandbox','');
+   aiPreviewFrame.srcdoc=wrap(rendered.html);
+   if(!rendered.html.includes('data-ai-transition-geometry='))return;
+   import('../src/engine/ai-transition-player.js').then(({appendTransitionPlayer})=>{
+     if(revision!==previewRevision||!aiPreviewFrame.isConnected)return;
+     aiPreviewFrame.setAttribute('sandbox','allow-scripts');
+     aiPreviewFrame.srcdoc=wrap(appendTransitionPlayer(rendered.html));
+   }).catch(()=>{ /* Keep the static gradient preview. */ });
  }
  const choices = document.createElement('section');
  choices.className = 'ai-directions';
@@ -5214,7 +5290,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    resetDirections();
  }
  setAiChoices([]);
- const compare = draftButton('Сравнить 3 варианта дизайна',()=>compareLayouts());
+ const compare = draftButton('Сравнить 10 вариантов дизайна',()=>compareLayouts());
  async function compareLayouts(generated=null,initial=false){
    if(compare.disabled)return;
    if (dirtyCopy && !applyContent()) return;
@@ -5535,13 +5611,17 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    if(!draft || draft.projectId!==result.project.id) return;
    try {
      const rendered=renderDraft(draft,{interactive:interactiveScene.checked});
-     if(interactiveScene.checked&&!rendered.html.includes('data-uds-player')){
+     if(interactiveScene.checked&&!rendered.html.includes('data-uds-player')&&!rendered.html.includes('data-ai-transition-geometry=')){
        aiPreviewStatus.textContent='Сначала добавьте 3D-сцену или отключите интерактивное 3D.';
        return;
      }
      if(aiDraft!==draft || result.project.id!==draft.projectId) return;
-     let html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(draft.content.title || result.project.brand || 'Индивидуальный сайт')+'</title><meta name="description" content="'+esc(draft.content.description || result.project.description || '')+'"><style>body{margin:0}'+rendered.css+'</style></head><body>'+rendered.html+'</body></html>';
+     const hasTransitions=rendered.html.includes('data-ai-transition-geometry=');
+     const bodyHtml=hasTransitions?(await import('../src/engine/ai-transition-player.js')).appendTransitionPlayer(rendered.html):rendered.html;
+     if(!currentDraft(draft)||dirtyCopy)return;
+     let html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(draft.content.title || result.project.brand || 'Индивидуальный сайт')+'</title><meta name="description" content="'+esc(draft.content.description || result.project.description || '')+'"><style>body{margin:0}'+rendered.css+'</style></head><body>'+bodyHtml+'</body></html>';
      const offline=interactiveScene.checked&&offlineScene.checked;
+
      if(offline){
        html=await (await import('./offline-scene.js')).embedSceneRuntime(html);
        if(!currentDraft(draft)||dirtyCopy)return;
@@ -5552,7 +5632,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      document.body.append(link);
      try {link.click();} finally {link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
      aiPreviewStatus.textContent='HTML подготовлен к скачиванию.';
-   } catch {aiPreviewStatus.textContent='Не удалось экспортировать ИИ-композицию.';}
+   } catch(error) {aiPreviewStatus.textContent=error?.message==='Offline transition runtime requires rebuild'?'Обновите студию или отключите автономный режим: встроенный 3D-движок устарел.':'Не удалось экспортировать ИИ-композицию.';}
  });
  function aiDraftKey(){return 'uds.ai-composition.v1:'+result.project.id;}
  aiSaveDraft.addEventListener('click',async()=>{
@@ -5662,7 +5742,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      if(controller.signal.aborted)throw new Error('cancelled');
      reportDesignUsage(preview,started);
      if(preview.source!=='ai'){
-       const failure=preview.failureCode==='call_budget_exhausted'?'Не хватило обращений для завершения макета. Предыдущий результат сохранён.':'ИИ-композиция недоступна. Основной проект не изменён.';
+       const failure=preview.failureCode==='call_budget_exhausted'?'Не хватило обращений для завершения макета. Предыдущий результат сохранён.':'ИИ-композиция недоступна. Шаблон не подставлен. Основной проект не изменён.';
        aiPreviewStatus.textContent=[failure,designFailureMessage(preview)].filter(Boolean).join(' ');
        return;
      }
@@ -5687,9 +5767,10 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
        (preview.warnings?.includes('content role repaired')?' Исправлены семантические роли элементов по исходному типу контента.':'')+
        (preview.warnings?.includes('element notation repaired')?' Исправлены обозначения элементов ответа ИИ; исходный контент сохранён.':'')+
        (preview.warnings?.includes('numeric layout repaired')?' Автоматически исправлены параметры сетки или оформления; контент и структура сохранены.':'')+
-       (aiAssetOptions[3].input.checked&&!options.length?' Получен один проверенный макет.':'')+
+       (aiAssetOptions[3].input.checked&&!options.length?' Получен один проверенный макет. Повторяющиеся варианты не добавляются.':'')+
        (preview.warnings?.some(w=>!['content role repaired','element notation repaired','numeric layout repaired'].includes(w))?' Часть дополнительных эффектов недоступна.':'');
      if(options.length){
+       aiPreviewStatus.textContent+=' Получено оригинальных макетов: '+options.length+' из 10.';
        clearTimeout(timeout);
        cancelDesign.hidden=true;
        await compareLayouts(options,true);

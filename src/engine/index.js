@@ -122,14 +122,14 @@ export async function generateAiPreview(input, options = {}) {
       if(checked.source!=='ai'){failureStage='client-validation';failureKind=checked.failureKind;failureDetails=sanitizeLayoutIssues(checked.failureDetails);throw new Error('Invalid design');}
       const {validateCreativeDirection}=await import('./ai-creative-direction.js');
       const direction=validateCreativeDirection(design.direction).direction;
-      const variant=Number.isInteger(design.variant)&&design.variant>0&&design.variant<=3?design.variant:1;
+      const variant=Number.isInteger(design.variant)&&design.variant>0&&design.variant<=10?design.variant:1;
       const alternatives=[];
       if(options.compare && Array.isArray(design.alternatives)){
         const {layoutSignature}=await import('./ai-design-ranking.js');
         const seen=new Set([layoutSignature(checked.composition)]);
         const ids=new Set([variant]);
-        for(const entry of design.alternatives.slice(0,2)){
-          if(!Number.isInteger(entry?.variant)||entry.variant<1||entry.variant>3||ids.has(entry.variant))continue;
+        for(const entry of design.alternatives.slice(0,9)){
+          if(!Number.isInteger(entry?.variant)||entry.variant<1||entry.variant>10||ids.has(entry.variant))continue;
           const alt=await generateAiComposition(modelBrief,{request:async()=>entry.composition});
           if(alt.source!=='ai')continue;
           const review=reviewAiComposition(alt.composition,modelBrief);
@@ -165,10 +165,10 @@ export async function generateAiPreview(input, options = {}) {
       const rendered=result.assets?(await import('./ai-enrichment-render.js')).renderEnrichment(base,result.composition,result.assets):base;
       return {...result,...rendered,...diagnostics,warnings:[...(result.warnings??[]),...(rendered.warnings??[])],review:reviewAiComposition(result.composition,modelBrief),project,content};
     } catch {
-      return {...diagnostics,failureStage:'rendering',source:'library',fallbackReason:'AI rendering failed',generated:generate(input,options)};
+      return {...diagnostics,failureStage:'rendering',source:'unavailable',fallbackReason:'AI rendering failed'};
     }
   }
-  return {...diagnostics,source:'library',fallbackReason:result.fallbackReason,generated:generate(input,options)};
+  return {...diagnostics,source:'unavailable',fallbackReason:result.fallbackReason};
 }
 
 /** Compare a bounded set of design alternatives without mutating the source or registry. */
@@ -177,8 +177,8 @@ export function rankDesignVariants(input, options = {}) {
   const normalized = normalizeProject(input);
   const source = settings.diverse && normalized !== input ? input : exportProject(normalized);
   const baseVariant = Number(source?.designVariant);
-  const start = Number.isFinite(baseVariant) ? Math.max(0, Math.min(settings.diverse ? 1000000 : 999996, Math.trunc(baseVariant))) : 0;
-  const count = Number.isInteger(settings.count) ? Math.max(1, Math.min(5, settings.count)) : 3;
+  const start = Number.isFinite(baseVariant) ? Math.max(0, Math.min(settings.diverse ? 1000000 : 999991, Math.trunc(baseVariant))) : 0;
+  const count = Number.isInteger(settings.count) ? Math.max(1, Math.min(10, settings.count)) : 3;
   const variants = [];
   let ids = Array.from({length:count}, (_, index) => start + index);
   if (settings.diverse) {

@@ -117,7 +117,7 @@ test('model-only numeric repair preserves valid placement, spatial effects and c
  ]);
  assert.equal(s.style.background,'#111122');assert.equal(s.style.foreground,'#ffffff');assert.equal(s.style.padding,128);assert.equal(s.style.gap,18);
  assert.equal(h.style.fontSize,42);assert.equal(h.style.lineHeight,150);assert.equal(t.style.fontWeight,900);assert.equal(t.style.align,undefined);
- assert.equal(a.style.imageRatio,'16/9');assert.deepEqual(fixed.spatialUi,{surfaces:2,extrusions:1,contours:0});
+ assert.equal(a.style.imageRatio,undefined,'image-only geometry must not be applied to buttons');assert.deepEqual(fixed.spatialUi,{surfaces:2,extrusions:1,contours:0});
  assert.deepEqual(model,original,'do not mutate provider content');
 });
 
