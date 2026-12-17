@@ -5263,8 +5263,18 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    if (next !== aiDraft) commitDraft(next,{record:false});
  }
 
+ let previewRevision=0;
  function showAiPreview(rendered) {
-   aiPreviewFrame.srcdoc = '<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+rendered.html+'</html>';
+   const revision=++previewRevision;
+   const wrap=body=>'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+body+'</html>';
+   aiPreviewFrame.setAttribute('sandbox','');
+   aiPreviewFrame.srcdoc=wrap(rendered.html);
+   if(!rendered.html.includes('data-ai-transition-geometry='))return;
+   import('../src/engine/ai-transition-player.js').then(({appendTransitionPlayer})=>{
+     if(revision!==previewRevision||!aiPreviewFrame.isConnected)return;
+     aiPreviewFrame.setAttribute('sandbox','allow-scripts');
+     aiPreviewFrame.srcdoc=wrap(appendTransitionPlayer(rendered.html));
+   }).catch(()=>{ /* Keep the static gradient preview. */ });
  }
  const choices = document.createElement('section');
  choices.className = 'ai-directions';
