@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-17T17:03:14.493Z
+Время обновления: 2026-12-17T19:38:36.192Z
 Ветка: main
-Последний commit: 2f6d73e207d032e6061f1328e51ee5603fcbcf98
-Дата коммита: 2026-12-17T21:03:02+04:00
-Сообщение: Enable tactile buttons and dimensional cards by default across site and AI generation (#466)
+Последний commit: 17852b41f0da2d765e78f65fead5d6d2369a744e
+Дата коммита: 2026-12-17T23:38:22+04:00
+Сообщение: Merge pull request #467 from marcostavar24633-cyber/feature/ai-component-factory
 
 Последние коммиты:
-- 2f6d73e · 2026-12-17 · Enable tactile buttons and dimensional cards by default across site and AI generation (#466)
-- 4dc3835 · 2026-12-17 · docs: refresh project handoff
-- ffe60c4 · 2026-12-17 · Constrain multimodal review output to score schema and bound failure diagnostics (#465)
-- ef866ec · 2026-12-17 · docs: refresh project handoff
-- 211b90d · 2026-12-17 · Review two AI First viewport images and recheck typography before applying repairs (#464)
-- 8a5754b · 2026-12-17 · docs: refresh project handoff
-- b069485 · 2026-12-17 · Embed Three.js in standalone offline HTML exports from AI First and scene editor (#463)
-- 8f93dc9 · 2026-12-17 · docs: refresh project handoff
+- 17852b4 · 2026-12-17 · Merge pull request #467 from marcostavar24633-cyber/feature/ai-component-factory
+- e1de7b1 · 2026-12-17 · ci: retain audit report on failure and complete node matrix
+- efe9c47 · 2026-12-17 · ci: collect all independent E2E failures with bounded parallelism
+- 22ef2af · 2026-12-17 · fix: reset desktop scene grid placement on mobile
+- 1c84ede · 2026-12-17 · test: verify ten generator comparison previews
+- 938b8e1 · 2026-12-17 · test: assert explicit no-template fallback in AI failure scenarios
+- d32ee0e · 2026-12-17 · test: verify all ten AI design directions in editor E2E
+- 144a163 · 2026-12-17 · Explicitly enable offline Chromium test in dedicated workflow
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
