@@ -4953,10 +4953,10 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    const pipeline=aiPipelineToggle.checked;
    const compareDesigns=pipeline && aiAssetOptions[3].input.checked;
    const extras=aiAssetOptions.slice(0,3).filter(o=>o.input.checked).length;
-   const maximum=pipeline?(compareDesigns?12:4)+extras+(aiAssetOptions[4].input.checked?2:0):2;
+   const maximum=pipeline?(compareDesigns?40:4)+extras+(aiAssetOptions[4].input.checked?2:0):2;
    limitInput.min=String(pipeline?(compareDesigns?6:3):1);
    limitInput.max=String(maximum);
-   limitInput.value=String(compareDesigns?maximum-4:maximum);
+   limitInput.value=String(compareDesigns?Math.min(maximum,12+extras+(aiAssetOptions[4].input.checked?2:0)):maximum);
    budgetNote.textContent='От '+limitInput.min+' до '+maximum+'. Лимит одного запуска на Worker, включая повторы. Не ограничивает Neurons или внутренние запросы стороннего сервера.';
  }
  aiPipelineToggle.addEventListener('change',()=>{
