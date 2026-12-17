@@ -16,12 +16,15 @@ const ui={sections:[
 const stages=[];
 const generated=await generateAiDesign(brief,{request:async(prompt,{stage})=>{
  stages.push(stage);
- if(stage==='creative')return {concept:'Original depth',audience:'Readers',visualLanguage:'Spatial detail',typography:'Clear',colorStrategy:'Contrast',imagery:'Original',motion:'Subtle',goals:['Explain']};
+ if(stage==='creative')return {concept:'Original depth',audience:'Readers',visualLanguage:'Spatial detail',typography:'Clear',colorStrategy:'Contrast',imagery:'Original',motion:'Subtle',goals:['Explain'],spatialIntent:{mode:'relief',rationale:'Highlight the action and headline'}};
  if(stage==='ux')return {sections:[{id:'intro',purpose:'Explain',journey:'Discover',mobilePriority:'Title',contentKeys:['title','body','cta']},{id:'details',purpose:'Details',journey:'Learn',mobilePriority:'Details',contentKeys:['details']}]};
  assert.match(prompt,/Optional spatial UI/);
+ assert.match(prompt,/"spatialIntent":\{"mode":"relief"/);
  return ui;
 }});
 assert.equal(generated.source,'ai');
+assert.equal(generated.spatialIntent.applied,true);
+assert.deepEqual(generated.spatialUi,{surfaces:3,extrusions:1,contours:0});
 assert.deepEqual(stages,['creative','ux','ui']);
 const result=renderAiComposition(generated.composition,content);
 const doc='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+result.css+'</style>'+result.html;

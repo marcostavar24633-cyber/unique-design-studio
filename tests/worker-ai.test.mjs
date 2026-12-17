@@ -172,7 +172,7 @@ test('корневой адрес показывает статус сервис
 test('health endpoint доступен без Origin и возвращает статус AI Worker', async () => {
   const res = await worker.fetch(new Request('https://w.dev/health'));
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true, service: 'unique-design-studio-ai' });
+  assert.deepEqual(await res.json(), { ok: true, service: 'unique-design-studio-ai', capabilities:{spatialUi:1} });
 });
 
 test('лимит ответа модели — 8192 токена', async () => {
@@ -793,6 +793,39 @@ test('AI design pipeline coordinates three model calls',async()=>{
  const env=aiReturning(...[direction,ux,ui].map(v=>JSON.stringify(v)));
  const res=await worker.fetch(request({task:'ai-design-pipeline',brief:{content:{title:'Offer'},requiredKeys:['title']}}),env);
  assert.equal(res.status,200);const body=await res.json();assert.deepEqual(body.design.stages,['creative','ux','ui']);assert.equal(body.usage.length,3);assert.equal(env.calls.length,3);
+});
+test('Worker AI pipeline realizes spatial art direction through the actual endpoint',async()=>{
+ const direction={concept:'Original',audience:'Readers',visualLanguage:'Sculptural',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain'],spatialIntent:{mode:'contour',rationale:'Emphasize the product action'}};
+ const ux={sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title','cta']}]};
+ const ui={sections:[{id:'intro',purpose:'Offer',elements:[
+  {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{spatial:{type:'extrusion',depth:4}}},
+  {role:'action',contentKey:'cta',column:1,span:12,row:2,mobileOrder:2,style:{spatial:{type:'surface',depth:5,contour:[[0,18],[18,0],[86,0],[100,14],[100,80],[80,100],[10,100],[0,90]]}}}
+ ]}]};
+ const env=aiReturning(...[direction,ux,ui].map(v=>JSON.stringify(v)));
+ const response=await worker.fetch(request({task:'ai-design-pipeline',maxCalls:3,brief:{content:{title:'Offer',cta:{role:'action',label:'Explore'}},requiredKeys:['title','cta']}}),env);
+ const body=await response.json();
+ assert.equal(response.status,200);assert.equal(body.design.source,'ai');
+ assert.equal(body.design.spatialIntent.applied,true);
+ assert.deepEqual(body.design.spatialUi,{surfaces:1,extrusions:1,contours:1});
+ assert.equal(body.design.composition.sections[0].elements[1].style.spatial.contour.length,8);
+ assert.equal(env.calls.length,3);assert.equal(body.budget.used,3);
+
+ // The studio's public generator consumes the same Worker route and renders
+ // the numeric styles without any manual edit or a second styling request.
+ const {generateAiPreview}=await import('../src/engine/index.js');
+ const clientUx=structuredClone(ux);clientUx.sections[0].contentKeys.push('description');
+ const clientUi=structuredClone(ui);clientUi.sections[0].elements.push({role:'text',contentKey:'description',column:1,span:12,row:3,mobileOrder:3});
+ const clientEnv=aiReturning(...[direction,clientUx,clientUi].map(v=>JSON.stringify(v)));
+ const preview=await generateAiPreview({brand:'Test',niche:'Industrial sculpture',title:'Offer',description:'Original work',cta:'Explore',ctaUrl:'#contacts'},{
+  endpoint:'https://w.dev/api/generate-landing',pipeline:true,maxCalls:3,
+  fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),clientEnv)
+ });
+ assert.equal(preview.source,'ai');
+ assert.deepEqual(preview.spatialUi,{surfaces:1,extrusions:1,contours:1});
+ assert.match(preview.html,/data-ai-spatial-contour="true"/);
+ assert.match(preview.html,/data-ai-spatial-ui="extrusion"/);
+ assert.match(preview.html,/<a href="#contacts">Explore<\/a>/);
+ assert.equal(clientEnv.calls.length,3);assert.equal(preview.budget.used,3);
 });
 test('AI design pipeline rejects invalid brief before model calls',async()=>{
  const env=aiReturning('{}');const res=await worker.fetch(request({task:'ai-design-pipeline',brief:{content:{title:'Offer'},requiredKeys:['missing']}}),env);

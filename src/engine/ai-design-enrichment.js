@@ -42,5 +42,5 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
   scene?(candidates.length?generateScene({...context,...(sceneBrief?{sceneBrief}:{})},{request:call('scene'),sectionCandidates:candidates}):{source:'unavailable',scene:null,valid:false,reason:'no-suitable-section'}):{source:'disabled',scene:null}
  ]);
  if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
- return {...design,ranking,variant,alternatives,assets:{graphic,animation,spatial},warnings:Object.entries({graphic,animation,spatial}).filter(([,v])=>v.source==='unavailable'||v.valid===false).map(([key])=>key+' unavailable')};
+ return {...design,ranking,variant,alternatives,assets:{graphic,animation,spatial},warnings:[...(design.warnings??[]),...Object.entries({graphic,animation,spatial}).filter(([,v])=>v.source==='unavailable'||v.valid===false).map(([key])=>key+' unavailable')]};
 }
