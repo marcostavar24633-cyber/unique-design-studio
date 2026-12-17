@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-17T09:52:45.684Z
+Время обновления: 2026-12-17T10:12:13.978Z
 Ветка: main
-Последний commit: 4751ae66422352c228bd9cfe4228279283896797
-Дата коммита: 2026-12-17T13:52:33+04:00
-Сообщение: Recover numeric AI layout without changing semantic content (#460)
+Последний commit: e3b4edab43bf45ccfc2cc088bdba1e2268a9fd2e
+Дата коммита: 2026-12-17T14:11:45+04:00
+Сообщение: Normalize explicit AI element notation at generation boundary (#461)
 
 Последние коммиты:
+- e3b4eda · 2026-12-17 · Normalize explicit AI element notation at generation boundary (#461)
+- aad98f4 · 2026-12-17 · docs: refresh project handoff
 - 4751ae6 · 2026-12-17 · Recover numeric AI layout without changing semantic content (#460)
 - 0751384 · 2026-12-17 · docs: refresh project handoff
 - 8ff7d15 · 2026-12-17 · Recover invalid optional AI decoration and expose bounded failure diagnostics (#459)
 - f2d84b3 · 2026-12-17 · docs: refresh project handoff
 - f6f95b9 · 2026-12-17 · Coordinate automatic spatial UI intent through AI generation and Worker (#458)
 - 6223511 · 2026-12-17 · docs: refresh project handoff
-- 719228a · 2026-12-17 · Visual contour vertex editor for generated spatial UI (#457)
-- a7fbe6f · 2026-12-17 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
