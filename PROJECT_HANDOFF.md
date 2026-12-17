@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-16T20:09:28.443Z
+Время обновления: 2026-12-17T03:18:43.574Z
 Ветка: main
-Последний commit: 4fe445a7fbfc83847b871f725f6b447bb46a8c49
-Дата коммита: 2026-12-17T00:09:12+04:00
-Сообщение: Validate dense vectors in compound scene assembly (#443)
+Последний commit: 24e48a91402f45676b80525610f665122bbdffe6
+Дата коммита: 2026-12-17T07:18:12+04:00
+Сообщение: AI First: integrate compound scene generation, contours and materials (#444)
 
 Последние коммиты:
+- 24e48a9 · 2026-12-17 · AI First: integrate compound scene generation, contours and materials (#444)
+- 5dff676 · 2026-12-17 · Distinguish repeated deformation controls for assistive technology (#448)
+- 00809e4 · 2026-12-17 · Recover from incremental renderer exceptions (#446)
+- 18f4520 · 2026-12-16 · docs: refresh project handoff
 - 4fe445a · 2026-12-17 · Validate dense vectors in compound scene assembly (#443)
 - 0b4e949 · 2026-12-17 · AI First: expose custom 3D contours and semantic parts (#442)
 - d3ec229 · 2026-12-16 · docs: refresh project handoff
 - b72ec72 · 2026-12-17 · Reject non-indexable deformation buffers (#441)
-- 0846d2e · 2026-12-16 · docs: refresh project handoff
-- 936decf · 2026-12-16 · feat(ai): direct original brief-driven spatial compositions (#440)
-- 88b3178 · 2026-12-16 · docs: refresh project handoff
-- 701634d · 2026-12-16 · Integrate 3D deformation pipeline on current main (#439)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA

@@ -27,3 +27,22 @@ test('procedural spatial option uses scene brief without a scene provider reques
  assert.equal(result.assets.spatial.scene.objects.length,2);
  assert.equal(stages.includes('scene'),false);
 });
+
+test('AI scene stage receives explicit description and generates original compound assets only when enabled',async()=>{
+ const stageCalls=[];
+ const request=async(prompt,{stage})=>{
+  stageCalls.push(stage);
+  if(stage!=='scene')return responses[stage];
+  assert.match(prompt,/custom modular frame/);
+  assert.match(prompt,/return assemblies instead of objects/);
+  return {background:'#ffffff',camera:[0,0,8],assemblies:[{part:'Frame',children:[{geometry:'box'},{geometry:'torus',position:[1,0,0]}]}]};
+ };
+ const described={...brief,sceneBrief:'custom modular frame'};
+ const disabled=await generateEnrichedDesign(described,{request});
+ assert.equal(disabled.assets.spatial.source,'disabled');assert.equal(stageCalls.includes('scene'),false);
+ const enabled=await generateEnrichedDesign(described,{request,scene:true});
+ assert.equal(enabled.source,'ai');assert.equal(enabled.assets.spatial.source,'ai');
+ assert.equal(enabled.assets.spatial.scene.objects.length,2);
+ assert.deepEqual(enabled.assets.spatial.scene.objects.map(o=>o.part),['Frame','Frame']);
+ assert.deepEqual(enabled.warnings,[]);
+});
