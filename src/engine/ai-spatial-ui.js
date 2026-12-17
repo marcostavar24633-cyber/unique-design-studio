@@ -1,5 +1,6 @@
 // Bounded procedural spatial styling for semantic HTML. No provider CSS, markup,
 // scripts, external assets or animation code enter this contract.
+import {validateSpatialContour,spatialContourImage} from './ai-spatial-contour.js';
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
 
 export function validateSpatialStyle(input,role){
@@ -9,12 +10,17 @@ export function validateSpatialStyle(input,role){
  if(!['surface','extrusion'].includes(type)||!integer(depth,1,12))return null;
  if(type==='extrusion'&&!['heading','metric'].includes(role))return null;
  const fields=type==='extrusion'?['type','depth','lightAngle','gloss']:
-  ['type','depth','lightAngle','gloss','radius',...(role==='action'?['tiltX','tiltY']:[])];
+  ['type','depth','lightAngle','gloss','radius','contour',...(role==='action'?['tiltX','tiltY']:[])];
  if(Object.keys(input).some(key=>!fields.includes(key)))return null;
  const out={type,depth,lightAngle:135,gloss:35};
  const limits=[['lightAngle',0,359],['gloss',0,100]];
  if(type==='surface'){
   out.radius=12;limits.push(['radius',0,32]);
+  if(Object.hasOwn(input,'contour')){
+   const contour=validateSpatialContour(input.contour);
+   if(!contour)return null;
+   out.contour=contour;
+  }
   if(role==='action'){out.tiltX=0;out.tiltY=0;limits.push(['tiltX',-8,8],['tiltY',-8,8]);}
  }
  for(const [key,min,max] of limits){
@@ -29,11 +35,12 @@ export function validateSpatialStyle(input,role){
 const px=value=>(Math.round(value*100)/100||0)+'px';
 
 // Output only fixed CSS identifiers and arithmetic on validated numbers.
-export function spatialStyleAttributes(style,role){
+export function spatialStyleAttributes(style,role,palette){
  const s=validateSpatialStyle(style,role);
  if(!s||!s.type)return {attribute:'',variables:''};
  const radians=s.lightAngle*Math.PI/180;
  const x=-Math.cos(radians),y=-Math.sin(radians);
+ let contourAttribute='';
  const variables=[
   '--sp-depth:'+px(s.depth),
   '--sp-x:'+px(x*s.depth),
@@ -50,9 +57,13 @@ export function spatialStyleAttributes(style,role){
   variables.push('--sp-text-shadow:'+layers(s.depth),'--sp-text-shadow-mobile:'+layers(Math.max(1,Math.ceil(s.depth/2))));
  }else{
   variables.push('--sp-radius:'+px(s.radius));
+  if(s.contour){
+   const image=spatialContourImage(s,palette);
+   if(image){variables.push('--sp-contour-image:'+image);contourAttribute=' data-ai-spatial-contour="true"';}
+  }
   if(role==='action')variables.push('--sp-tilt-x:'+s.tiltX+'deg','--sp-tilt-y:'+s.tiltY+'deg');
  }
- return {attribute:' data-ai-spatial-ui="'+s.type+'"',variables:variables.join(';')};
+ return {attribute:' data-ai-spatial-ui="'+s.type+'"'+contourAttribute,variables:variables.join(';')};
 }
 
 // These styles never replace foreground/background colors. The composition's
@@ -66,6 +77,11 @@ export const spatialUiCss=`
 .ai-element[data-ai-spatial-ui="surface"]:not([data-ai-spatial-role="action"]){padding:clamp(8px,2vw,16px)}
 .ai-element[data-ai-spatial-ui="surface"][data-ai-spatial-role="action"]>a{padding:10px 18px;min-height:44px;max-width:100%;overflow-wrap:anywhere}
 .ai-element[data-ai-spatial-ui="extrusion"]>:is(h1,h2,p){text-shadow:var(--sp-text-shadow)}
+/* SVG geometry is painted behind the actual HTML; no clip-path or canvas hit areas. */
+.ai-section[data-ai-spatial-contour="true"],.ai-element[data-ai-spatial-contour="true"]:not([data-ai-spatial-role="action"]),.ai-element[data-ai-spatial-contour="true"][data-ai-spatial-role="action"]>a{
+ background-image:var(--sp-contour-image);background-repeat:no-repeat;background-size:100% 100%;background-position:center;border-color:transparent;border-radius:0;box-shadow:none
+}
+
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  .ai-element[data-ai-spatial-ui="surface"][data-ai-spatial-role="action"]>a{transition:transform .16s ease}
  .ai-element[data-ai-spatial-ui="surface"][data-ai-spatial-role="action"]>a:hover:not(:focus-visible){transform:perspective(600px) rotateX(var(--sp-tilt-x)) rotateY(var(--sp-tilt-y)) translateY(-1px)}
@@ -81,5 +97,7 @@ export const spatialUiCss=`
 @media(forced-colors:active),(prefers-contrast:more){
  .ai-section[data-ai-spatial-ui="surface"],.ai-element[data-ai-spatial-ui="surface"]:not([data-ai-spatial-role="action"]),.ai-element[data-ai-spatial-ui="surface"][data-ai-spatial-role="action"]>a{box-shadow:none}
  .ai-element[data-ai-spatial-ui="extrusion"]>:is(h1,h2,p){text-shadow:none}
+ .ai-section[data-ai-spatial-contour="true"],.ai-element[data-ai-spatial-contour="true"]:not([data-ai-spatial-role="action"]),.ai-element[data-ai-spatial-contour="true"][data-ai-spatial-role="action"]>a{background-image:none;border-color:currentColor;border-radius:var(--sp-radius)}
+
 }
 `;
