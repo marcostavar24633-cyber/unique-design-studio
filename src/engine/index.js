@@ -62,7 +62,7 @@ export { reviewAiComposition } from './ai-composition-review.js';
 
 /** Opt-in AI-first preview. Existing generate() remains the production fallback. */
 export async function generateAiPreview(input, options = {}) {
-  const { generateAiComposition } = await import('./ai-composition.js');
+  const { generateAiComposition, sanitizeLayoutIssues } = await import('./ai-composition.js');
   const { renderAiComposition } = await import('./ai-composition-render.js');
   const { reviewAiComposition } = await import('./ai-composition-review.js');
   const project = normalizeProject(input);
@@ -87,7 +87,7 @@ export async function generateAiPreview(input, options = {}) {
     key,value && typeof value==='object' && !Array.isArray(value)
       ? {role:Object.hasOwn(value,'src')?'image':'action',label:value.label,alt:value.alt}:value
   ]))};
-  let budget, failureCode, failureStage, failureKind, stageUsage=[];
+  let budget, failureCode, failureStage, failureKind, failureDetails=[], stageUsage=[];
   const stages=new Set(['creative','ux','ui','ranking','cancelled']);
   const kinds=new Set(['stage-response','response-unavailable','invalid-json','invalid-layout','content-mismatch','architecture-mismatch','structural-review','cancelled']);
   async function send(task, settings={}) {
@@ -103,6 +103,7 @@ export async function generateAiPreview(input, options = {}) {
       failureCode=payload?.code;
       failureStage=stages.has(payload?.stage)?payload.stage:undefined;
       failureKind=kinds.has(payload?.failureKind)?payload.failureKind:undefined;
+      failureDetails=sanitizeLayoutIssues(payload?.failureDetails);
       throw new Error('AI design HTTP '+response.status);
     }
     return payload;
@@ -118,7 +119,7 @@ export async function generateAiPreview(input, options = {}) {
       const design=payload.design;
       if(design?.source!=='ai'){failureStage='client-validation';throw new Error('AI pipeline unavailable');}
       const checked=await generateAiComposition(modelBrief,{request:async()=>design.composition});
-      if(checked.source!=='ai'){failureStage='client-validation';failureKind=checked.failureKind;throw new Error('Invalid design');}
+      if(checked.source!=='ai'){failureStage='client-validation';failureKind=checked.failureKind;failureDetails=sanitizeLayoutIssues(checked.failureDetails);throw new Error('Invalid design');}
       const {validateCreativeDirection}=await import('./ai-creative-direction.js');
       const direction=validateCreativeDirection(design.direction).direction;
       const variant=Number.isInteger(design.variant)&&design.variant>0&&design.variant<=3?design.variant:1;
@@ -147,7 +148,7 @@ export async function generateAiPreview(input, options = {}) {
     }catch{result={source:'unavailable',fallbackReason:'AI pipeline failed'};if(!failureStage&&!budget)failureStage='transport';}
   }else result=await generateAiComposition(modelBrief,{request});
   if(options.signal?.aborted)return {source:'cancelled',budget,stageUsage};
-  const diagnostics={budget,stageUsage,failureCode,failureStage,failureKind:failureKind??result.failureKind};
+  const diagnostics={budget,stageUsage,failureCode,failureStage,failureKind:failureKind??result.failureKind,failureDetails:failureDetails.length?failureDetails:sanitizeLayoutIssues(result.failureDetails)};
   if (result.source === 'ai') {
     try {
       if(options.scene==='procedural'){
