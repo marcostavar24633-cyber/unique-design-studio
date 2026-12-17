@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {generate,autopilot,fromAiLanding,normalizeProject,exportProject} from '../src/engine/index.js';
+import {siteDepthCss,resolveSurfaceDepth,SURFACE_DEPTH_MODES} from '../src/engine/site-depth.js';
+
+test('four bounded spatial modes including explicit off',()=>{
+ assert.deepEqual(Object.keys(SURFACE_DEPTH_MODES),['off','soft','spatial','cinematic']);
+ assert.equal(resolveSurfaceDepth(undefined),'spatial');
+ assert.equal(resolveSurfaceDepth('untrusted;{}'),'spatial');
+ assert.equal(siteDepthCss({surfaceDepth:'off'}),'');
+ for(const mode of ['soft','spatial','cinematic']){
+  const css=siteDepthCss({surfaceDepth:mode});
+  assert.ok(css.includes('--uds-depth-mode:'+mode));
+  assert.ok(css.includes('perspective:1200px'));
+  assert.ok(css.includes('rotate:y -'));
+  assert.ok(css.includes('border-inline-end:var(--uds-edge)'));
+  assert.ok(css.includes('.hero h1,.ds-section h2'));
+  assert.ok(css.includes('.gallery>li>figure'));
+  assert.ok(css.includes('prefers-reduced-motion:reduce'));
+ }
+ assert.ok(SURFACE_DEPTH_MODES.cinematic.edge>SURFACE_DEPTH_MODES.spatial.edge);
+});
+test('standard/local and AI text generation retain spatial choice through export and render',()=>{
+ for(const mode of ['off','soft','spatial','cinematic']){
+  const input={niche:'Архитектурная студия',brand:'FORMA',tier:'luxury',surfaceDepth:mode};
+  const local=autopilot(input).project;
+  const remote=fromAiLanding({title:'Архитектура и интерьеры',description:'Проектирование пространств',cta:'Обсудить проект'},input).project;
+  for(const raw of [local,remote]){
+   assert.equal(raw.surfaceDepth,mode);
+   const saved=exportProject(normalizeProject(raw));
+   assert.equal(saved.surfaceDepth,mode);
+   const result=generate(saved);
+   assert.equal(result.html.includes('--uds-depth-mode:'+mode),mode!=='off');
+   if(mode==='off')assert.ok(!result.html.includes('--uds-depth-mode:'));
+  }
+ }
+});

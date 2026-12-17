@@ -152,7 +152,7 @@ export async function generateAiPreview(input, options = {}) {
   if (result.source === 'ai') {
     try {
       const {completeDepth}=await import('./ai-spatial-depth.js');
-      const finish=design=>completeDepth(design,options.spatialDepth??(project.passthrough.surfaceDepth!=='off'));
+      const finish=design=>completeDepth(design,options.spatialDepth??project.passthrough.surfaceDepth??true);
       result=finish(result);
       if(result.alternatives)result.alternatives=result.alternatives.map(finish);
       if(options.scene==='procedural'){
