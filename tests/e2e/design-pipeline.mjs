@@ -129,12 +129,12 @@ export async function testDesignPipeline(page) {
     assert.equal(calls,2);
     release();
     await start.click();
-    await page.getByText('ИИ-композиция недоступна. Основной проект не изменён. Этап: UI-макет. Макет не соответствует утверждённой структуре.',{exact:true}).waitFor();
+    await page.getByText('ИИ-композиция недоступна. Шаблон не подставлен. Основной проект не изменён. Этап: UI-макет. Макет не соответствует утверждённой структуре.',{exact:true}).waitFor();
     assert.equal(await preview.getAttribute('srcdoc'),previous);
     assert.equal(await preview.isVisible(),true);
     assert.equal(calls,3);
     await start.click();
-    await page.getByText('ИИ-композиция недоступна. Основной проект не изменён. Этап: UI-макет. Некорректные параметры или сетка макета. Проверка: роль элемента.',{exact:true}).waitFor();
+    await page.getByText('ИИ-композиция недоступна. Шаблон не подставлен. Основной проект не изменён. Этап: UI-макет. Некорректные параметры или сетка макета. Проверка: роль элемента.',{exact:true}).waitFor();
     assert.equal(await preview.getAttribute('srcdoc'),previous);
     assert.equal(await preview.isVisible(),true);
     assert.equal(calls,4);
