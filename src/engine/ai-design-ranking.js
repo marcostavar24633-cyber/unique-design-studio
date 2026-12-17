@@ -10,9 +10,9 @@ export function layoutSimilarity(a,b){
 }
 export async function rankAiDesigns(brief,{request,signal,count=2}={}){
  const candidates=[],failures=[],seen=new Set();
- const limit=Number.isInteger(count)?Math.max(1,Math.min(3,count)):2;
+ const limit=Number.isInteger(count)?Math.max(1,Math.min(10,count)):2;
  let extraAttempt=false;
- for(let i=0;i<limit+Number(extraAttempt)&&!signal?.aborted;i++){
+ for(let i=0;i<Math.min(10,limit+Number(extraAttempt))&&!signal?.aborted;i++){
   const result=await generateAiDesign({...brief,variantInstruction:'Create a distinct original composition, variant '+(i+1)+'. Change section geometry, grid placement and mobile hierarchy rather than only wording or colors. Avoid these previous layout signatures: '+JSON.stringify([...seen])},{request,signal});
   if(result.source!=='ai'){failures.push({variant:i+1,stage:result.stage});continue;}
   const key=layoutSignature(result.composition);
