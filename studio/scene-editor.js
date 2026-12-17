@@ -88,11 +88,11 @@ function refreshDeformations(object){
  operations.forEach((op,index)=>{
   const [name,max]=deformationTypes[op.type];
   const label=document.createElement('label'),slider=document.createElement('input'),value=document.createElement('output'),remove=document.createElement('button');
-  slider.type='range';slider.min=-max;slider.max=max;slider.step='any';slider.value=op.amount;
+  slider.type='range';slider.setAttribute('aria-label',`${name}, эффект ${index+1}`);slider.min=-max;slider.max=max;slider.step='any';slider.value=op.amount;
   value.textContent=op.amount.toFixed(2);label.append(name+' ',value,slider);
   slider.addEventListener('input',()=>value.textContent=Number(slider.value).toFixed(2));
   slider.addEventListener('change',()=>patch({deformations:operations.map((item,i)=>i===index?{...item,amount:Number(slider.value)}:item)}));
-  remove.type='button';remove.textContent='Удалить '+name;remove.addEventListener('click',()=>patch({deformations:operations.filter((_,i)=>i!==index)}));
+  remove.type='button';remove.textContent='Удалить '+name;remove.setAttribute('aria-label',`Удалить ${name}, эффект ${index+1}`);remove.addEventListener('click',()=>patch({deformations:operations.filter((_,i)=>i!==index)}));
   list.append(label,remove);
  });
  $('deformation-add').disabled=operations.length>=8;
