@@ -5153,6 +5153,72 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  }
  copyPanel.append(copyLabel,linkLabel,applyCopy,copyHint);
  aiElementSelect.after(copyPanel);
+ const componentPanel=document.createElement('div');
+ const componentIntent=document.createElement('input');
+ componentIntent.placeholder='Например: объёмный заголовок';
+ componentIntent.setAttribute('aria-label','Пожелания к дизайну элемента');
+ const componentStatus=document.createElement('small');
+ componentStatus.setAttribute('role','status');
+ const componentOptions=document.createElement('div');
+ let componentSession=null,componentRun=0;
+ function clearComponent(){
+   componentRun++;
+   componentSession?.cancel();
+   componentOptions.replaceChildren();
+   componentStatus.textContent='';
+   componentGenerate.disabled=false;
+ }
+ const componentGenerate=draftButton('AI-дизайн элемента',async()=>{
+   if(!currentDraft(aiDraft)||!selectedElement()||designRun)return;
+   if(dirtyCopy&&!applyContent())return;
+   clearComponent();
+   const run=componentRun, draft=aiDraft, sectionId=aiSectionSelect.value,index=Number(aiElementSelect.value);
+   componentGenerate.disabled=true;
+   componentStatus.textContent='Генерация и проверка вариантов…';
+   try{
+     const {createComponentSession}=await import('./ai-component-session.js');
+     const {reviewComponentVariants}=await import('./ai-component-quality.js');
+     if(run!==componentRun||!currentDraft(draft))return;
+     componentSession=createComponentSession({
+       getDraft:()=>currentDraft(aiDraft)?aiDraft:null,
+       applyDraft:next=>commitDraft(next),
+       review:reviewComponentVariants,
+       request:async(prompt,{signal})=>{
+         const endpoint=($('#auto-endpoint')?.value||getDefaultAiEndpoint()).trim();
+         const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'ai-component-variants',prompt}),signal});
+         if(!response.ok)throw new Error('AI request failed');
+         return response.json();
+       }
+     });
+     const session=componentSession;
+     const output=await session.generate(sectionId,index,componentIntent.value);
+     if(run!==componentRun||!currentDraft(draft))return;
+     componentStatus.textContent=output.variants.length?'Выберите вариант оформления':'Подходящие варианты не получены.';
+     output.variants.forEach((composition,i)=>{
+       const button=draftButton('Применить вариант '+(i+1),()=>{
+         if(run!==componentRun||!currentDraft(draft)||aiSectionSelect.value!==sectionId||Number(aiElementSelect.value)!==index)return;
+         if(session.apply(i))clearComponent();
+       });
+       const preview=draftButton('Посмотреть вариант '+(i+1),()=>{
+         if(run===componentRun&&currentDraft(draft))showAiPreview(renderDraft({...draft,composition}));
+       });
+       componentOptions.append(preview,button);
+     });
+   }catch{if(run===componentRun)componentStatus.textContent='Не удалось получить варианты.';}
+   finally{if(run===componentRun)componentGenerate.disabled=false;}
+ });
+ const componentCancel=draftButton('Отмена AI-дизайна',()=>{
+   clearComponent();
+   if(currentDraft(aiDraft))showAiPreview(renderDraft(aiDraft));
+ });
+ componentPanel.append(componentIntent,componentGenerate,componentCancel,componentStatus,componentOptions);
+ copyPanel.after(componentPanel);
+ for(const select of [aiSectionSelect,aiElementSelect])select.addEventListener('change',()=>{
+   clearComponent();
+   if(currentDraft(aiDraft))showAiPreview(renderDraft(aiDraft));
+ });
+ document.addEventListener('uds-project-changed',clearComponent);
+
  function selectedElement() {
    return aiDraft?.composition.sections.find(s => s.id === aiSectionSelect.value)?.elements[Number(aiElementSelect.value)];
  }
