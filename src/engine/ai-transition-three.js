@@ -28,7 +28,7 @@ export function createTransitionSurface(THREE,settings,{mobile=false,from='#ffff
     const a=new THREE.Color(from),b=new THREE.Color(to);
     const positions=geometry.getAttribute('position'),colors=[];
     for(let i=0;i<positions.count;i++){
-      const v=Math.max(0,Math.min(1,(positions.getY(i)+1)/2));
+      const v=Math.max(0,Math.min(1,(1-positions.getY(i))/2));
       const t=v*v*(3-2*v);
       const c=a.clone().lerp(b,t);
       colors.push(c.r,c.g,c.b);
