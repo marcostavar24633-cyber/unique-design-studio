@@ -5621,10 +5621,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      if(!currentDraft(draft)||dirtyCopy)return;
      let html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(draft.content.title || result.project.brand || 'Индивидуальный сайт')+'</title><meta name="description" content="'+esc(draft.content.description || result.project.description || '')+'"><style>body{margin:0}'+rendered.css+'</style></head><body>'+bodyHtml+'</body></html>';
      const offline=interactiveScene.checked&&offlineScene.checked;
-     if(offline&&hasTransitions){
-       aiPreviewStatus.textContent='Автономный экспорт пространственных переходов пока недоступен. Отключите автономный режим для скачивания HTML.';
-       return;
-     }
+
      if(offline){
        html=await (await import('./offline-scene.js')).embedSceneRuntime(html);
        if(!currentDraft(draft)||dirtyCopy)return;
@@ -5635,7 +5632,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      document.body.append(link);
      try {link.click();} finally {link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
      aiPreviewStatus.textContent='HTML подготовлен к скачиванию.';
-   } catch {aiPreviewStatus.textContent='Не удалось экспортировать ИИ-композицию.';}
+   } catch(error) {aiPreviewStatus.textContent=error?.message==='Offline transition runtime requires rebuild'?'Обновите студию или отключите автономный режим: встроенный 3D-движок устарел.':'Не удалось экспортировать ИИ-композицию.';}
  });
  function aiDraftKey(){return 'uds.ai-composition.v1:'+result.project.id;}
  aiSaveDraft.addEventListener('click',async()=>{
