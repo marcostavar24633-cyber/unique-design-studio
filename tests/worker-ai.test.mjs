@@ -863,7 +863,7 @@ test('failed Worker design exposes bounded stage and reason to the client withou
  const preview=await generateAiPreview({brand:'Test',niche:'Sculpture',title:'Offer',description:'Original work',cta:'Explore',ctaUrl:'#contacts'},{pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing',fetch:async(_,init)=>{
   const res=await worker.fetch(request(JSON.parse(init.body)),env);payload=await res.clone().json();return res;
  }});
- assert.equal(preview.source,'library');
+ assert.equal(preview.source,'unavailable');
  assert.equal(preview.failureStage,'ui');
  assert.equal(preview.failureKind,'invalid-layout');
  assert.deepEqual(preview.failureDetails,['section-metadata']);
