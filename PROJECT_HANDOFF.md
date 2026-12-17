@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-17T14:33:15.062Z
+Время обновления: 2026-12-17T16:22:11.363Z
 Ветка: main
-Последний commit: b069485c72878386eabd0547ac482911961a96b1
-Дата коммита: 2026-12-17T18:33:01+04:00
-Сообщение: Embed Three.js in standalone offline HTML exports from AI First and scene editor (#463)
+Последний commit: 211b90d5458c4ab6a8cecf83ea0efacf36840a81
+Дата коммита: 2026-12-17T20:21:58+04:00
+Сообщение: Review two AI First viewport images and recheck typography before applying repairs (#464)
 
 Последние коммиты:
+- 211b90d · 2026-12-17 · Review two AI First viewport images and recheck typography before applying repairs (#464)
+- 8a5754b · 2026-12-17 · docs: refresh project handoff
 - b069485 · 2026-12-17 · Embed Three.js in standalone offline HTML exports from AI First and scene editor (#463)
 - 8f93dc9 · 2026-12-17 · docs: refresh project handoff
 - 64dbc46 · 2026-12-17 · Bind canonical element roles to typed source content (#462)
 - d3a9ad0 · 2026-12-17 · docs: refresh project handoff
 - e3b4eda · 2026-12-17 · Normalize explicit AI element notation at generation boundary (#461)
 - aad98f4 · 2026-12-17 · docs: refresh project handoff
-- 4751ae6 · 2026-12-17 · Recover numeric AI layout without changing semantic content (#460)
-- 0751384 · 2026-12-17 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
