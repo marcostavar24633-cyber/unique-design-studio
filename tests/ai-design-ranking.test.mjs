@@ -6,7 +6,7 @@ const responses={creative:{concept:'Original',audience:'Readers',visualLanguage:
 test('ranks bounded AI candidates and detects duplicate layouts',async()=>{
  let calls=0;
  const result=await rankAiDesigns(brief,{count:2,request:async(_, {stage})=>{calls++;return responses[stage];}});
- assert.equal(calls,9);assert.equal(result.candidates.length,3);assert.equal(result.recommended.variant,1);assert.equal(result.candidates[1].duplicate,true);assert.equal(result.candidates[2].similarity,1);
+ assert.equal(calls,9);assert.equal(result.candidates.length,1);assert.equal(result.recommended.variant,1);assert.deepEqual(result.failures,[{variant:2,stage:'duplicate-layout'},{variant:3,stage:'duplicate-layout'}]);
 });
 test('failed candidates never become recommendations',async()=>{
  const result=await rankAiDesigns(brief,{request:async()=>({})});
