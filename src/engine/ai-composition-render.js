@@ -8,7 +8,7 @@ export function renderAiComposition(input, content) {
   const data = content || {};
   let heading = false, hasSpatial = false;
   // One lighting direction per page; legacy pages without materials retain their own lights.
-  const globalLight=result.composition.sections.flatMap(s=>[s.style.material,...s.elements.map(e=>e.style.material)]).find(m=>m&&m.intensity>0)?.angle;
+  const globalLight=result.composition.lighting?.angle??result.composition.sections.flatMap(s=>[s.style.material,...s.elements.map(e=>e.style.material)]).find(m=>m&&m.intensity>0)?.angle;
   const lit=style=>style&&globalLight!==undefined?{...style,lightAngle:globalLight}:style;
   const sections = result.composition.sections.map((section,index) => {
     const palette={background:section.style.background||'#ffffff',foreground:section.style.foreground||'#111111'};
