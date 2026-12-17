@@ -7,7 +7,7 @@ export async function reviewComponentVariants(draft, variants, {inspect=inspectL
   if(signal?.aborted || !Array.isArray(variants) || !variants.length)return accepted;
   const baseline=await inspect(draft);
   const known=new Set(baseline.map(issueKey));
-  for(const composition of variants.slice(0,3)){
+  for(const composition of variants.slice(0,10)){
     if(signal?.aborted)return [];
     const issues=await inspect({...draft,composition});
     if(signal?.aborted)return [];
