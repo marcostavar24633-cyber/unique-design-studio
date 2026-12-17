@@ -14,7 +14,10 @@ export function createSceneAutosave({save,delay=800,setTimer=setTimeout,clearTim
   schedule(scene,metadata={}){
    if(disposed)return false;const checked=validateScene(scene);if(!checked.valid)return false;
    latest={scene:JSON.parse(JSON.stringify(checked.scene)),metadata:{...metadata}};revision++;
-   if(timer!==null)clearTimer(timer);const token=++generation;timer=setTimer(()=>{if(token!==generation||disposed)return;timer=null;persist();},delay);status('pending');return true;
+   const token=++generation;
+   if(timer!==null)clearTimer(timer);timer=null;
+   const handle=setTimer(()=>{if(token!==generation||disposed)return;generation++;timer=null;persist();},delay);
+   if(token===generation&&!disposed){timer=handle;status('pending');}return true;
   },
   flush(){if(disposed)return false;generation++;if(timer!==null){clearTimer(timer);timer=null;}return persist();},
   cancel(){generation++;if(timer!==null)clearTimer(timer);timer=null;latest=null;revision=savedRevision;status('cancelled');},
