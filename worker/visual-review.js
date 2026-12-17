@@ -1,4 +1,4 @@
-import {reviewDesignScreenshots} from '../src/engine/ai-visual-critic.js';
+import {reviewDesignScreenshots,visualReviewSchema} from '../src/engine/ai-visual-critic.js';
 import {modelOutput,NO_THINKING} from './ai-utils.js';
 
 const prefix='data:image/png;base64,';
@@ -30,14 +30,21 @@ export async function visualReview(request,env,model,parse){
   body=JSON.parse(text+decoder.decode());
  }catch{return {status:400};}
  if(!screenshot(body?.desktop,768,480)||!screenshot(body.mobile,312,640))return {status:400};
+ let failure='provider';
  const review=await reviewDesignScreenshots({scope:'First viewport, desktop then mobile. Give actionable feedback in Russian.'},{
   desktop:body.desktop,mobile:body.mobile,
   request:async({prompt,images})=>{
-   const content=[{type:'text',text:prompt+' Return only JSON. Use at most 5 issues. Example issue: {"severity":"high","message":"Мелкий текст"}.'},
+   const content=[{type:'text',text:prompt+' Return only {"scores":{"originality":0,"composition":0,"business":0,"typography":0,"color":0,"imagery":0,"mobile":0,"ux":0,"motion":0},"issues":[{"severity":"high","message":"Мелкий текст"}]}. Replace sample scores with actual integer points, not percentages. Keep motion at zero. Use 0 to 5 short issues in Russian.'},
     ...images.map(({image})=>({type:'image_url',image_url:{url:image}}))];
-   const response=await env.AI.run(model,{messages:[{role:'user',content}],temperature:0,max_tokens:850,...NO_THINKING});
-   return parse(modelOutput(response));
+   const response=await env.AI.run(model,{
+    messages:[{role:'user',content}],temperature:0,max_tokens:1200,...NO_THINKING,
+    response_format:{type:'json_schema',json_schema:{name:'visual_review',strict:true,schema:visualReviewSchema()}}
+   });
+   failure=response?.choices?.[0]?.finish_reason==='length'?'truncated':'json';
+   const output=parse(modelOutput(response));
+   failure='contract';
+   return output;
   }
  });
- return review.source==='ai'?{status:200,review}:{status:502};
+ return review.source==='ai'?{status:200,review}:{status:502,failure};
 }

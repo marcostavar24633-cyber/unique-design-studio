@@ -313,8 +313,8 @@ export default {
       if(!ALLOWED_ORIGINS.has(origin))return json({error:'Origin'},403,origin);
       if(!env.AI?.run)return json({error:'Unavailable'},503,origin);
       if(!await allowRequest(request,env,Date.now(),{bucket:'visual',requests:4,windowMs:60000}))return json({error:'Limit'},429,origin);
-      const {status,review}=await visualReview(request,env,MODEL,extractJson);
-      const response=json(review?{review}:{error:'Visual review unavailable'},status,origin);
+      const {status,review,failure}=await visualReview(request,env,MODEL,extractJson);
+      const response=json(review?{review}:{error:'Visual review unavailable',failure},status,origin);
       response.headers.set('Cache-Control','no-store');
       return response;
     }
