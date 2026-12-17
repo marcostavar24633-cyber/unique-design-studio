@@ -40,6 +40,10 @@ export async function testDesignPipeline(page) {
     assert.match(await preview.getAttribute('srcdoc'),/id="ai-first"/);
     // Selecting a generated alternative clears its comparison cards on manual edit.
     const sectionVolume=page.getByRole('group',{name:'Объём секции'});
+    // Hidden vertex fields must never block the enclosing autopilot form.
+    const coordinate=sectionVolume.getByLabel('X вершины');
+    assert.equal(await coordinate.evaluate(el=>el.form),null);
+    assert.equal(await coordinate.isEnabled(),false);
     await sectionVolume.getByLabel('Форма секции').selectOption('surface');
     await sectionVolume.getByLabel('Глубина (секции)').fill('7');
     await sectionVolume.getByRole('button',{name:'Применить объём секции'}).click();
@@ -48,6 +52,14 @@ export async function testDesignPipeline(page) {
     assert.equal(await meshButton.isVisible(),false);
     const geometry=[[0,18],[18,0],[86,0],[100,14],[100,80],[80,100],[10,100],[0,90]];
     const contourField=sectionVolume.getByLabel('Контур секции (JSON)');
+    const flatPreview=await preview.getAttribute('srcdoc');
+    await sectionVolume.getByRole('button',{name:'Создать контур',exact:true}).click();
+    assert.equal(JSON.parse(await contourField.inputValue()).length,4);
+    await sectionVolume.getByRole('button',{name:'Скосить угол'}).click();
+    assert.equal(JSON.parse(await contourField.inputValue()).length,5);
+    await sectionVolume.getByRole('button',{name:'Убрать контур'}).click();
+    assert.equal(await contourField.inputValue(),'');
+    assert.equal(await preview.getAttribute('srcdoc'),flatPreview);
     await contourField.fill(JSON.stringify(geometry));
     await sectionVolume.getByRole('button',{name:'Применить объём секции'}).click();
     // Match the section's rendered attributes, not the same selector in the stylesheet.
@@ -74,6 +86,29 @@ export async function testDesignPipeline(page) {
     assert.equal(Math.max(...mesh.profile.map(p=>p[0])),.5);
     assert.equal(Math.max(...mesh.profile.map(p=>p[1])),.25);
     assert.equal(await preview.getAttribute('srcdoc'),beforeExport,'3D export must not mutate the HTML draft');
+    const visual=sectionVolume.getByRole('img',{name:'Визуальный контур секции'});
+    await sectionVolume.getByLabel('Вершина',{exact:true}).selectOption('0');
+    await sectionVolume.getByLabel('X вершины').fill('4');
+    await sectionVolume.getByRole('button',{name:'Переместить вершину'}).click();
+    assert.ok(JSON.parse(await contourField.inputValue()).some(([x,y])=>x===4&&y===18));
+    const handle=visual.locator('circle[data-vertex="2"]');
+    await handle.scrollIntoViewIfNeeded();
+    const box=await handle.boundingBox(),svgBox=await visual.boundingBox();
+    assert.ok(box&&svgBox);
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+    await page.mouse.down();
+    await page.mouse.move(box.x+box.width/2-2*svgBox.width/116,box.y+box.height/2+2*svgBox.height/116);
+    await page.mouse.up();
+    assert.ok(JSON.parse(await contourField.inputValue()).some(([x,y])=>x===84&&y===2));
+    assert.equal(await preview.getAttribute('srcdoc'),beforeExport,'Unapplied geometry must not change the draft');
+    const contourCss=()=>preview.evaluate(frame=>new DOMParser().parseFromString(frame.srcdoc,'text/html').querySelector('section[data-ai-spatial-contour="true"]').style.getPropertyValue('--sp-contour-image'));
+    const originalContourCss=await contourCss();
+    await sectionVolume.getByRole('button',{name:'Применить объём секции'}).click();
+    await page.waitForFunction(old=>new DOMParser().parseFromString(document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc,'text/html').querySelector('section[data-ai-spatial-contour="true"]')?.style.getPropertyValue('--sp-contour-image')!==old,originalContourCss);
+    assert.notEqual(await contourCss(),originalContourCss);
+    await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
+    await page.waitForFunction(old=>new DOMParser().parseFromString(document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc,'text/html').querySelector('section[data-ai-spatial-contour="true"]')?.style.getPropertyValue('--sp-contour-image')===old,originalContourCss);
+    assert.deepEqual(JSON.parse(await contourField.inputValue()),geometry);
     await page.getByLabel('Элемент ИИ-секции').selectOption({label:'Заголовок · title'});
     const elementVolume=page.getByRole('group',{name:'Объём элемента'});
     await elementVolume.getByLabel('Форма элемента').selectOption('');

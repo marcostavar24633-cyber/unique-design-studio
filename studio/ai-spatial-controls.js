@@ -1,6 +1,7 @@
 import {validateSpatialStyle} from '../src/engine/ai-spatial-ui.js';
 import {validateSpatialContour} from '../src/engine/ai-spatial-contour.js';
 import {exportSpatialMeshProject} from '../src/engine/ai-spatial-mesh.js';
+import {createOutlineEditor} from './ai-spatial-outline-editor.js';
 
 // Reuse the composition editor's validated, undoable operations. Controls do
 // not mutate the draft and need neither an AI request nor any network asset.
@@ -29,7 +30,17 @@ export function createSpatialControls(document,{scope,onApply,onExport}){
  contourInput.rows=2;contourInput.maxLength=300;
  contourInput.placeholder='[[0,15],[15,0],[100,0],[100,100],[0,100]]';
  contourInput.setAttribute('aria-label','Контур '+name+' (JSON)');
- contourInput.addEventListener('input',()=>contourInput.setCustomValidity(''));
+ const outline=createOutlineEditor(document,{name,onChange:vertices=>{
+  contourInput.value=vertices?JSON.stringify(vertices):'';
+  contourInput.setCustomValidity('');
+ }});
+ const syncOutline=()=>{
+  let vertices=null;
+  try{vertices=JSON.parse(contourInput.value);}catch{/* empty or invalid JSON */}
+  outline.sync(vertices);
+ };
+ contourInput.addEventListener('input',()=>{contourInput.setCustomValidity('');syncOutline();});
+ group.append(outline.element);
  contourField.append(contourInput);group.append(contourField);
  const apply=document.createElement('button');apply.type='button';apply.textContent='Применить объём '+name;
  group.append(apply);
@@ -49,6 +60,7 @@ export function createSpatialControls(document,{scope,onApply,onExport}){
  const update=()=>{
   const hasSurface=type.value==='surface';
   contourField.hidden=!hasSurface;contourField.style.display=hasSurface?'':'none';
+  outline.element.hidden=!hasSurface;outline.element.style.display=hasSurface?'':'none';
   contourInput.disabled=!hasSurface;
   for(const [key,{field,input}] of Object.entries(fields)){
    const active=Boolean(type.value)&&(!['radius','tiltX','tiltY'].includes(key)||type.value==='surface')&&(!key.startsWith('tilt')||role==='action');
@@ -89,6 +101,7 @@ export function createSpatialControls(document,{scope,onApply,onExport}){
   type.value=style?.type??'';
   contourInput.value=style?.contour?JSON.stringify(style.contour):'';
   contourInput.setCustomValidity('');
+  syncOutline();
   for(const [key,{input,initial}] of Object.entries(fields))input.value=String(style?.[key]??initial);
   update();
  }
