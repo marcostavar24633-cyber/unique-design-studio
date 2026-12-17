@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-17T07:58:00.775Z
+Время обновления: 2026-12-17T08:20:38.222Z
 Ветка: main
-Последний commit: 37fe74827422a4749dbde74eb42d43f3c843ec22
-Дата коммита: 2026-12-17T11:57:47+04:00
-Сообщение: AI Spatial UI: export original contours as physical 3D scene projects (#455)
+Последний commit: 2b71cdfdaf089f9e7f4df25a32d3c978dc4588cc
+Дата коммита: 2026-12-17T12:20:26+04:00
+Сообщение: Fix 3D editor startup: embed styles and recover from failed module loads (#456)
 
 Последние коммиты:
+- 2b71cdf · 2026-12-17 · Fix 3D editor startup: embed styles and recover from failed module loads (#456)
+- 7ef06bf · 2026-12-17 · docs: refresh project handoff
 - 37fe748 · 2026-12-17 · AI Spatial UI: export original contours as physical 3D scene projects (#455)
 - abe9b91 · 2026-12-17 · docs: refresh project handoff
 - 678812a · 2026-12-17 · AI Spatial UI: original faceted contours with contrast-safe projection (#454)
 - 06878e5 · 2026-12-17 · docs: refresh project handoff
 - d3299e6 · 2026-12-17 · AI Spatial UI Engine: procedural relief, surfaces and interactive actions (#453)
 - 2003ba3 · 2026-12-17 · docs: refresh project handoff
-- 978ade4 · 2026-12-17 · AI First: place generated 3D scenes in semantically suitable sections (#452)
-- 9837e91 · 2026-12-17 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
