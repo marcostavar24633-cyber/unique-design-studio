@@ -185,6 +185,11 @@ try{
  assert.equal(await scene.inputValue('#bloom'),'0.05');
  await scene.locator('#scene-canvas circle').waitFor();
  assert.equal(await scene.locator('#object option').count(),2);
+ const standalone=scene.waitForEvent('download');
+ await scene.click('#export-scene-offline');
+ const offlineHtml=readFileSync(await (await standalone).path(),'utf8');
+ assert.match(offlineHtml,/data:text\/javascript;base64,/);
+ assert.doesNotMatch(offlineHtml,/cdn\.jsdelivr\.net/);
  const orbit=await context.newPage();
  await orbit.goto(base+'/studio/scene-editor.html#orbit');
  await orbit.locator('#scene-canvas path[fill-rule="evenodd"]').waitFor();

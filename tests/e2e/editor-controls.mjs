@@ -693,6 +693,14 @@ try {
     check(await part.isChecked(),'Offline fallback lost grouped selection');
     check(await exportedSite.locator('[data-uds-player] svg').isVisible(),'Offline export lost SVG');
   }finally{await exportedSite.close();}
+  await page.check('#ai-offline-3d');
+  const [embedded]=await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button',{name:'Скачать ИИ-сайт (HTML)',exact:true}).click()
+  ]);
+  const standalone=readFileSync(await embedded.path(),'utf8');
+  check(standalone.includes('data:text/javascript;base64,')&&!standalone.includes('cdn.jsdelivr.net/npm/three'),'Missing standalone Three.js');
+  check(standalone.includes('three.js authors'),'Missing Three.js license');
   await page.uncheck('#ai-webgl-export');
   await (await import('./design-pipeline.mjs')).testDesignPipeline(page);
   await page.click('#ptab-editor');

@@ -61,15 +61,16 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    renderer?.domElement.remove();
   };
   try{
-   const [T,{RoomEnvironment}]=await Promise.all([import('three'),import('three/addons/environments/RoomEnvironment.js')]);
+   const T=await import('three');
+   const {RoomEnvironment}=T.RoomEnvironment?T:await import('three/addons/environments/RoomEnvironment.js');
    if(ticket!==revision)return;
    const bloom=data.look?.bloom??0;
-   const effects=!compact&&bloom>0?await Promise.all([
+   const effects=!compact&&bloom>0?(T.EffectComposer?T:await Promise.all([
     import('three/addons/postprocessing/EffectComposer.js'),
     import('three/addons/postprocessing/RenderPass.js'),
     import('three/addons/postprocessing/UnrealBloomPass.js'),
     import('three/addons/postprocessing/OutputPass.js')
-   ]).then(modules=>Object.assign({},...modules)).catch(()=>null):null;
+   ]).then(modules=>Object.assign({},...modules)).catch(()=>null)):null;
    if(ticket!==revision)return;
    const scene=new T.Scene(),camera=new T.PerspectiveCamera(45,1,.1,100);
    scene.background=new T.Color(data.background);
@@ -190,6 +191,8 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
  window.addEventListener('pagehide',stop);
 }
 
+export const sceneImportMap='<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>';
+
 export function scenePlayerMarkup(input){
  const {valid,scene}=validateScene(input);
  if(!valid)throw new TypeError('Invalid scene');
@@ -202,6 +205,6 @@ export function scenePlayerMarkup(input){
   '<div style="width:100%;aspect-ratio:3/2">'+renderSceneFallback(scene,{thumbnail:true}).replace('<svg ','<svg style="width:100%;height:100%;display:block" ')+'</div>'+
   '<button type="button" hidden style="cursor:pointer;padding:12px 20px;margin:12px;border:0;border-radius:8px;background:#1a2740;color:white">Открыть в 3D</button>'+
   '<span role="status" style="font:14px system-ui"></span></section>'+
-  '<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>'+
+  sceneImportMap+
   '<script type="module">'+code+'</script>';
 }
