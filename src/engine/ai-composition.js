@@ -4,7 +4,7 @@ import {MAX_SPATIAL_CONTOURS} from './ai-spatial-contour.js';
 import {summarizeSpatialUi,SPATIAL_DECORATION_WARNING} from './ai-spatial-intent.js';
 const ROLES = new Set(['heading','text','image','action','list','metric']);
 const integer = (n,min,max) => Number.isInteger(n) && n >= min && n <= max;
-const SECTION_NUMBERS=[['gap',8,64],['padding',16,128],['radius',0,48]];
+const SECTION_NUMBERS=[['columns',4,24],['gap',8,64],['padding',16,128],['radius',0,48]];
 const ELEMENT_NUMBERS=[['fontSize',12,112],['mobileFontSize',12,64],['fontWeight',100,900],['lineHeight',100,200],['letterSpacing',-4,12],['imageRadius',0,48],['focalX',0,100],['focalY',0,100]];
 const ELEMENT_CHOICES={imageRatio:['1/1','4/3','3/4','16/9','9/16','3/2'],imageFit:['cover','contain'],align:['start','center','end']};
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -70,6 +70,7 @@ export function validateAiComposition(input) {
     if (!style) { errors.push('section '+i+': invalid style'); continue; }
     ids.add(s.id);
     if(style.spatial?.contour)contourCount++;
+    const columns=style.columns??12;
     const elements = [];
     const occupied = new Set();
     const mobileOrders = new Set();
@@ -79,7 +80,7 @@ export function validateAiComposition(input) {
       else{
         if(!ROLES.has(e.role))placement.push('element-role');
         if(typeof e.contentKey!=='string'||!/^[a-zA-Z0-9_.-]{1,100}$/.test(e.contentKey))placement.push('element-content-key');
-        if(!integer(e.column,1,12)||!integer(e.span,1,12)||e.column+e.span>13||!integer(e.row,1,16)||!integer(e.mobileOrder,1,16))placement.push('element-geometry');
+        if(!integer(e.column,1,columns)||!integer(e.span,1,columns)||e.column+e.span>columns+1||!integer(e.row,1,16)||!integer(e.mobileOrder,1,16))placement.push('element-geometry');
       }
       if(placement.length){
         errors.push('section '+i+' element '+j+': invalid placement ('+placement.join(', ')+')');continue;
@@ -184,23 +185,23 @@ function repairOptionalStyle(style,role){
 // Reconcile the model's numeric geometry, not its semantics. Reserve existing
 // valid grid cells first; then place conflicts at the closest available position.
 // There are at most 16 elements and 16 rows, so a free row always exists.
-function repairGrid(elements){
+function repairGrid(elements,columns=12){
   const geometry=['column','span','row','mobileOrder'];
   if(elements.some(e=>!object(e)||!geometry.some(key=>number(e[key])!==null)))return null;
   const desired=elements.map((e,i)=>{
-    const span=clamp(number(e.span)??12,1,12);
-    return {span,column:Math.min(clamp(number(e.column)??1,1,12),13-span),row:clamp(number(e.row)??i+1,1,16),mobileOrder:clamp(number(e.mobileOrder)??i+1,1,16)};
+    const span=clamp(number(e.span)??columns,1,columns);
+    return {span,column:Math.min(clamp(number(e.column)??1,1,columns),columns+1-span),row:clamp(number(e.row)??i+1,1,16),mobileOrder:clamp(number(e.mobileOrder)??i+1,1,16)};
   });
   const occupied=new Set(),positions=new Map();
   const free=(row,column,span)=>Array.from({length:span},(_,i)=>row+':'+(column+i)).every(key=>!occupied.has(key));
   const reserve=(i,row,column,span)=>{for(let k=0;k<span;k++)occupied.add(row+':'+(column+k));positions.set(i,{row,column,span});};
   for(const [i,e] of elements.entries()){
-    if(integer(e.column,1,12)&&integer(e.span,1,12)&&e.column+e.span<=13&&integer(e.row,1,16)&&free(e.row,e.column,e.span))reserve(i,e.row,e.column,e.span);
+    if(integer(e.column,1,columns)&&integer(e.span,1,columns)&&e.column+e.span<=columns+1&&integer(e.row,1,16)&&free(e.row,e.column,e.span))reserve(i,e.row,e.column,e.span);
   }
   for(const [i,d] of desired.entries()){
     if(positions.has(i))continue;
     let best=null,score=Infinity;
-    for(let row=1;row<=16;row++)for(let col=1;col+d.span<=13;col++){
+    for(let row=1;row<=16;row++)for(let col=1;col+d.span<=columns+1;col++){
       if(!free(row,col,d.span))continue;
       // Prefer nearby cells and, on ties, later rows rather than moving content upward.
       const cost=Math.abs(row-d.row)*12+Math.abs(col-d.column)+(row<d.row ? .1 : 0);
@@ -221,7 +222,7 @@ function recoverNumericLayout(input){
   const sections=[];
   for(const section of input.sections){
     if(!object(section)||!Array.isArray(section.elements)||section.elements.length<1||section.elements.length>16)return null;
-    const grid=repairGrid(section.elements);if(!grid)return null;
+    const grid=repairGrid(section.elements,clamp(number(section.style?.columns)??12,4,24));if(!grid)return null;
     const style=repairOptionalStyle(section.style,'section');
     if(style!==section.style)changed=true;
     const elements=grid.map((e,i)=>{
@@ -332,7 +333,7 @@ export function buildAiCompositionPrompt(brief) {
     'Design an original website composition from the supplied brief, not a named template.',
     'Return JSON only: {sections:[{id,purpose,elements:[{role,contentKey,column,span,row,mobileOrder}]}]}.',
     'Use 1–20 sections and 1–16 elements per section. Roles: heading,text,image,action,list,metric.',
-    'Desktop uses 12 columns; column and span are integers, column+span <= 13. Row and mobileOrder are integers 1–16. Grid cells must not overlap and mobileOrder must be unique within each section.',
+    'Desktop uses section style.columns (integer 4–24, default 12); column and span are integers, column+span <= columns+1. Choose different column counts per section when useful. Row and mobileOrder are integers 1–16. Grid cells must not overlap and mobileOrder must be unique within each section.',
     'Example: a heading at column 1 span 8 row 1 mobileOrder 1; a separate image at column 9 span 4 row 1 mobileOrder 2; action at column 1 span 4 row 2 mobileOrder 3. Use JSON numbers, not CSS units, decimals for lineHeight, or numeric strings. Use 150 for lineHeight 1.5.',
     'Each section may define style: background and foreground as six-digit hex colors, gap 8–64, padding 16–128, radius 0–48 (pixels). Choose foreground and background colors with contrast ratio at least 4.5:1; default background is white and foreground is #111111.',
     'Optional section style atmosphere: {color: six-digit HEX,x:0–100,y:0–100,size:10–80,opacity:0–8}, integers. Creates a subtle decorative radial light layer behind content; use sparingly and preserve contrast.',
