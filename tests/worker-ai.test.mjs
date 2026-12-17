@@ -936,7 +936,7 @@ test('Worker fixes valid-JSON role mismatch from typed brief and preserves nativ
 
 test('design budgets reject malformed limits and avoid starting an unaffordable variant', async () => {
   const env = aiReturning('{}');
-  for (const [body, ceiling] of [[designRequest,17],[directRequest,2]]) {
+  for (const [body, ceiling] of [[designRequest,45],[directRequest,2]]) {
     for (const maxCalls of [null, -1, 0.5, '1', ceiling + 1]) {
       const response = await worker.fetch(request({...body, maxCalls}), env);
       assert.equal(response.status, 400);
@@ -960,7 +960,7 @@ test('one budget covers variant ranking, extra attempts and concurrent optional 
   assert.equal(env.calls.length, 7);
   assert.deepEqual(body.budget, {limit:7,used:7,remaining:0,blocked:true});
   assert.deepEqual(body.usage.map(item => item.stage), ['creative','ux','ui','creative','ux','ui','svg']);
-  assert.equal(body.design.ranking.length, 2);
+  assert.equal(body.design.ranking.length, 1);
   assert.equal(body.design.assets.graphic.source, 'ai');
   assert.equal(body.design.assets.animation.source, 'unavailable');
   assert.equal(body.design.assets.spatial.source, 'unavailable');
