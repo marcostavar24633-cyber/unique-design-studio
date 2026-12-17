@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {importSceneProject} from '../../src/engine/ai-scene-project.js';
 
 export async function testDesignPipeline(page) {
   const endpoint='https://example.test/api/generate-landing';
@@ -42,6 +44,8 @@ export async function testDesignPipeline(page) {
     await sectionVolume.getByLabel('Глубина (секции)').fill('7');
     await sectionVolume.getByRole('button',{name:'Применить объём секции'}).click();
     await page.waitForFunction(()=>document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc.includes('<section data-ai-spatial-ui="surface"'));
+    const meshButton=sectionVolume.getByRole('button',{name:'Скачать 3D-форму секции'});
+    assert.equal(await meshButton.isVisible(),false);
     const geometry=[[0,18],[18,0],[86,0],[100,14],[100,80],[80,100],[10,100],[0,90]];
     const contourField=sectionVolume.getByLabel('Контур секции (JSON)');
     await contourField.fill(JSON.stringify(geometry));
@@ -58,6 +62,18 @@ export async function testDesignPipeline(page) {
     await sectionVolume.getByRole('button',{name:'Применить объём секции'}).click();
     await waitForContourDepth(9);
     assert.equal(JSON.parse(await contourField.inputValue()).length,geometry.length);
+    await sectionVolume.getByLabel('Пропорции 3D секции (ширина / высота)').fill('2');
+    const beforeExport=await preview.getAttribute('srcdoc');
+    const [download]=await Promise.all([page.waitForEvent('download'),meshButton.click()]);
+    assert.equal(download.suggestedFilename(),'spatial-section.uds-scene.json');
+    const restored=importSceneProject(await readFile(await download.path(),'utf8'));
+    assert.equal(restored.valid,true);
+    const mesh=restored.scene.objects[0];
+    assert.equal(mesh.geometry,'extrusion');assert.equal(mesh.depth,.225);
+    assert.equal(mesh.profile.length,geometry.length);
+    assert.equal(Math.max(...mesh.profile.map(p=>p[0])),.5);
+    assert.equal(Math.max(...mesh.profile.map(p=>p[1])),.25);
+    assert.equal(await preview.getAttribute('srcdoc'),beforeExport,'3D export must not mutate the HTML draft');
     await page.getByLabel('Элемент ИИ-секции').selectOption({label:'Заголовок · title'});
     const elementVolume=page.getByRole('group',{name:'Объём элемента'});
     await elementVolume.getByLabel('Форма элемента').selectOption('');
