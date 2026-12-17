@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-17T16:31:42.345Z
+Время обновления: 2026-12-17T17:03:14.493Z
 Ветка: main
-Последний commit: ffe60c4f2bcbdc625348699a21042e9bc380216d
-Дата коммита: 2026-12-17T20:31:06+04:00
-Сообщение: Constrain multimodal review output to score schema and bound failure diagnostics (#465)
+Последний commit: 2f6d73e207d032e6061f1328e51ee5603fcbcf98
+Дата коммита: 2026-12-17T21:03:02+04:00
+Сообщение: Enable tactile buttons and dimensional cards by default across site and AI generation (#466)
 
 Последние коммиты:
+- 2f6d73e · 2026-12-17 · Enable tactile buttons and dimensional cards by default across site and AI generation (#466)
+- 4dc3835 · 2026-12-17 · docs: refresh project handoff
 - ffe60c4 · 2026-12-17 · Constrain multimodal review output to score schema and bound failure diagnostics (#465)
 - ef866ec · 2026-12-17 · docs: refresh project handoff
 - 211b90d · 2026-12-17 · Review two AI First viewport images and recheck typography before applying repairs (#464)
 - 8a5754b · 2026-12-17 · docs: refresh project handoff
 - b069485 · 2026-12-17 · Embed Three.js in standalone offline HTML exports from AI First and scene editor (#463)
 - 8f93dc9 · 2026-12-17 · docs: refresh project handoff
-- 64dbc46 · 2026-12-17 · Bind canonical element roles to typed source content (#462)
-- d3a9ad0 · 2026-12-17 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
