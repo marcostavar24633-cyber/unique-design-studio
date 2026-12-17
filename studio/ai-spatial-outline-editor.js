@@ -21,7 +21,7 @@ export function createOutlineEditor(document,{name,onChange}){
  panel.append(svg);
  const controls=document.createElement('div');Object.assign(controls.style,{display:'flex',flexWrap:'wrap',gap:'8px'});
  const field=(title,input)=>{
-  const label=document.createElement('label');label.textContent=title+' ';label.append(input);controls.append(label);return input;
+  const label=document.createElement('label');label.textContent=title+' ';input.setAttribute('aria-label',title);label.append(input);controls.append(label);return input;
  };
  const vertex=field('Вершина',document.createElement('select'));
  const coordinate=title=>{
