@@ -8,8 +8,8 @@ const fixture=()=>({sections:['intro','details'].map(id=>({id,purpose:id,element
 ]}))});
 test('variants preserve all other elements and source',()=>{
  const input=fixture(), before=JSON.stringify(input), base=validateAiComposition(input).composition;
- const variants=componentVariants(input,'intro',0,[{fontSize:40},{fontSize:48},{fontSize:56},{fontSize:64}]);
- assert.equal(variants.length,3);
+ const variants=componentVariants(input,'intro',0,Array.from({length:12},(_,i)=>({fontSize:40+i*4})));
+ assert.equal(variants.length,10);
  for(const variant of variants){
   assert.deepEqual(variant.sections[1],base.sections[1]);
   assert.deepEqual(variant.sections[0].elements[1],base.sections[0].elements[1]);
