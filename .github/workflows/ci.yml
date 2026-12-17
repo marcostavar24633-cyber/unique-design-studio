@@ -12,6 +12,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         node: [20, 22]
     steps:
@@ -52,4 +53,11 @@ jobs:
           UDS_BROWSER_MOTION_TEST: '1'
           PLAYWRIGHT_BROWSERS_PATH: node_modules/.cache/pw-browsers
       - run: npm run test:e2e
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-audit-report
+          path: e2e-report.json
+          if-no-files-found: warn
 
