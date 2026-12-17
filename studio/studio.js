@@ -5280,7 +5280,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    resetDirections();
  }
  setAiChoices([]);
- const compare = draftButton('Сравнить 3 варианта дизайна',()=>compareLayouts());
+ const compare = draftButton('Сравнить 10 вариантов дизайна',()=>compareLayouts());
  async function compareLayouts(generated=null,initial=false){
    if(compare.disabled)return;
    if (dirtyCopy && !applyContent()) return;
