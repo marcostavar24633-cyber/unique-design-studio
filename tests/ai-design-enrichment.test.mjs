@@ -46,3 +46,29 @@ test('AI scene stage receives explicit description and generates original compou
  assert.deepEqual(enabled.assets.spatial.scene.objects.map(o=>o.part),['Frame','Frame']);
  assert.deepEqual(enabled.warnings,[]);
 });
+
+test('scene stage receives allowed section metadata and returns validated placement without another call',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign(brief,{svg:false,motion:false,scene:true,request:async(prompt,{stage})=>{
+  stages.push(stage);
+  if(stage!=='scene')return responses[stage];
+  assert.match(prompt,/"sectionId":"intro"/);
+  return {background:'#ffffff',camera:[0,0,8],assemblies:[{geometry:'box'}],placement:{sectionId:'intro'}};
+ }});
+ assert.deepEqual(stages,['creative','ux','ui','scene']);
+ assert.deepEqual(result.assets.spatial.placement,{sectionId:'intro'});
+});
+
+test('utility-only composition does not spend an AI scene request',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign(brief,{svg:false,motion:false,scene:true,request:async(_, {stage})=>{
+  stages.push(stage);
+  if(stage==='ux')return {sections:[{...responses.ux.sections[0],id:'contact',purpose:'Contact details'}]};
+  if(stage==='ui')return {sections:[{...responses.ui.sections[0],id:'contact',purpose:'Contact details'}]};
+  return responses[stage];
+ }});
+ assert.equal(result.source,'ai');
+ assert.deepEqual(stages,['creative','ux','ui']);
+ assert.equal(result.assets.spatial.reason,'no-suitable-section');
+ assert.deepEqual(result.warnings,['spatial unavailable']);
+});

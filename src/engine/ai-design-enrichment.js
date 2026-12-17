@@ -7,6 +7,7 @@ import {generateAiDesign} from './ai-design-pipeline.js';
 import {generateDecorativeSvg} from './ai-svg.js';
 import {generateMotionPlan} from './ai-motion.js';
 import {generateScene} from './ai-scene.js';
+import {scenePlacementCandidates} from './ai-scene-placement.js';
 export async function generateEnrichedDesign(brief,{request,signal,svg=true,motion=true,scene=false,variants=1,refine=false}={}){
  let design;
  let ranking,variant,alternatives;
@@ -31,13 +32,14 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
  };
  const ids=design.composition.sections.map(s=>s.id);
  const sceneBrief=typeof brief.sceneBrief==='string'?brief.sceneBrief.trim().slice(0,1000):'';
+ const candidates=scene?scenePlacementCandidates(design.composition):[];
  const [graphic,animation,spatial]=await Promise.all([
   svg==='procedural'?generateVectorArt(JSON.stringify(brief)??''):svg?generateDecorativeSvg(context,{request:call('svg')}):{source:'disabled',svg:null},
   motion?generateMotionPlan(context,ids,{request:call('motion')}):{source:'disabled',effects:[]},
   // Explicit opt-in only: arbitrary sites never receive decorative geometry by default.
   scene==='assembly'?compileSceneAssembly(brief.sceneAssembly??{}):
   scene==='procedural'?generateProceduralScene(String(brief.sceneBrief??brief.content?.title??design.direction.concept).slice(0,1000)):
-  scene?generateScene({...context,...(sceneBrief?{sceneBrief}:{})},{request:call('scene')}):{source:'disabled',scene:null}
+  scene?(candidates.length?generateScene({...context,...(sceneBrief?{sceneBrief}:{})},{request:call('scene'),sectionCandidates:candidates}):{source:'unavailable',scene:null,valid:false,reason:'no-suitable-section'}):{source:'disabled',scene:null}
  ]);
  if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
  return {...design,ranking,variant,alternatives,assets:{graphic,animation,spatial},warnings:Object.entries({graphic,animation,spatial}).filter(([,v])=>v.source==='unavailable'||v.valid===false).map(([key])=>key+' unavailable')};

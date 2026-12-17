@@ -30,6 +30,7 @@ export async function testDesignPipeline(page) {
     await start.click();
     await page.getByText('Обращений к ИИ: 6 из 6. Учтено токенов: 27.').waitFor();
     assert.match(await preview.getAttribute('srcdoc'),/ai-scene-fallback/);
+    assert.match(await preview.getAttribute('srcdoc'),/data-ai-spatial-section="first"/);
     await page.getByRole('button',{name:'Применить · Макет ИИ №2'}).click();
     assert.match(await preview.getAttribute('srcdoc'),/id="ai-second"/);
     await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
