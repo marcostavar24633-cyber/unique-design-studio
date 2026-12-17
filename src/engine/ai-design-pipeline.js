@@ -22,7 +22,7 @@ export async function generateAiDesign(brief,{request,signal}={}){
  let feedback='',safeCandidate=null,attempts=0,failureKind='stage-response',failureDetails=[];
  for(let attempt=0;attempt<2&&!signal?.aborted;attempt++){
   attempts=attempt+1;
-  const result=await generateAiComposition({...brief,creativeDirection:creative.direction,uxArchitecture:ux.architecture,correction:feedback},{request:call('ui'),recoverSpatial:true,recoverLayout:true});
+  const result=await generateAiComposition({...brief,creativeDirection:creative.direction,uxArchitecture:ux.architecture,correction:feedback},{request:call('ui'),recoverSpatial:true,recoverLayout:true,recoverContract:true});
   if(result.source!=='ai'){feedback=result.fallbackReason;failureKind=result.failureKind;failureDetails=result.failureDetails;continue;}
   failureDetails=[];
   const planned=ux.architecture.sections;

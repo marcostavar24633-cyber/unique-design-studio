@@ -31,11 +31,14 @@ const doc='<!doctype html><meta charset="utf-8"><meta name="viewport" content="w
 const damaged=structuredClone(ui);
 damaged.sections[0].elements[0].style.fontSize='42px';
 damaged.sections[0].elements[1].style.lineHeight=1.5;
+damaged.sections[0].elements[1].role='paragraph';
+damaged.sections[0].elements[2].role='button';
 damaged.sections[0].elements[2].column=7;
 damaged.sections[0].elements[2].mobileOrder=2;
 const recovered=await generateAiDesign(brief,{request:async(_,{stage})=>stage==='creative'?generated.direction:stage==='ux'?generated.architecture:damaged});
 assert.equal(recovered.source,'ai');assert.equal(recovered.attempts,1);
 assert.ok(recovered.warnings.includes('numeric layout repaired'));
+assert.ok(recovered.warnings.includes('element notation repaired'));
 assert.deepEqual(recovered.spatialUi,generated.spatialUi);
 const repaired=renderAiComposition(recovered.composition,content);
 const repairedDoc='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+repaired.css+'</style>'+repaired.html;

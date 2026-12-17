@@ -172,7 +172,7 @@ test('корневой адрес показывает статус сервис
 test('health endpoint доступен без Origin и возвращает статус AI Worker', async () => {
   const res = await worker.fetch(new Request('https://w.dev/health'));
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true, service: 'unique-design-studio-ai', capabilities:{spatialUi:1,designDiagnostics:2,layoutRecovery:1} });
+  assert.deepEqual(await res.json(), { ok: true, service: 'unique-design-studio-ai', capabilities:{spatialUi:1,designDiagnostics:3,layoutRecovery:1,elementContractRecovery:1} });
 });
 
 test('лимит ответа модели — 8192 токена', async () => {
@@ -891,6 +891,29 @@ test('Worker and client accept repaired numeric layout with original spatial eff
  assert.deepEqual(preview.spatialUi,{surfaces:1,extrusions:1,contours:0});assert.ok(preview.warnings.includes('numeric layout repaired'));
  assert.match(preview.html,/data-ai-spatial-ui="surface"/);assert.match(preview.html,/<a href="#contacts">Explore<\/a>/);
  assert.deepEqual(preview.composition.sections[0].elements.map(e=>[e.column,e.span,e.row,e.mobileOrder]),[[1,12,1,1],[1,7,2,2],[8,5,2,3]]);
+});
+
+test('Worker and client accept explicit alternative notation without altering links or headings',async()=>{
+ const {generateAiPreview}=await import('../src/engine/index.js');
+ const plan=JSON.parse(uxReply);plan.sections[0].contentKeys.push('description','cta');
+ const creative=JSON.parse(directionReply);creative.spatialIntent={mode:'relief',rationale:'Product emphasis'};
+ const model={sections:[{id:'intro',purpose:'Offer',elements:[
+  {type:'h1',contentKey:'Offer',grid:{column:1,span:12,row:1,mobileOrder:1},style:{spatial:{type:'extrusion',depth:5}}},
+  {role:'paragraph',content_key:'description',column:1,span:7,row:2,mobileOrder:2},
+  {role:'button',key:'cta',column:8,span:5,row:2,mobileOrder:3,style:{spatial:{type:'surface',depth:4}}}
+ ]}]};
+ const env=aiReturning(...[creative,plan,model].map(v=>JSON.stringify(v)));
+ const project={brand:'Test',niche:'Sculpture',title:'Offer',description:'Original work',cta:'Explore',ctaUrl:'#contacts'};
+ const options={pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing'};
+ const preview=await generateAiPreview(project,{...options,fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),env)});
+ assert.equal(preview.source,'ai');assert.equal(preview.budget.used,3);
+ assert.deepEqual(preview.spatialUi,{surfaces:1,extrusions:1,contours:0});
+ assert.ok(preview.warnings.includes('element notation repaired'));assert.match(preview.html,/<a href="#contacts">Explore<\/a>/);
+ const bad=structuredClone(model);bad.sections[0].elements[2].role='script';
+ const failEnv=aiReturning(...[creative,plan,bad,bad].map(v=>JSON.stringify(v)));
+ const failed=await generateAiPreview(project,{...options,fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),failEnv)});
+ assert.equal(failed.failureKind,'invalid-layout');assert.equal(failed.budget.used,4);
+ assert.deepEqual(failed.failureDetails,['element-placement','element-role']);
 });
 
 test('design budgets reject malformed limits and avoid starting an unaffordable variant', async () => {
