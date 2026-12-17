@@ -5406,7 +5406,15 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  const interactiveScene=document.createElement('input');
  interactiveScene.type='checkbox';
  interactiveScene.id='ai-webgl-export';
- interactiveLabel.append(interactiveScene,' Интерактивное 3D в HTML. При открытии 3D загружается Three.js с jsDelivr. Без сети останется SVG.');
+ interactiveLabel.append(interactiveScene,' Интерактивное 3D в HTML');
+ const offlineLabel=document.createElement('label');
+ const offlineScene=document.createElement('input');
+ offlineScene.type='checkbox';
+ offlineScene.id='ai-offline-3d';
+ offlineScene.checked=false;
+ offlineLabel.hidden=true;
+ offlineLabel.append(offlineScene,' Встроить Three.js для 3D без сети. Если отключить, библиотека загрузится с jsDelivr.');
+ interactiveScene.addEventListener('change',()=>{offlineLabel.hidden=!interactiveScene.checked;});
  sceneFile.onchange=async()=>{
    const file=sceneFile.files?.[0];
    sceneFile.value='';
@@ -5423,7 +5431,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      aiPreviewStatus.textContent='Сцена добавлена. В предпросмотре показана SVG-проекция.';
    }catch{aiPreviewStatus.textContent='Выберите JSON из 3D-редактора размером до 128 КиБ.';}
  };
- aiEditPanel.append(attachScene,sceneFile,interactiveLabel,aiSaveDraft,aiExportDraft);
+ aiEditPanel.append(attachScene,sceneFile,interactiveLabel,offlineLabel,aiSaveDraft,aiExportDraft);
  function groupControls(title, fields, action) {
    const group = document.createElement('fieldset');
    const legend = document.createElement('legend');
@@ -5448,10 +5456,15 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
        return;
      }
      if(aiDraft!==draft || result.project.id!==draft.projectId) return;
-     const html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(draft.content.title || result.project.brand || 'Индивидуальный сайт')+'</title><meta name="description" content="'+esc(draft.content.description || result.project.description || '')+'"><style>body{margin:0}'+rendered.css+'</style></head><body>'+rendered.html+'</body></html>';
+     let html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(draft.content.title || result.project.brand || 'Индивидуальный сайт')+'</title><meta name="description" content="'+esc(draft.content.description || result.project.description || '')+'"><style>body{margin:0}'+rendered.css+'</style></head><body>'+rendered.html+'</body></html>';
+     const offline=interactiveScene.checked&&offlineScene.checked;
+     if(offline){
+       html=await (await import('./offline-scene.js')).embedSceneRuntime(html);
+       if(!currentDraft(draft)||dirtyCopy)return;
+     }
      const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
      const link=document.createElement('a');
-     link.href=url; link.download='ai-site.html';
+     link.href=url; link.download=offline?'ai-site-offline-3d.html':'ai-site.html';
      document.body.append(link);
      try {link.click();} finally {link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
      aiPreviewStatus.textContent='HTML подготовлен к скачиванию.';

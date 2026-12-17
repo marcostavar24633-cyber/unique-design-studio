@@ -177,18 +177,21 @@ $('redo').addEventListener('click',()=>{session.redo();});
 $('save').addEventListener('click',()=>{if(!store){status('Хранилище недоступно');return;}autosave?.flush();const ok=store.save(projectId,session.snapshot().scene,{name:projectName});status(ok?'Сохранено':'Ошибка сохранения');updateProjects();});
 $('load').addEventListener('click',()=>{const id=$('projects').value;if(!id||!store)return;const item=store.load(id);if(!item.valid){status('Не удалось загрузить проект');return;}if(!canSwitchProject())return;projectId=id;projectName=item.name;session.reset(item.scene);updateProjects();status('Проект загружен');});
 $('remove').addEventListener('click',()=>{const id=$('projects').value;if(!id||!store)return;if(store.remove(id)){if(id===projectId)autosave?.cancel();updateProjects();status('Проект удалён');}});
-$('export-scene-html').addEventListener('click',async()=>{
+$('export-scene-html').addEventListener('click',()=>downloadScene(false));
+$('export-scene-offline').addEventListener('click',()=>downloadScene(true));
+async function downloadScene(offline){
  const snapshot=session.snapshot().scene;
  try{
   const {scenePlayerMarkup}=await import('../src/engine/scene-player.js');
-  const html='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3D · UNIQUE</title><body>'+scenePlayerMarkup(snapshot)+'</body></html>';
+  let html='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3D · UNIQUE</title><body>'+scenePlayerMarkup(snapshot)+'</body></html>';
+  if(offline)html=await (await import('./offline-scene.js')).embedSceneRuntime(html);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
-  a.download='unique-3d.html';
+  a.download=offline?'unique-3d-offline.html':'unique-3d.html';
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
  }catch{status('Не удалось подготовить HTML.');}
-});
+}
 $('export').addEventListener('click',()=>{const file=exportSceneProject(session.snapshot().scene,{name:projectName});if(!file)return;const url=URL.createObjectURL(new Blob([file],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='scene-project.json';a.click();URL.revokeObjectURL(url);});
 $('vector-mode').addEventListener('change',()=>{$('depth-field').hidden=$('vector-mode').value!=='extrude';});
 $('add-vector').addEventListener('click',()=>$('vector-file').click());
