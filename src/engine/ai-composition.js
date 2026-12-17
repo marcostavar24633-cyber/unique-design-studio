@@ -27,6 +27,11 @@ function sectionStyle(style) {
   for (const [key,min,max] of SECTION_NUMBERS) {
     if (style[key] !== undefined) { if (!integer(style[key],min,max)) return null; out[key]=style[key]; }
   }
+  if(style.edge!==undefined){
+    const edge=style.edge;
+    if(!Array.isArray(edge)||edge.length<3||edge.length>9||edge.some(n=>!integer(n,0,24)))return null;
+    out.edge=[...edge];
+  }
   if(style.atmosphere!==undefined){
     const a=style.atmosphere;
     if(!object(a)||!color(a.color)||!integer(a.x,0,100)||!integer(a.y,0,100)||!integer(a.size,10,80)||!integer(a.opacity,0,8))return null;
@@ -340,6 +345,7 @@ export function buildAiCompositionPrompt(brief) {
     'Desktop uses section style.columns (integer 4–24, default 12); column and span are integers, column+span <= columns+1. Choose different column counts per section when useful. Row and mobileOrder are integers 1–16. Grid cells must not overlap and mobileOrder must be unique within each section.',
     'Example: a heading at column 1 span 8 row 1 mobileOrder 1; a separate image at column 9 span 4 row 1 mobileOrder 2; action at column 1 span 4 row 2 mobileOrder 3. Use JSON numbers, not CSS units, decimals for lineHeight, or numeric strings. Use 150 for lineHeight 1.5.',
     'Each section may define style: background and foreground as six-digit hex colors, gap 8–64, padding 16–128, radius 0–48 (pixels). Choose foreground and background colors with contrast ratio at least 4.5:1; default background is white and foreground is #111111.',
+    'Optional section style edge: array of 3–9 integer heights 0–24 pixels, evenly spaced across the section width. Generates a decorative lower edge outside the content area. Invent a contour appropriate to the project, or omit it.',
     'Optional section style atmosphere: {color: six-digit HEX,x:0–100,y:0–100,size:10–80,opacity:0–8}, integers. Creates a subtle decorative radial light layer behind content; use sparingly and preserve contrast.',
     'Each element may define style: offsetX and offsetY (-12 to 12 px, image only, desktop only) for subtle spatial positioning, rowSpan 1–4 (desktop grid rows, default 1, no overlapping occupied cells), fontSize 12–112 px, fontWeight 100–900, lineHeight 100–200 percent, letterSpacing -4–12 px, align start/center/end. Use typography to establish hierarchy. Optional mobileFontSize 12–64 px sets independent mobile typography. Image elements may use imageRatio (1/1,4/3,3/4,16/9,9/16,3/2), imageFit cover or contain, imageRadius 0–48 px, focalX and focalY 0–100 percent.',
     'Optional spatial UI: style.spatial may be {type:surface,depth:1–12,lightAngle:0–359,gloss:0–100,radius:0–32} on sections and elements, or {type:extrusion,depth:1–12,lightAngle:0–359,gloss:0–100} on headings and metrics only. Surface action elements may additionally set tiltX and tiltY from -8 to 8 degrees. Parameters are integers, type is a quoted JSON string. Make original depth, lighting and shape decisions based on the content and visual direction, not a template. Omit spatial styling when it would distract, impair legibility or crowd a mobile layout. Keep real text and action content, no CSS, HTML, external assets or scripts.',
