@@ -366,7 +366,7 @@ export default {
       }
 
       // Up to three variants with two UI attempts, two refinements and three assets.
-      const ceiling = pipeline ? 3 * 4 + 2 + 3 : 2;
+      const ceiling = pipeline ? 10 * 4 + 2 + 3 : 2;
       const { maxCalls = ceiling } = input;
       if (!Number.isInteger(maxCalls) || maxCalls < 0 || maxCalls > ceiling) {
         return json({error:'Invalid maxCalls', maxAllowed:ceiling},400,origin);
@@ -395,7 +395,7 @@ export default {
       if (pipeline) {
         const design = await generateEnrichedDesign(brief, {
           svg:input.svg === true, motion:input.motion === true, scene:input.scene === true,
-          variants:input.compare === true ? 2 : 1, refine:input.refine === true, signal,
+          variants:input.compare === true ? 10 : 1, refine:input.refine === true, signal,
           request: async (prompt, { stage }) => {
             const { result } = await call(prompt, stage, 0.5);
             return extractJson(modelOutput(result));
