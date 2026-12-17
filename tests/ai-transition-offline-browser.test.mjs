@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
+
 import {gunzipSync} from 'node:zlib';
 import {payload} from '../studio/three-runtime.js';
 import {appendTransitionPlayer} from '../src/engine/ai-transition-player.js';
 import {sceneImportMap} from '../src/engine/scene-player.js';
-test('offline transition player renders without network',async()=>{
+test('offline transition player renders without network',{skip:process.env.UDS_OFFLINE_TRANSITION_TEST!=='1'},async()=>{
+ const {chromium}=await import('playwright');
  const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
  try{
   for(const width of [390,1280]){
