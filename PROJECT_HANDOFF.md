@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-17T16:22:11.363Z
+Время обновления: 2026-12-17T16:31:42.345Z
 Ветка: main
-Последний commit: 211b90d5458c4ab6a8cecf83ea0efacf36840a81
-Дата коммита: 2026-12-17T20:21:58+04:00
-Сообщение: Review two AI First viewport images and recheck typography before applying repairs (#464)
+Последний commit: ffe60c4f2bcbdc625348699a21042e9bc380216d
+Дата коммита: 2026-12-17T20:31:06+04:00
+Сообщение: Constrain multimodal review output to score schema and bound failure diagnostics (#465)
 
 Последние коммиты:
+- ffe60c4 · 2026-12-17 · Constrain multimodal review output to score schema and bound failure diagnostics (#465)
+- ef866ec · 2026-12-17 · docs: refresh project handoff
 - 211b90d · 2026-12-17 · Review two AI First viewport images and recheck typography before applying repairs (#464)
 - 8a5754b · 2026-12-17 · docs: refresh project handoff
 - b069485 · 2026-12-17 · Embed Three.js in standalone offline HTML exports from AI First and scene editor (#463)
 - 8f93dc9 · 2026-12-17 · docs: refresh project handoff
 - 64dbc46 · 2026-12-17 · Bind canonical element roles to typed source content (#462)
 - d3a9ad0 · 2026-12-17 · docs: refresh project handoff
-- e3b4eda · 2026-12-17 · Normalize explicit AI element notation at generation boundary (#461)
-- aad98f4 · 2026-12-17 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
