@@ -4,6 +4,10 @@ import {MAX_SPATIAL_CONTOURS} from './ai-spatial-contour.js';
 import {summarizeSpatialUi,SPATIAL_DECORATION_WARNING} from './ai-spatial-intent.js';
 const ROLES = new Set(['heading','text','image','action','list','metric']);
 const integer = (n,min,max) => Number.isInteger(n) && n >= min && n <= max;
+const SECTION_NUMBERS=[['gap',8,64],['padding',16,128],['radius',0,48]];
+const ELEMENT_NUMBERS=[['fontSize',12,112],['mobileFontSize',12,64],['fontWeight',100,900],['lineHeight',100,200],['letterSpacing',-4,12],['imageRadius',0,48],['focalX',0,100],['focalY',0,100]];
+const ELEMENT_CHOICES={imageRatio:['1/1','4/3','3/4','16/9','9/16','3/2'],imageFit:['cover','contain'],align:['start','center','end']};
+const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 function luminance(hex) {
   const channels=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
@@ -20,7 +24,7 @@ function sectionStyle(style) {
     const a=luminance(out.background || '#ffffff'), b=luminance(out.foreground || '#111111');
     if ((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)<4.5) return null;
   }
-  for (const [key,min,max] of [['gap',8,64],['padding',16,128],['radius',0,48]]) {
+  for (const [key,min,max] of SECTION_NUMBERS) {
     if (style[key] !== undefined) { if (!integer(style[key],min,max)) return null; out[key]=style[key]; }
   }
   if (style.spatial != null) {
@@ -34,20 +38,11 @@ function elementStyle(style,role) {
   if (style == null) return {};
   if (typeof style !== 'object' || Array.isArray(style)) return null;
   const out = {};
-  for (const [key,min,max] of [['fontSize',12,112],['mobileFontSize',12,64],['fontWeight',100,900],['lineHeight',100,200],['letterSpacing',-4,12],['imageRadius',0,48],['focalX',0,100],['focalY',0,100]]) {
+  for (const [key,min,max] of ELEMENT_NUMBERS) {
     if (style[key] !== undefined) { if (!integer(style[key],min,max)) return null; out[key]=style[key]; }
   }
-  if (style.imageRatio !== undefined) {
-    if (!['1/1','4/3','3/4','16/9','9/16','3/2'].includes(style.imageRatio)) return null;
-    out.imageRatio=style.imageRatio;
-  }
-  if (style.imageFit !== undefined) {
-    if (!['cover','contain'].includes(style.imageFit)) return null;
-    out.imageFit=style.imageFit;
-  }
-  if (style.align !== undefined) {
-    if (!['start','center','end'].includes(style.align)) return null;
-    out.align=style.align;
+  for(const [key,allowed] of Object.entries(ELEMENT_CHOICES)){
+    if(style[key]!==undefined){if(!allowed.includes(style[key]))return null;out[key]=style[key];}
   }
   if (style.spatial != null) {
     const spatial=validateSpatialStyle(style.spatial,role);
@@ -100,7 +95,6 @@ export function validateAiComposition(input) {
 function recoverSpatialDecoration(input) {
   if (!Array.isArray(input?.sections) || input.sections.length > 20) return null;
   let changed=false, contours=0;
-  const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
   const recover=(entry,role)=>{
     if(!object(entry)||!object(entry.style)||entry.style.spatial==null)return entry;
     const raw=entry.style.spatial;
@@ -123,12 +117,117 @@ function recoverSpatialDecoration(input) {
   });
   return changed?{...input,sections}:null;
 }
+
+export const LAYOUT_RECOVERY_WARNING='numeric layout repaired';
+const LAYOUT_ISSUES=[['section-limit','sections: expected 1–20 sections'],['section-metadata','invalid metadata'],['section-style','invalid style'],['element-placement','invalid placement'],['element-style','invalid typography'],['grid-conflict','overlapping grid or duplicate mobile order'],['contour-limit','spatial contours: at most ']];
+export function sanitizeLayoutIssues(input){
+  return Array.isArray(input)?LAYOUT_ISSUES.map(([code])=>code).filter(code=>input.includes(code)):[];
+}
+function layoutIssues(errors){
+  return LAYOUT_ISSUES.filter(([,message])=>errors.some(error=>error.includes(message))).map(([code])=>code);
+}
+function number(value){
+  if(typeof value==='number')return Number.isFinite(value)?value:null;
+  return typeof value==='string'&&/^[+-]?\d{1,6}(?:\.\d{1,6})?$/.test(value.trim())?Number(value):null;
+}
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,Math.round(value)));
+const contrast=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
+const opposite=hex=>contrast(hex,'#000000')>=contrast(hex,'#ffffff')?'#000000':'#ffffff';
+function repairedColor(value){
+  if(color(value))return value;
+  return typeof value==='string'&&/^#[0-9a-f]{3}$/i.test(value)?'#'+[...value.slice(1)].map(c=>c+c).join(''):undefined;
+}
+function repairOptionalStyle(style,role){
+  if(role==='section'?sectionStyle(style):elementStyle(style,role))return style;
+  if(!object(style))return {};
+  const out={};
+  for(const [key,min,max] of role==='section'?SECTION_NUMBERS:ELEMENT_NUMBERS){
+    let raw=style[key];
+    if(typeof raw==='string'){
+      // Only a known numeric unit is removed; arbitrary CSS never enters the contract.
+      if(key==='lineHeight'||key==='focalX'||key==='focalY')raw=raw.trim().replace(/%$/,'');
+      else if(key!=='fontWeight')raw=raw.trim().replace(/px$/i,'');
+    }
+    let n=number(raw);
+    if(n===null)continue;
+    if(key==='lineHeight'&&n>=1&&n<=2&&!String(style[key]).trim().endsWith('%'))n*=100;
+    out[key]=clamp(n,min,max);
+  }
+  if(role==='section'){
+    const bg=repairedColor(style.background),fg=repairedColor(style.foreground);
+    if(bg)out.background=bg;if(fg)out.foreground=fg;
+    if((bg||fg)&&contrast(bg||'#ffffff',fg||'#111111')<4.5){
+      // Preserve the supplied background whenever possible, correct the other color.
+      if(bg)out.foreground=opposite(bg);else out.background=opposite(fg);
+    }
+  }else for(const [key,allowed] of Object.entries(ELEMENT_CHOICES)){
+    const value=key==='imageRatio'&&typeof style[key]==='string'?style[key].replace(':','/'):style[key];
+    if(allowed.includes(value))out[key]=value;
+  }
+  // Spatial recovery is independent and uses its own strict validator.
+  if(style.spatial!=null)out.spatial=style.spatial;
+  return out;
+}
+
+// Reconcile the model's numeric geometry, not its semantics. Reserve existing
+// valid grid cells first; then place conflicts at the closest available position.
+// There are at most 16 elements and 16 rows, so a free row always exists.
+function repairGrid(elements){
+  const geometry=['column','span','row','mobileOrder'];
+  if(elements.some(e=>!object(e)||!geometry.some(key=>number(e[key])!==null)))return null;
+  const desired=elements.map((e,i)=>{
+    const span=clamp(number(e.span)??12,1,12);
+    return {span,column:Math.min(clamp(number(e.column)??1,1,12),13-span),row:clamp(number(e.row)??i+1,1,16),mobileOrder:clamp(number(e.mobileOrder)??i+1,1,16)};
+  });
+  const occupied=new Set(),positions=new Map();
+  const free=(row,column,span)=>Array.from({length:span},(_,i)=>row+':'+(column+i)).every(key=>!occupied.has(key));
+  const reserve=(i,row,column,span)=>{for(let k=0;k<span;k++)occupied.add(row+':'+(column+k));positions.set(i,{row,column,span});};
+  for(const [i,e] of elements.entries()){
+    if(integer(e.column,1,12)&&integer(e.span,1,12)&&e.column+e.span<=13&&integer(e.row,1,16)&&free(e.row,e.column,e.span))reserve(i,e.row,e.column,e.span);
+  }
+  for(const [i,d] of desired.entries()){
+    if(positions.has(i))continue;
+    let best=null,score=Infinity;
+    for(let row=1;row<=16;row++)for(let col=1;col+d.span<=13;col++){
+      if(!free(row,col,d.span))continue;
+      // Prefer nearby cells and, on ties, later rows rather than moving content upward.
+      const cost=Math.abs(row-d.row)*12+Math.abs(col-d.column)+(row<d.row ? .1 : 0);
+      if(cost<score){score=cost;best={row,column:col};}
+    }
+    if(!best)return null;
+    reserve(i,best.row,best.column,d.span);
+  }
+  const stable=elements.every(e=>integer(e.mobileOrder,1,16))&&new Set(elements.map(e=>e.mobileOrder)).size===elements.length;
+  const mobile=new Map();
+  if(!stable)desired.map((d,i)=>({i,order:d.mobileOrder})).sort((a,b)=>a.order-b.order||a.i-b.i).forEach(({i},n)=>mobile.set(i,n+1));
+  return elements.map((e,i)=>({...e,...positions.get(i),mobileOrder:stable?e.mobileOrder:mobile.get(i)}));
+}
+
+function recoverNumericLayout(input){
+  if(!Array.isArray(input?.sections)||input.sections.length<1||input.sections.length>20)return null;
+  let changed=false;
+  const sections=[];
+  for(const section of input.sections){
+    if(!object(section)||!Array.isArray(section.elements)||section.elements.length<1||section.elements.length>16)return null;
+    const grid=repairGrid(section.elements);if(!grid)return null;
+    const style=repairOptionalStyle(section.style,'section');
+    if(style!==section.style)changed=true;
+    const elements=grid.map((e,i)=>{
+      const original=section.elements[i],style=repairOptionalStyle(e.style,e.role);
+      if(style!==original.style||['column','span','row','mobileOrder'].some(k=>e[k]!==original[k]))changed=true;
+      return {...e,style};
+    });
+    sections.push({...section,style,elements});
+  }
+  return changed?{...input,sections}:null;
+}
 export function buildAiCompositionPrompt(brief) {
   return [
     'Design an original website composition from the supplied brief, not a named template.',
     'Return JSON only: {sections:[{id,purpose,elements:[{role,contentKey,column,span,row,mobileOrder}]}]}.',
     'Use 1–20 sections and 1–16 elements per section. Roles: heading,text,image,action,list,metric.',
     'Desktop uses 12 columns; column and span are integers, column+span <= 13. Row and mobileOrder are integers 1–16. Grid cells must not overlap and mobileOrder must be unique within each section.',
+    'Example: a heading at column 1 span 8 row 1 mobileOrder 1; a separate image at column 9 span 4 row 1 mobileOrder 2; action at column 1 span 4 row 2 mobileOrder 3. Use JSON numbers, not CSS units, decimals for lineHeight, or numeric strings. Use 150 for lineHeight 1.5.',
     'Each section may define style: background and foreground as six-digit hex colors, gap 8–64, padding 16–128, radius 0–48 (pixels). Choose foreground and background colors with contrast ratio at least 4.5:1; default background is white and foreground is #111111.',
     'Each element may define style: fontSize 12–112 px, fontWeight 100–900, lineHeight 100–200 percent, letterSpacing -4–12 px, align start/center/end. Use typography to establish hierarchy. Optional mobileFontSize 12–64 px sets independent mobile typography. Image elements may use imageRatio (1/1,4/3,3/4,16/9,9/16,3/2), imageFit cover or contain, imageRadius 0–48 px, focalX and focalY 0–100 percent.',
     'Optional spatial UI: style.spatial may be {type:surface,depth:1–12,lightAngle:0–359,gloss:0–100,radius:0–32} on sections and elements, or {type:extrusion,depth:1–12,lightAngle:0–359,gloss:0–100} on headings and metrics only. Surface action elements may additionally set tiltX and tiltY from -8 to 8 degrees. Parameters are integers, type is a quoted JSON string. Make original depth, lighting and shape decisions based on the content and visual direction, not a template. Omit spatial styling when it would distract, impair legibility or crowd a mobile layout. Keep real text and action content, no CSS, HTML, external assets or scripts.',
@@ -142,23 +241,25 @@ export function buildAiCompositionPrompt(brief) {
 }
 
 /** AI-first orchestration; fallback is explicit and never reported as AI output. */
-export async function generateAiComposition(brief, { request, fallback, recoverSpatial=false } = {}) {
-  let failure,failureKind='response-unavailable';
+export async function generateAiComposition(brief, { request, fallback, recoverSpatial=false, recoverLayout=false } = {}) {
+  let failure,failureKind='response-unavailable',failureDetails=[];
   try {
     if (typeof request !== 'function') throw new Error('AI provider unavailable');
     const response = await request(buildAiCompositionPrompt(brief));
     failureKind='invalid-json';
     const parsed = typeof response === 'string' ? JSON.parse(response) : response;
     failureKind='invalid-layout';
-    let result = validateAiComposition(parsed),recovered=false;
+    let result=validateAiComposition(parsed),candidate=parsed;
+    const warnings=[];
     if(!result.valid&&recoverSpatial){
-      const candidate=recoverSpatialDecoration(parsed);
-      if(candidate){
-        const checked=validateAiComposition(candidate);
-        if(checked.valid){result=checked;recovered=true;}
-      }
+      const spatial=recoverSpatialDecoration(candidate);
+      if(spatial){candidate=spatial;warnings.push(SPATIAL_DECORATION_WARNING);result=validateAiComposition(candidate);}
     }
-    if (!result.valid) throw new Error(result.errors.join('; '));
+    if(!result.valid&&recoverLayout){
+      const layout=recoverNumericLayout(candidate);
+      if(layout){candidate=layout;warnings.push(LAYOUT_RECOVERY_WARNING);result=validateAiComposition(candidate);}
+    }
+    if(!result.valid){failureDetails=layoutIssues(result.errors);throw new Error(result.errors.join('; '));}
     failureKind='content-mismatch';
     const keys = new Set(Object.keys(brief?.content || {}));
     for (const section of result.composition.sections) {
@@ -176,10 +277,10 @@ export async function generateAiComposition(brief, { request, fallback, recoverS
     }
     const used = new Set(result.composition.sections.flatMap(s=>s.elements.map(e=>e.contentKey)));
     for (const key of brief?.requiredKeys || []) if (!used.has(key)) throw new Error('Missing required content: '+key);
-    return {source:'ai',composition:result.composition,spatialUi:summarizeSpatialUi(result.composition),fallbackReason:null,...(recovered?{warnings:[SPATIAL_DECORATION_WARNING]}:{})};
+    return {source:'ai',composition:result.composition,spatialUi:summarizeSpatialUi(result.composition),fallbackReason:null,...(warnings.length?{warnings}:{})};
   } catch (error) {
     failure = error instanceof Error ? error.message : 'AI composition failed';
   }
-  if (typeof fallback !== 'function') return {source:'unavailable',composition:null,fallbackReason:failure,failureKind};
-  return {source:'library',composition:await fallback(brief),fallbackReason:failure,failureKind};
+  if (typeof fallback !== 'function') return {source:'unavailable',composition:null,fallbackReason:failure,failureKind,failureDetails};
+  return {source:'library',composition:await fallback(brief),fallbackReason:failure,failureKind,failureDetails};
 }

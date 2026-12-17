@@ -28,6 +28,17 @@ assert.deepEqual(generated.spatialUi,{surfaces:3,extrusions:1,contours:0});
 assert.deepEqual(stages,['creative','ux','ui']);
 const result=renderAiComposition(generated.composition,content);
 const doc='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+result.css+'</style>'+result.html;
+const damaged=structuredClone(ui);
+damaged.sections[0].elements[0].style.fontSize='42px';
+damaged.sections[0].elements[1].style.lineHeight=1.5;
+damaged.sections[0].elements[2].column=7;
+damaged.sections[0].elements[2].mobileOrder=2;
+const recovered=await generateAiDesign(brief,{request:async(_,{stage})=>stage==='creative'?generated.direction:stage==='ux'?generated.architecture:damaged});
+assert.equal(recovered.source,'ai');assert.equal(recovered.attempts,1);
+assert.ok(recovered.warnings.includes('numeric layout repaired'));
+assert.deepEqual(recovered.spatialUi,generated.spatialUi);
+const repaired=renderAiComposition(recovered.composition,content);
+const repairedDoc='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+repaired.css+'</style>'+repaired.html;
 const browser=await chromium.launch({headless:true});
 try{
  for(const width of [1280,390,320]){
@@ -64,6 +75,18 @@ try{
   await page.emulateMedia({forcedColors:'active'});
   assert.equal(await title.evaluate(el=>getComputedStyle(el).textShadow),'none');
   assert.equal(await link.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  assert.deepEqual(errors,[]);
+  // The actual repaired geometry also has readable, non-overlapping native HTML.
+  await page.emulateMedia({forcedColors:'none',reducedMotion:'reduce'});
+  await page.setContent(repairedDoc);
+  const [rt,rb,rl]=await Promise.all([title.boundingBox(),body.boundingBox(),link.boundingBox()]);
+  if(width<700){assert.ok(rt.y+rt.height<=rb.y);assert.ok(rb.y+rb.height<=rl.y);}
+  else assert.ok(rb.x+rb.width<=rl.x,'repaired grid must not overlap');
+  assert.ok(rl.height>=44);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),'repaired horizontal overflow at '+width);
+  assert.notEqual(await title.evaluate(el=>getComputedStyle(el).textShadow),'none');
+  assert.notEqual(await link.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  assert.equal(await link.getAttribute('href'),'#ai-details');
   assert.deepEqual(errors,[]);
   await page.close();
  }

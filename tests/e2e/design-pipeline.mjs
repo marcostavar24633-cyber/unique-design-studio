@@ -20,6 +20,7 @@ export async function testDesignPipeline(page) {
     calls++;
     if(calls===2)await waiting;
     if(calls===3)return route.fulfill({status:502,headers,json:{stage:'ui',failureKind:'architecture-mismatch',budget:{limit:6,used:4,remaining:2,blocked:false}}});
+    if(calls===4)return route.fulfill({status:502,headers,json:{stage:'ui',failureKind:'invalid-layout',failureDetails:['element-placement','<script>bad</script>'],budget:{limit:6,used:4,remaining:2,blocked:false}}});
     const elements=body.brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1}));
     const layout=(id,span)=>({sections:[{id,purpose:id,elements:elements.map((e,i)=>({...e,...(!i?{span}:{}),...(e.role==='heading'?{style:{spatial:{type:'extrusion',depth:4,lightAngle:45}}}:{})}))}]});
     const design={source:'ai',variant:1,composition:layout('first',12),alternatives:[{variant:2,composition:layout('second',9)}]};
@@ -130,6 +131,11 @@ export async function testDesignPipeline(page) {
     assert.equal(await preview.getAttribute('srcdoc'),previous);
     assert.equal(await preview.isVisible(),true);
     assert.equal(calls,3);
+    await start.click();
+    await page.getByText('ИИ-композиция недоступна. Основной проект не изменён. Этап: UI-макет. Некорректные параметры или сетка макета. Проверка: расположение, роль или ключ элемента.',{exact:true}).waitFor();
+    assert.equal(await preview.getAttribute('srcdoc'),previous);
+    assert.equal(await preview.isVisible(),true);
+    assert.equal(calls,4);
   } finally {
     release();
     await page.unroute(endpoint);

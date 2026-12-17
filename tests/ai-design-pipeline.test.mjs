@@ -88,3 +88,55 @@ test('failed contour correction retains the recovered layout and both warnings',
  assert.equal(result.spatialIntent.applied,false);assert.equal(result.spatialUi.surfaces,1);
  assert.deepEqual(result.warnings,['invalid spatial decoration omitted','spatial UI intent not applied']);
 });
+
+test('model-only numeric repair preserves valid placement, spatial effects and content',async()=>{
+ const model={sections:[{id:'intro',purpose:'Offer',style:{background:'#112',foreground:'#112233',gap:'18px',padding:500,spatial:{type:'surface',depth:4}},elements:[
+  {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{fontSize:'42px',lineHeight:1.5,spatial:{type:'extrusion',depth:4}}},
+  {role:'text',contentKey:'description',column:1,span:7,row:2,mobileOrder:2,style:{fontWeight:1200,align:'unknown'}},
+  {role:'action',contentKey:'cta',column:7,span:5,row:2,mobileOrder:2,style:{fontSize:'16px',imageRatio:'16:9',spatial:{type:'surface',depth:5,contour:[[0,0],[100,100],[100,0],[0,100]]}}}
+ ]}]};
+ const b={content:{title:'Offer',description:'Original work',cta:{role:'action',label:'Explore'}},requiredKeys:['title','description','cta']};
+ const original=structuredClone(model);
+ const raw=await generateAiComposition(b,{request:async()=>model});
+ assert.equal(raw.source,'unavailable');assert.equal(validateAiComposition(model).valid,false);
+ const fixed=await generateAiComposition(b,{request:async()=>model,recoverSpatial:true,recoverLayout:true});
+ assert.equal(fixed.source,'ai');assert.equal(validateAiComposition(fixed.composition).valid,true);
+ assert.deepEqual(fixed.warnings,['invalid spatial decoration omitted','numeric layout repaired']);
+ const [s]=fixed.composition.sections,[h,t,a]=s.elements;
+ assert.deepEqual(s.elements.map(e=>[e.role,e.contentKey,e.column,e.span,e.row,e.mobileOrder]),[
+  ['heading','title',1,12,1,1],['text','description',1,7,2,2],['action','cta',8,5,2,3]
+ ]);
+ assert.equal(s.style.background,'#111122');assert.equal(s.style.foreground,'#ffffff');assert.equal(s.style.padding,128);assert.equal(s.style.gap,18);
+ assert.equal(h.style.fontSize,42);assert.equal(h.style.lineHeight,150);assert.equal(t.style.fontWeight,900);assert.equal(t.style.align,undefined);
+ assert.equal(a.style.imageRatio,'16/9');assert.deepEqual(fixed.spatialUi,{surfaces:2,extrusions:1,contours:0});
+ assert.deepEqual(model,original,'do not mutate provider content');
+});
+
+test('a saturated conflicting grid is repaired deterministically within 16 rows',async()=>{
+ const model={sections:[{id:'intro',purpose:'Offer',elements:Array.from({length:16},()=>({role:'heading',contentKey:'title',column:'12',span:20,row:99,mobileOrder:0}))}]};
+ const r=await generateAiComposition(brief,{request:async()=>model,recoverLayout:true});
+ assert.equal(r.source,'ai');assert.equal(validateAiComposition(r.composition).valid,true);
+ const elements=r.composition.sections[0].elements;
+ assert.equal(new Set(elements.map(e=>e.row)).size,16);
+ assert.ok(elements.every(e=>e.column===1&&e.span===12));
+ assert.deepEqual(elements.map(e=>e.mobileOrder),Array.from({length:16},(_,i)=>i+1));
+ assert.deepEqual(r.composition,(await generateAiComposition(brief,{request:async()=>model,recoverLayout:true})).composition);
+});
+
+test('numeric repair refuses missing semantics, invalid architecture and unrecognizable geometry',async()=>{
+ const cases=[
+  [s=>{s.id='INVALID!';},'section-metadata'],
+  [s=>{s.elements[0].role='script';},'element-placement'],
+  [s=>{for(const key of ['column','span','row','mobileOrder'])delete s.elements[0][key];},'element-placement']
+ ];
+ for(const [damage,detail] of cases){
+  const model=structuredClone(ui);damage(model.sections[0]);
+  const r=await generateAiComposition(brief,{request:async()=>model,recoverLayout:true});
+  assert.equal(r.source,'unavailable');assert.equal(r.failureKind,'invalid-layout');assert.ok(r.failureDetails.includes(detail));
+ }
+ const wrong=structuredClone(ui);wrong.sections[0].elements[0].contentKey='unknown';wrong.sections[0].elements[0].span=13;
+ const r=await generateAiComposition(brief,{request:async()=>wrong,recoverLayout:true});assert.equal(r.source,'unavailable');assert.equal(r.failureKind,'content-mismatch');
+ const wrongArchitecture=structuredClone(ui);wrongArchitecture.sections[0].id='other';wrongArchitecture.sections[0].elements[0].span=13;
+ const p=await generateAiDesign(brief,{request:async(_,{stage})=>stage==='creative'?direction:stage==='ux'?ux:wrongArchitecture});
+ assert.equal(p.source,'unavailable');assert.equal(p.failureKind,'architecture-mismatch');assert.deepEqual(p.failureDetails,[]);
+});
