@@ -17,7 +17,7 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
   design=ranked.recommended.design;
   variant=ranked.recommended.variant;
   // Assets belong only to the selected architecture. Keep alternatives unadorned.
-  alternatives=ranked.candidates.filter(c=>c!==ranked.recommended&&!c.duplicate).slice(0,2)
+  alternatives=ranked.candidates.filter(c=>c!==ranked.recommended&&!c.duplicate).slice(0,9)
    .map(c=>({variant:c.variant,composition:c.design.composition,direction:c.design.direction}));
   ranking=ranked.candidates.map(c=>({variant:c.variant,score:c.review.score,duplicate:c.duplicate,similarity:c.similarity}));
  }else design=await generateAiDesign(brief,{request,signal});
