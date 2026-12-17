@@ -3,7 +3,7 @@ import {validateScene} from './ai-scene.js';
 // Bounded declarative hierarchy, compiled to the existing flat 3D scene schema.
 const identity=[0,0,0,1],origin=[0,0,0];
 const finite=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
-const vec3=(v,min,max)=>Array.isArray(v)&&v.length===3&&v.every(n=>finite(n,min,max));
+const vec3=(v,min,max)=>Array.isArray(v)&&v.length===3&&[0,1,2].every(i=>Object.hasOwn(v,i)&&finite(v[i],min,max));
 const nameOk=v=>typeof v==='string'&&v.length<=64&&!/[<>\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(v);
 const multiply=(a,b)=>[
  a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],
@@ -39,6 +39,7 @@ export function compileSceneAssembly(input,{maxObjects=24,maxDepth=5}={}){
  if(!input||typeof input!=='object'||!Array.isArray(input.assemblies)||!input.assemblies.length||
   !Number.isInteger(maxObjects)||maxObjects<1||maxObjects>24||
   !Number.isInteger(maxDepth)||maxDepth<1||maxDepth>8)return bad();
+ if(input.objects!==undefined&&!Array.isArray(input.objects))return bad();
  const output=Array.isArray(input.objects)?[...input.objects]:[];
  if(output.length>maxObjects||input.assemblies.length>maxObjects)return bad();
  const active=new Set();
@@ -58,7 +59,7 @@ export function compileSceneAssembly(input,{maxObjects=24,maxDepth=5}={}){
   if(node.geometry!==undefined){
    if(output.length>=maxObjects||!finite(worldScale,.1,5)||!vec3(worldPos,-10,10))return false;
    const material={...parent.material};
-   for(const key of ['color','roughness','metalness','physical','relief','profile','holes','depth','deformations']){
+   for(const key of ['color','roughness','metalness','physical','relief','profile','holes','depth','deformations','materialPreset']){
     if(Object.hasOwn(node,key))material[key]=node[key];
    }
    const part={geometry:node.geometry,position:worldPos,rotation:euler(q),scale:worldScale,...material,...(name?{part:name}:{})};

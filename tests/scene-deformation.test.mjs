@@ -31,3 +31,7 @@ test('sparse operations and vertex budgets fail closed',()=>{
  assert.throws(()=>deformVertices(new Float32Array(300003)));
  assert.throws(()=>deformVertices([0,10,0],Array(8).fill({type:'bend',amount:1})));
 });
+
+test('rejects DataView as a vertex buffer',()=>{
+ assert.throws(()=>deformVertices(new DataView(new ArrayBuffer(12))),TypeError);
+});

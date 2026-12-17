@@ -53,9 +53,19 @@ test('rejects sparse deformation lists even before geometry creation',()=>{
  assert.equal(validateScene({...scene,objects:[{...object,deformations:Array(2)}]}).valid,false);
 });
 
+test('AI prompt exposes custom contours and semantic parts',async()=>{
+ const profile=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]];
+ const result=await generateScene({}, {request:async prompt=>{
+  assert.match(prompt,/geometry extrusion/);assert.match(prompt,/shared part names/);
+  return {...scene,objects:[{...object,geometry:'extrusion',profile,depth:.2,part:'Frame'}]};
+ }});
+ assert.equal(result.source,'ai');assert.deepEqual(result.scene.objects[0].profile,profile);assert.equal(result.scene.objects[0].part,'Frame');
+});
+
 test('AI generates compound scenes with inherited transforms',async()=>{
  const result=await generateScene({}, {request:async prompt=>{
   assert.match(prompt,/return assemblies instead of objects/);
+  assert.match(prompt,/geometry extrusion/);
   return {background:scene.background,camera:scene.camera,assemblies:[{part:'Frame',position:[1,0,0],children:[{geometry:'box',position:[1,0,0]}]}]};
  }});
  assert.equal(result.source,'ai');assert.equal(result.valid,true);assert.deepEqual(result.scene.objects[0].position,[2,0,0]);assert.equal(result.scene.objects[0].part,'Frame');

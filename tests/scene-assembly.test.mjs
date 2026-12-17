@@ -110,3 +110,25 @@ test('assembly preserves local deformations without leaking to sibling meshes',(
  scene.assemblies[0].deformations=operations;
  assert.equal(compileSceneAssembly(scene).valid,false);
 });
+
+test('assembly rejects sparse position and rotation vectors',()=>{
+ for(const key of ['position','rotation']){
+  const scene=input();scene.assemblies[0][key]=[0,,0];
+  assert.equal(compileSceneAssembly(scene).valid,false);
+ }
+ assert.equal(compileSceneAssembly(input()).valid,true);
+});
+
+test('assembly rejects malformed optional flat objects',()=>{
+ for(const objects of [null,{},'invalid',42])assert.equal(compileSceneAssembly({...input(),objects}).valid,false);
+ assert.equal(compileSceneAssembly({...input(),objects:[]}).valid,true);
+ assert.equal(compileSceneAssembly(input()).valid,true);
+});
+
+test('assembly leaf material presets match flat scene semantics',()=>{
+ const scene=input();scene.assemblies[0].children[0].materialPreset='chrome';
+ const result=compileSceneAssembly(scene);assert.equal(result.valid,true);
+ assert.equal(result.scene.objects[0].metalness,1);assert.equal(result.scene.objects[0].roughness,.12);
+ assert.equal(result.scene.objects[1].metalness,.15);
+ scene.assemblies[0].children[0].materialPreset='unknown';assert.equal(compileSceneAssembly(scene).valid,false);
+});
