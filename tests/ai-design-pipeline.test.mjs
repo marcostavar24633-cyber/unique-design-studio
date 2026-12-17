@@ -140,3 +140,57 @@ test('numeric repair refuses missing semantics, invalid architecture and unrecog
  const p=await generateAiDesign(brief,{request:async(_,{stage})=>stage==='creative'?direction:stage==='ux'?ux:wrongArchitecture});
  assert.equal(p.source,'unavailable');assert.equal(p.failureKind,'architecture-mismatch');assert.deepEqual(p.failureDetails,[]);
 });
+
+test('AI team recovers explicit element notation aliases and exact content binding before spatial validation',async()=>{
+ const b={content:{title:'Мебель как скульптура',description:'Original work',cta:{role:'action',label:'Explore'}},requiredKeys:['title','description','cta']};
+ const planned={sections:[{...ux.sections[0],contentKeys:b.requiredKeys}]};
+ const model={sections:[{id:'intro',purpose:'Offer',elements:[
+  {type:'h1',contentKey:'Мебель как скульптура',grid:{col:1,colSpan:12,row:1,mobile_order:1},style:{spatial:{type:'extrusion',depth:5}}},
+  {role:'paragraph',content_key:'description',layout:{column:1,columnSpan:7,row:2,mobileOrder:2}},
+  {role:'button',key:'cta',placement:{column:8,span:5,row:2,mobileOrder:3},style:{spatial:{type:'surface',depth:4,tiltX:3}}}
+ ]}]};
+ const before=structuredClone(model);
+ assert.equal(validateAiComposition(model).valid,false);
+ assert.equal((await generateAiComposition(b,{request:async()=>model})).source,'unavailable');
+ const calls=[];
+ const r=await generateAiDesign(b,{request:async(prompt,{stage})=>{
+  calls.push(stage);
+  if(stage==='creative')return direction;
+  if(stage==='ux')return planned;
+  assert.match(prompt,/"contentKey":"cta","roles":\["action"\]/);
+  return model;
+ }});
+ assert.equal(r.source,'ai');assert.deepEqual(calls,['creative','ux','ui']);
+ assert.deepEqual(r.warnings,['element notation repaired']);
+ assert.deepEqual(r.composition.sections[0].elements.map(e=>[e.role,e.contentKey,e.column,e.span,e.row,e.mobileOrder]),[
+  ['heading','title',1,12,1,1],['text','description',1,7,2,2],['action','cta',8,5,2,3]
+ ]);
+ assert.deepEqual(r.spatialUi,{surfaces:1,extrusions:1,contours:0});
+ assert.deepEqual(model,before);
+});
+
+test('notation repair refuses ambiguous keys, conflicts and unknown roles; reports precise subrules',async()=>{
+ const b={content:{title:'Same text',other:'Same text'},requiredKeys:['title']};
+ for(const [mutate,issue] of [
+  [e=>{e.role='script';},'element-role'],
+  [e=>{e.contentKey='Same text';},'element-content-key'],
+  [e=>{delete e.contentKey;e.key='title';e.content_key='other';},'element-content-key'],
+  [e=>{delete e.column;delete e.span;delete e.row;delete e.mobileOrder;e.grid={col:1,column:2};},'element-geometry']
+ ]){
+  const model=structuredClone(ui);mutate(model.sections[0].elements[0]);
+  const r=await generateAiComposition(b,{request:async()=>model,recoverContract:true,recoverLayout:true,recoverSpatial:true});
+  assert.equal(r.source,'unavailable');assert.equal(r.failureKind,'invalid-layout');assert.ok(r.failureDetails.includes(issue));assert.ok(r.failureDetails.includes('element-placement'));
+ }
+ const unknown=structuredClone(ui);unknown.sections[0].elements[0].contentKey='made-up';
+ const r=await generateAiComposition(b,{request:async()=>unknown,recoverContract:true});
+ assert.equal(r.source,'unavailable');assert.equal(r.failureKind,'content-mismatch');assert.deepEqual(r.failureDetails,['element-content-key']);
+});
+
+test('notation repair recognizes a unique exact value even when its spelling is a valid key',async()=>{
+ const b={content:{title:'Offer'},requiredKeys:['title']};
+ const model=structuredClone(ui);model.sections[0].elements[0].contentKey='Offer';
+ const r=await generateAiComposition(b,{request:async()=>model,recoverContract:true});
+ assert.equal(r.source,'ai');assert.equal(r.composition.sections[0].elements[0].contentKey,'title');
+ assert.deepEqual(r.warnings,['element notation repaired']);
+ assert.equal((await generateAiComposition(b,{request:async()=>model})).source,'unavailable');
+});
