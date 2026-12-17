@@ -140,7 +140,7 @@ function recoverSpatialDecoration(input) {
 }
 
 export const LAYOUT_RECOVERY_WARNING='numeric layout repaired';
-const LAYOUT_ISSUES=[['section-limit','sections: expected 1–20 sections'],['section-metadata','invalid metadata'],['section-style','invalid style'],['element-placement','invalid placement'],['element-object','element-object'],['element-role','element-role'],['element-content-key','element-content-key'],['element-geometry','element-geometry'],['element-style','invalid typography'],['grid-conflict','overlapping grid or duplicate mobile order'],['contour-limit','spatial contours: at most ']];
+const LAYOUT_ISSUES=[['section-limit','sections: expected 1–20 sections'],['section-metadata','invalid metadata'],['section-style','invalid style'],['element-placement','invalid placement'],['element-object','element-object'],['element-role','element-role'],['element-content-key','element-content-key'],['element-geometry','element-geometry'],['element-style','invalid typography'],['grid-conflict','overlapping grid or duplicate mobile order'],['mobile-span','invalid mobile span'],['contour-limit','spatial contours: at most ']];
 export function sanitizeLayoutIssues(input){
   return Array.isArray(input)?LAYOUT_ISSUES.map(([code])=>code).filter(code=>input.includes(code)):[];
 }
@@ -344,6 +344,7 @@ export function buildAiCompositionPrompt(brief) {
     'Return JSON only: {sections:[{id,purpose,elements:[{role,contentKey,column,span,row,mobileOrder}]}]}.',
     'Use 1–20 sections and 1–16 elements per section. Roles: heading,text,image,action,list,metric.',
     'Desktop uses section style.columns (integer 4–24, default 12); column and span are integers, column+span <= columns+1. Choose different column counts per section when useful. Row and mobileOrder are integers 1–16. Grid cells must not overlap and mobileOrder must be unique within each section.',
+    'Mobile is an independent composition: section style.mobileColumns is an integer 1–4 (default 1). Element style.mobileSpan is an integer 1–mobileColumns (default full width). Place related small items side by side, keep long text and primary headings full width, and choose mobileOrder independently. At 320px prefer at most two columns for readable content; never shrink text to fit. Use different mobile compositions across sections, not a desktop copy.',
     'Example: a heading at column 1 span 8 row 1 mobileOrder 1; a separate image at column 9 span 4 row 1 mobileOrder 2; action at column 1 span 4 row 2 mobileOrder 3. Use JSON numbers, not CSS units, decimals for lineHeight, or numeric strings. Use 150 for lineHeight 1.5.',
     'Each section may define style: background and foreground as six-digit hex colors, gap 8–64, padding 16–128, radius 0–48 (pixels). Choose foreground and background colors with contrast ratio at least 4.5:1; default background is white and foreground is #111111.',
     'Optional section style edge: array of 3–9 integer heights 0–24 pixels, evenly spaced across the section width. Generates a decorative lower edge outside the content area. Invent a contour appropriate to the project, or omit it.',
