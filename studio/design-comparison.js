@@ -10,7 +10,7 @@ const reasons = {
 };
 
 export function compareDesigns(raw, registry, apply) {
-  const {variants, recommended, reason} = rankDesignVariants(raw,{registry, diverse:true});
+  const {variants, recommended, reason} = rankDesignVariants(raw,{registry, diverse:true,count:10});
   const id = Number(raw.designVariant);
   const current = Number.isFinite(id) ? Math.min(1000000, Math.max(0, Math.trunc(id))) : 0;
   const dialog = document.createElement('dialog');
@@ -52,6 +52,7 @@ export function compareDesigns(raw, registry, apply) {
     card.querySelector('small').textContent = 'Качество ' + quality.score + '/100 · Критических ошибок ' + counts.critical +
       ' · Высокий приоритет ' + counts.high + (uniquenessCheck.comparedWith.length ? ' · Сходство до ' + Math.round(similarity*100) + '%' : '');
     const frame = card.querySelector('iframe');
+    frame.loading = 'lazy';
     frame.title = card.querySelector('h3').textContent;
     frame.addEventListener('load',()=>frame.nextElementSibling?.remove(),{once:true});
     frame.srcdoc = previewDocument(generated.html);
