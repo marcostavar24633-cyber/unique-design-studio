@@ -2,8 +2,10 @@ import {createTransitionSurface} from './ai-transition-three.js';
 
 // Explicit mounting by the host; CSS gradients remain visible on failure.
 export function mountTransition(THREE,element){
-  let renderer,surface,observer,scene,light;
+  let renderer,surface,observer,scene,light,disposed=false;
   const canvasCleanup=()=>{
+    if(disposed)return;
+    disposed=true;
     observer?.disconnect();
     surface?.geometry.dispose();
     surface?.material.dispose();
@@ -29,6 +31,7 @@ export function mountTransition(THREE,element){
     canvas.setAttribute('aria-hidden','true');
     let mobile;
     const draw=()=>{
+      if(disposed)return;
       try{
         const w=element.clientWidth,h=element.clientHeight;
         if(!w||!h)return;
@@ -43,11 +46,12 @@ export function mountTransition(THREE,element){
         renderer.render(scene,camera);
       }catch{canvasCleanup();}
     };
+    canvas.addEventListener('webglcontextlost',canvasCleanup,{once:true});
     element.append(canvas);
     observer=new ResizeObserver(draw);
     observer.observe(element);
     draw();
-    return canvasCleanup;
+    return disposed?null:canvasCleanup;
   }catch{canvasCleanup();return null;}
 }
 
