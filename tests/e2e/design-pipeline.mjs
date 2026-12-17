@@ -32,6 +32,11 @@ export async function testDesignPipeline(page) {
     assert.match(await preview.getAttribute('srcdoc'),/ai-scene-fallback/);
     assert.match(await preview.getAttribute('srcdoc'),/data-ai-spatial-section="first"/);
     assert.match(await preview.getAttribute('srcdoc'),/data-ai-spatial-ui="extrusion"/);
+    await page.getByRole('button',{name:'Применить · Макет ИИ №2'}).click();
+    assert.match(await preview.getAttribute('srcdoc'),/id="ai-second"/);
+    await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
+    assert.match(await preview.getAttribute('srcdoc'),/id="ai-first"/);
+    // Selecting a generated alternative clears its comparison cards on manual edit.
     const sectionVolume=page.getByRole('group',{name:'Объём секции'});
     await sectionVolume.getByLabel('Форма секции').selectOption('surface');
     await sectionVolume.getByLabel('Глубина (секции)').fill('7');
@@ -45,10 +50,6 @@ export async function testDesignPipeline(page) {
     await page.waitForFunction(()=>!document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc.includes('data-ai-spatial-ui="extrusion" data-ai-spatial-role="heading"'));
     await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc.includes('data-ai-spatial-ui="extrusion" data-ai-spatial-role="heading"'));
-    await page.getByRole('button',{name:'Применить · Макет ИИ №2'}).click();
-    assert.match(await preview.getAttribute('srcdoc'),/id="ai-second"/);
-    await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
-    assert.match(await preview.getAttribute('srcdoc'),/id="ai-first"/);
     const previous=await preview.getAttribute('srcdoc');
     await Promise.all([page.waitForRequest(r=>r.method()==='POST'&&r.url()===endpoint),start.click()]);
     await page.getByRole('button',{name:'Остановить проектирование'}).click();
