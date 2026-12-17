@@ -42,6 +42,22 @@ export async function testDesignPipeline(page) {
     await sectionVolume.getByLabel('Глубина (секции)').fill('7');
     await sectionVolume.getByRole('button',{name:'Применить объём секции'}).click();
     await page.waitForFunction(()=>document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc.includes('<section data-ai-spatial-ui="surface"'));
+    const geometry=[[0,18],[18,0],[86,0],[100,14],[100,80],[80,100],[10,100],[0,90]];
+    const contourField=sectionVolume.getByLabel('Контур секции (JSON)');
+    await contourField.fill(JSON.stringify(geometry));
+    await sectionVolume.getByRole('button',{name:'Применить объём секции'}).click();
+    // Match the section's rendered attributes, not the same selector in the stylesheet.
+    const waitForContourDepth=depth=>page.waitForFunction(expected=>{
+      const source=document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc;
+      const section=new DOMParser().parseFromString(source,'text/html').querySelector('section[data-ai-spatial-contour="true"]');
+      return section?.style.getPropertyValue('--sp-depth')===expected;
+    },depth+'px');
+    await waitForContourDepth(7);
+    assert.equal(JSON.parse(await contourField.inputValue()).length,geometry.length);
+    await sectionVolume.getByLabel('Глубина (секции)').fill('9');
+    await sectionVolume.getByRole('button',{name:'Применить объём секции'}).click();
+    await waitForContourDepth(9);
+    assert.equal(JSON.parse(await contourField.inputValue()).length,geometry.length);
     await page.getByLabel('Элемент ИИ-секции').selectOption({label:'Заголовок · title'});
     const elementVolume=page.getByRole('group',{name:'Объём элемента'});
     await elementVolume.getByLabel('Форма элемента').selectOption('');

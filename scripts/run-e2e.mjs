@@ -11,7 +11,7 @@ const quick = process.argv.includes('--quick');
 const suites = quick
   ? ['tests/e2e/generator-sections-quiz.mjs']
   : [
-      'tests/e2e/spatial-ui.mjs', 'tests/e2e/scroll-behavior.mjs', 'tests/e2e/responsive.mjs', 'tests/e2e/templates.mjs',
+      'tests/e2e/spatial-contour.mjs', 'tests/e2e/spatial-ui.mjs', 'tests/e2e/scroll-behavior.mjs', 'tests/e2e/responsive.mjs', 'tests/e2e/templates.mjs',
       'tests/e2e/repo-editor.mjs', 'tests/e2e/studio-workflow.mjs', 'tests/e2e/prompt-manager.mjs',
       'tests/e2e/commerce-interactions.mjs', 'tests/e2e/project-history.mjs', 'tests/e2e/project-storage.mjs',
       'tests/e2e/ai-usage.mjs', 'tests/e2e/editor-controls.mjs', 'tests/e2e/image-generation.mjs',

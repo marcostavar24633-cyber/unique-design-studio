@@ -1,4 +1,5 @@
 import {validateSpatialStyle} from '../src/engine/ai-spatial-ui.js';
+import {validateSpatialContour} from '../src/engine/ai-spatial-contour.js';
 
 // Reuse the composition editor's validated, undoable operations. Controls do
 // not mutate the draft and need neither an AI request nor any network asset.
@@ -21,10 +22,21 @@ export function createSpatialControls(document,{scope,onApply}){
   const input=document.createElement('input');input.type='number';input.min=String(minimum);input.max=String(maximum);input.step='1';input.required=true;
   field.append(input);group.append(field);fields[key]={field,input,initial};
  }
+ const contourField=document.createElement('label');
+ contourField.textContent='Контур '+name+' (JSON) ';
+ const contourInput=document.createElement('textarea');
+ contourInput.rows=2;contourInput.maxLength=300;
+ contourInput.placeholder='[[0,15],[15,0],[100,0],[100,100],[0,100]]';
+ contourInput.setAttribute('aria-label','Контур '+name+' (JSON)');
+ contourInput.addEventListener('input',()=>contourInput.setCustomValidity(''));
+ contourField.append(contourInput);group.append(contourField);
  const apply=document.createElement('button');apply.type='button';apply.textContent='Применить объём '+name;
  group.append(apply);
  let role=section?'section':null;
  const update=()=>{
+  const hasSurface=type.value==='surface';
+  contourField.hidden=!hasSurface;contourField.style.display=hasSurface?'':'none';
+  contourInput.disabled=!hasSurface;
   for(const [key,{field,input}] of Object.entries(fields)){
    const active=Boolean(type.value)&&(!['radius','tiltX','tiltY'].includes(key)||type.value==='surface')&&(!key.startsWith('tilt')||role==='action');
    field.hidden=!active;field.style.display=active?'':'none';input.disabled=!active;
@@ -40,6 +52,15 @@ export function createSpatialControls(document,{scope,onApply}){
    if(!input.checkValidity()){input.reportValidity();return;}
    values[key]=input.valueAsNumber;
   }
+  if(!contourInput.disabled&&contourInput.value.trim()){
+   let vertices;
+   try{vertices=validateSpatialContour(JSON.parse(contourInput.value));}catch{/* invalid JSON */}
+   if(!vertices){
+    contourInput.setCustomValidity('Нужны 4–12 вершин выпуклого контура в диапазоне 0–100, с широкой центральной областью.');
+    contourInput.reportValidity();return;
+   }
+   contourInput.setCustomValidity('');values.contour=vertices;
+  }
   const checked=validateSpatialStyle(values,role);
   if(checked)onApply(checked);
  };
@@ -50,6 +71,8 @@ export function createSpatialControls(document,{scope,onApply}){
   addOption('','Без объёма');addOption('surface','Объёмная поверхность');
   if(['heading','metric'].includes(role))addOption('extrusion','Рельефный текст');
   type.value=style?.type??'';
+  contourInput.value=style?.contour?JSON.stringify(style.contour):'';
+  contourInput.setCustomValidity('');
   for(const [key,{input,initial}] of Object.entries(fields))input.value=String(style?.[key]??initial);
   update();
  }
