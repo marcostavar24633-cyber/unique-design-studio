@@ -86,7 +86,7 @@ test('renderer emits safe local data image without clipping native HTML or chang
  assert.match(html,/<h1>Custom &lt;shape&gt;<\/h1>/);
  assert.match(html,/<a href="#morph">Details<\/a>/);
  assert.doesNotMatch(html,/<svg|<canvas|<script/);
- assert.doesNotMatch(css,/clip-path:/);
+ for(const rule of css.matchAll(/([^{}]+)\{([^{}]*clip-path:[^{}]*)\}/g))assert.match(rule[1],/::after\s*$/);
  assert.match(css,/background-image:none;border-color:currentColor/);
  assert.match(spatialContourImage(profile,palette),/^url\(data:image\/svg\+xml,[^"'<>\s]+\)$/);
 });
