@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-17T08:45:02.216Z
+Время обновления: 2026-12-17T09:00:15.601Z
 Ветка: main
-Последний commit: 719228a19ef36311d32140b2db3f037176c18b4e
-Дата коммита: 2026-12-17T12:44:48+04:00
-Сообщение: Visual contour vertex editor for generated spatial UI (#457)
+Последний commit: f6f95b9352f0441e4e28e68fec1f5656b3547982
+Дата коммита: 2026-12-17T13:00:03+04:00
+Сообщение: Coordinate automatic spatial UI intent through AI generation and Worker (#458)
 
 Последние коммиты:
+- f6f95b9 · 2026-12-17 · Coordinate automatic spatial UI intent through AI generation and Worker (#458)
+- 6223511 · 2026-12-17 · docs: refresh project handoff
 - 719228a · 2026-12-17 · Visual contour vertex editor for generated spatial UI (#457)
 - a7fbe6f · 2026-12-17 · docs: refresh project handoff
 - 2b71cdf · 2026-12-17 · Fix 3D editor startup: embed styles and recover from failed module loads (#456)
 - 7ef06bf · 2026-12-17 · docs: refresh project handoff
 - 37fe748 · 2026-12-17 · AI Spatial UI: export original contours as physical 3D scene projects (#455)
 - abe9b91 · 2026-12-17 · docs: refresh project handoff
-- 678812a · 2026-12-17 · AI Spatial UI: original faceted contours with contrast-safe projection (#454)
-- 06878e5 · 2026-12-17 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
