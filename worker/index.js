@@ -338,6 +338,22 @@ export default {
       return json({ error: 'Некорректный JSON' }, 400, origin);
     }
 
+    if(input?.task==='ai-component-variants'){
+      if(typeof input.prompt!=='string'||!input.prompt.trim()||input.prompt.length>6000)return json({error:'Invalid component prompt'},400,origin);
+      const budget=designBudget(1,request.signal);
+      try {
+        const {result}=await runTextModel(env,MODEL,{
+          messages:[{role:'system',content:'Return only JSON with a styles array of at most three numeric component style objects. Never return HTML, CSS or scripts.'},{role:'user',content:input.prompt}],
+          max_tokens:1200,temperature:0.6,...NO_THINKING
+        },budget.forStage('component'));
+        const parsed=extractJson(modelOutput(result));
+        if(!Array.isArray(parsed?.styles))return json({error:'Invalid component response'},502,origin);
+        return json({styles:parsed.styles.slice(0,3),budget:budget.snapshot(),stageUsage:budget.usage},200,origin);
+      } catch {
+        return json({error:'Component generation unavailable',budget:budget.snapshot()},502,origin);
+      }
+    }
+
     if (input?.task === 'ai-design-pipeline' || input?.task === 'ai-composition') {
       const pipeline = input.task === 'ai-design-pipeline';
       const brief = input.brief;
