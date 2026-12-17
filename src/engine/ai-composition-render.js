@@ -7,6 +7,9 @@ export function renderAiComposition(input, content) {
   if (!result.valid) throw new Error(result.errors.join('; '));
   const data = content || {};
   let heading = false, hasSpatial = false;
+  // One lighting direction per page; legacy pages without materials retain their own lights.
+  const globalLight=result.composition.sections.flatMap(s=>[s.style.material,...s.elements.map(e=>e.style.material)]).find(m=>m&&m.intensity>0)?.angle;
+  const lit=style=>style&&globalLight!==undefined?{...style,lightAngle:globalLight}:style;
   const sections = result.composition.sections.map((section,index) => {
     const palette={background:section.style.background||'#ffffff',foreground:section.style.foreground||'#111111'};
     const materialLayer=m=>{
@@ -14,7 +17,7 @@ export function renderAiComposition(input, content) {
       const alpha=Math.round(m.intensity*2.55).toString(16).padStart(2,'0');
       const shine=Math.round(m.intensity*m.reflectivity*0.0255).toString(16).padStart(2,'0');
       const spread=10+Math.round(m.roughness*0.35);
-      return 'linear-gradient('+m.angle+'deg,'+m.tint+alpha+',transparent '+(50-spread)+'%,#ffffff'+shine+' 50%,transparent '+(50+spread)+'%,'+m.tint+alpha+')';
+      return 'linear-gradient('+(globalLight??m.angle)+'deg,'+m.tint+alpha+',transparent '+(50-spread)+'%,#ffffff'+shine+' 50%,transparent '+(50+spread)+'%,'+m.tint+alpha+')';
     };
     const elements = section.elements.map(e => {
       if (!Object.hasOwn(data,e.contentKey)) throw new Error('Missing content: '+e.contentKey);
@@ -29,14 +32,14 @@ export function renderAiComposition(input, content) {
         default: html='<p>'+esc(value)+'</p>';
       }
       const t=e.style;
-      const spatial=spatialStyleAttributes(t.spatial,e.role,palette);
+      const spatial=spatialStyleAttributes(lit(t.spatial),e.role,palette);
       if(spatial.attribute)hasSpatial=true;
       const imageStyle=e.role==='image'?[t.mobileOffsetX!==undefined && '--ai-mobile-offset-x:'+t.mobileOffsetX+'px',t.mobileOffsetY!==undefined && '--ai-mobile-offset-y:'+t.mobileOffsetY+'px',t.offsetX!==undefined && '--ai-offset-x:'+t.offsetX+'px',t.offsetY!==undefined && '--ai-offset-y:'+t.offsetY+'px',t.imageFade && '--ai-image-fade:linear-gradient('+t.imageFade.angle+'deg,#000 '+t.imageFade.start+'%,transparent 100%)',t.mobileImageFade && '--ai-mobile-image-fade:linear-gradient('+t.mobileImageFade.angle+'deg,#000 '+t.mobileImageFade.start+'%,transparent 100%)',t.imageRatio && '--ai-image-ratio:'+t.imageRatio,t.mobileImageRatio && '--ai-mobile-image-ratio:'+t.mobileImageRatio,t.imageFit && '--ai-image-fit:'+t.imageFit,t.imageRadius!==undefined && '--ai-image-radius:'+t.imageRadius+'px','--ai-image-position:'+(t.focalX??50)+'% '+(t.focalY??50)+'%'].filter(Boolean).join(';'):'';
       const typography=[t.mobileSpan!==undefined && '--ai-mobile-span:'+t.mobileSpan,t.rowSpan!==undefined && '--ai-row-span:'+t.rowSpan,t.mobileFontSize!==undefined && '--ai-mobile-size:'+t.mobileFontSize+'px',t.fontSize!==undefined && '--ai-font:'+t.fontSize+'px',t.fontWeight!==undefined && 'font-weight:'+t.fontWeight,t.lineHeight!==undefined && 'line-height:'+(t.lineHeight/100),t.letterSpacing!==undefined && 'letter-spacing:'+t.letterSpacing+'px',t.align && 'text-align:'+t.align].filter(Boolean).join(';');
       return '<div class="ai-element"'+spatial.attribute+(spatial.attribute?' data-ai-spatial-role="'+e.role+'"':'')+' style="--col:'+e.column+';--span:'+e.span+';--row:'+e.row+';--mobile:'+e.mobileOrder+';'+typography+';'+imageStyle+(e.role==='action'&&t.material?';--ai-material:'+materialLayer(t.material):'')+(spatial.variables?';'+spatial.variables:'')+'">'+html+'</div>';
     }).join('');
     const s = section.style;
-    const spatial=spatialStyleAttributes(s.spatial,'section',palette);
+    const spatial=spatialStyleAttributes(lit(s.spatial),'section',palette);
     const usesSpatial=Boolean(spatial.attribute)||section.elements.some(e=>e.style.spatial);
     if(usesSpatial)hasSpatial=true;
     const t=s.transition;
