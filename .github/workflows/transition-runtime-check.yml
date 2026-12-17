@@ -1,0 +1,34 @@
+name: Offline transition runtime check
+on:
+  pull_request:
+    paths:
+      - 'scripts/pack-scene-runtime.mjs'
+      - 'studio/three-runtime.js'
+      - 'src/engine/ai-transition-*.js'
+      - '.github/workflows/transition-runtime-check.yml'
+permissions:
+  contents: read
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix /tmp/uds-runtime three@0.180.0 esbuild@0.25.12
+      - run: node scripts/pack-scene-runtime.mjs /tmp/uds-runtime
+      - run: |
+          node --input-type=module <<'JS'
+          import {payload} from './studio/three-runtime.js';
+          import {gunzipSync} from 'node:zlib';
+          const source=gunzipSync(Buffer.from(payload,'base64'));
+          const runtime=await import('data:text/javascript;base64,'+source.toString('base64'));
+          for(const name of ['AmbientLight','OrthographicCamera','MeshStandardMaterial','DoubleSide','WebGLRenderer']){
+            if(runtime[name]===undefined)throw Error('Missing '+name);
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packed-three-runtime
+          path: studio/three-runtime.js
