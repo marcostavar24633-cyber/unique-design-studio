@@ -30,13 +30,14 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
   return result;
  };
  const ids=design.composition.sections.map(s=>s.id);
+ const sceneBrief=typeof brief.sceneBrief==='string'?brief.sceneBrief.trim().slice(0,1000):'';
  const [graphic,animation,spatial]=await Promise.all([
   svg==='procedural'?generateVectorArt(JSON.stringify(brief)??''):svg?generateDecorativeSvg(context,{request:call('svg')}):{source:'disabled',svg:null},
   motion?generateMotionPlan(context,ids,{request:call('motion')}):{source:'disabled',effects:[]},
   // Explicit opt-in only: arbitrary sites never receive decorative geometry by default.
   scene==='assembly'?compileSceneAssembly(brief.sceneAssembly??{}):
   scene==='procedural'?generateProceduralScene(String(brief.sceneBrief??brief.content?.title??design.direction.concept).slice(0,1000)):
-  scene?generateScene(context,{request:call('scene')}):{source:'disabled',scene:null}
+  scene?generateScene({...context,...(sceneBrief?{sceneBrief}:{})},{request:call('scene')}):{source:'disabled',scene:null}
  ]);
  if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
  return {...design,ranking,variant,alternatives,assets:{graphic,animation,spatial},warnings:Object.entries({graphic,animation,spatial}).filter(([,v])=>v.source==='unavailable'||v.valid===false).map(([key])=>key+' unavailable')};
