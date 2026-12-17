@@ -27,6 +27,11 @@ function sectionStyle(style) {
   for (const [key,min,max] of SECTION_NUMBERS) {
     if (style[key] !== undefined) { if (!integer(style[key],min,max)) return null; out[key]=style[key]; }
   }
+  if(style.atmosphere!==undefined){
+    const a=style.atmosphere;
+    if(!object(a)||!color(a.color)||!integer(a.x,0,100)||!integer(a.y,0,100)||!integer(a.size,10,80)||!integer(a.opacity,0,8))return null;
+    out.atmosphere={color:a.color,x:a.x,y:a.y,size:a.size,opacity:a.opacity};
+  }
   if (style.spatial != null) {
     const spatial=validateSpatialStyle(style.spatial,'section');
     if (!spatial) return null;
@@ -330,6 +335,7 @@ export function buildAiCompositionPrompt(brief) {
     'Desktop uses 12 columns; column and span are integers, column+span <= 13. Row and mobileOrder are integers 1–16. Grid cells must not overlap and mobileOrder must be unique within each section.',
     'Example: a heading at column 1 span 8 row 1 mobileOrder 1; a separate image at column 9 span 4 row 1 mobileOrder 2; action at column 1 span 4 row 2 mobileOrder 3. Use JSON numbers, not CSS units, decimals for lineHeight, or numeric strings. Use 150 for lineHeight 1.5.',
     'Each section may define style: background and foreground as six-digit hex colors, gap 8–64, padding 16–128, radius 0–48 (pixels). Choose foreground and background colors with contrast ratio at least 4.5:1; default background is white and foreground is #111111.',
+    'Optional section style atmosphere: {color: six-digit HEX,x:0–100,y:0–100,size:10–80,opacity:0–8}, integers. Creates a subtle decorative radial light layer behind content; use sparingly and preserve contrast.',
     'Each element may define style: fontSize 12–112 px, fontWeight 100–900, lineHeight 100–200 percent, letterSpacing -4–12 px, align start/center/end. Use typography to establish hierarchy. Optional mobileFontSize 12–64 px sets independent mobile typography. Image elements may use imageRatio (1/1,4/3,3/4,16/9,9/16,3/2), imageFit cover or contain, imageRadius 0–48 px, focalX and focalY 0–100 percent.',
     'Optional spatial UI: style.spatial may be {type:surface,depth:1–12,lightAngle:0–359,gloss:0–100,radius:0–32} on sections and elements, or {type:extrusion,depth:1–12,lightAngle:0–359,gloss:0–100} on headings and metrics only. Surface action elements may additionally set tiltX and tiltY from -8 to 8 degrees. Parameters are integers, type is a quoted JSON string. Make original depth, lighting and shape decisions based on the content and visual direction, not a template. Omit spatial styling when it would distract, impair legibility or crowd a mobile layout. Keep real text and action content, no CSS, HTML, external assets or scripts.',
     'For an original spatial surface, optionally add contour: 4–12 ordered convex vertices [x,y], integer coordinates 0–100, simple polygon, area at least 5000, containing all four points [20,20],[80,20],[80,80],[20,80] and reaching within ten units of each edge of the viewBox. No holes or self-intersections. Use distinctive geometry to suit the brief; omit contour for ordinary surfaces. At most '+MAX_SPATIAL_CONTOURS+' custom contours per page. Do not provide SVG, CSS or an image URL: the application projects and lights the numeric outline.',
