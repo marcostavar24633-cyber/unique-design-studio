@@ -40,6 +40,10 @@ export async function testDesignPipeline(page) {
     assert.match(await preview.getAttribute('srcdoc'),/id="ai-first"/);
     // Selecting a generated alternative clears its comparison cards on manual edit.
     const sectionVolume=page.getByRole('group',{name:'Объём секции'});
+    // Hidden vertex fields must never block the enclosing autopilot form.
+    const coordinate=sectionVolume.getByLabel('X вершины');
+    assert.equal(await coordinate.evaluate(el=>el.form),null);
+    assert.equal(await coordinate.isEnabled(),false);
     await sectionVolume.getByLabel('Форма секции').selectOption('surface');
     await sectionVolume.getByLabel('Глубина (секции)').fill('7');
     await sectionVolume.getByRole('button',{name:'Применить объём секции'}).click();
