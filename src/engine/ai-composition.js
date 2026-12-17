@@ -194,16 +194,18 @@ function repairGrid(elements,columns=12){
     return {span,column:Math.min(clamp(number(e.column)??1,1,columns),columns+1-span),row:clamp(number(e.row)??i+1,1,16),mobileOrder:clamp(number(e.mobileOrder)??i+1,1,16)};
   });
   const occupied=new Set(),positions=new Map();
-  const free=(row,column,span)=>Array.from({length:span},(_,i)=>row+':'+(column+i)).every(key=>!occupied.has(key));
-  const reserve=(i,row,column,span)=>{for(let k=0;k<span;k++)occupied.add(row+':'+(column+k));positions.set(i,{row,column,span});};
+  const height=i=>clamp(number(elements[i].style?.rowSpan)??1,1,4);
+  const cells=(i,row,column,span)=>Array.from({length:height(i)},(_,r)=>Array.from({length:span},(_,k)=>(row+r)+':'+(column+k))).flat();
+  const free=(i,row,column,span)=>row+height(i)<=17&&cells(i,row,column,span).every(key=>!occupied.has(key));
+  const reserve=(i,row,column,span)=>{for(const key of cells(i,row,column,span))occupied.add(key);positions.set(i,{row,column,span});};
   for(const [i,e] of elements.entries()){
-    if(integer(e.column,1,columns)&&integer(e.span,1,columns)&&e.column+e.span<=columns+1&&integer(e.row,1,16)&&free(e.row,e.column,e.span))reserve(i,e.row,e.column,e.span);
+    if(integer(e.column,1,columns)&&integer(e.span,1,columns)&&e.column+e.span<=columns+1&&integer(e.row,1,16)&&free(i,e.row,e.column,e.span))reserve(i,e.row,e.column,e.span);
   }
   for(const [i,d] of desired.entries()){
     if(positions.has(i))continue;
     let best=null,score=Infinity;
     for(let row=1;row<=16;row++)for(let col=1;col+d.span<=columns+1;col++){
-      if(!free(row,col,d.span))continue;
+      if(!free(i,row,col,d.span))continue;
       // Prefer nearby cells and, on ties, later rows rather than moving content upward.
       const cost=Math.abs(row-d.row)*12+Math.abs(col-d.column)+(row<d.row ? .1 : 0);
       if(cost<score){score=cost;best={row,column:col};}
