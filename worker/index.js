@@ -108,7 +108,7 @@ export default {
       }, 200, origin);
     }
     if (url.pathname === '/health') {
-      return json({ ok: true, service: 'unique-design-studio-ai', capabilities:{ spatialUi:SPATIAL_UI_CAPABILITY,designDiagnostics:3,layoutRecovery:1,elementContractRecovery:1 } }, 200, origin);
+      return json({ ok: true, service: 'unique-design-studio-ai', capabilities:{ spatialUi:SPATIAL_UI_CAPABILITY,designDiagnostics:3,layoutRecovery:1,elementContractRecovery:2,typedRoleRecovery:1 } }, 200, origin);
     }
     if (url.pathname === '/api/diagnostics') {
       if (request.method !== 'GET') return json({ error: 'Метод не поддерживается' }, 405, origin);
