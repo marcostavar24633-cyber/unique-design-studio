@@ -110,3 +110,11 @@ test('assembly preserves local deformations without leaking to sibling meshes',(
  scene.assemblies[0].deformations=operations;
  assert.equal(compileSceneAssembly(scene).valid,false);
 });
+
+test('assembly rejects sparse position and rotation vectors',()=>{
+ for(const key of ['position','rotation']){
+  const scene=input();scene.assemblies[0][key]=[0,,0];
+  assert.equal(compileSceneAssembly(scene).valid,false);
+ }
+ assert.equal(compileSceneAssembly(input()).valid,true);
+});

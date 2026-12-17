@@ -9,3 +9,14 @@ test('UTF-8 project limit counts bytes rather than characters',()=>{
  assert.ok(oversized.length<128*1024);
  assert.equal(importSceneProject(oversized).error,'invalid-size');
 });
+
+test('UTF-8 limit includes exactly 128 KiB and rejects one additional byte',()=>{
+ const limit=128*1024;
+ const file=exportSceneProject(scene,{name:'Проект 😀'});
+ const base=Buffer.byteLength(file,'utf8');
+ const remaining=limit-base;
+ const boundary=file+' '.repeat(remaining);
+ assert.equal(Buffer.byteLength(boundary,'utf8'),limit);
+ assert.equal(importSceneProject(boundary).valid,true);
+ assert.equal(importSceneProject(boundary+' ').error,'invalid-size');
+});

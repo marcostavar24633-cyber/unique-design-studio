@@ -3,7 +3,7 @@ import {validateScene} from './ai-scene.js';
 // Bounded declarative hierarchy, compiled to the existing flat 3D scene schema.
 const identity=[0,0,0,1],origin=[0,0,0];
 const finite=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
-const vec3=(v,min,max)=>Array.isArray(v)&&v.length===3&&v.every(n=>finite(n,min,max));
+const vec3=(v,min,max)=>Array.isArray(v)&&v.length===3&&[0,1,2].every(i=>Object.hasOwn(v,i)&&finite(v[i],min,max));
 const nameOk=v=>typeof v==='string'&&v.length<=64&&!/[<>\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(v);
 const multiply=(a,b)=>[
  a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],

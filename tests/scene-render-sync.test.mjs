@@ -76,3 +76,11 @@ test('deformation editing, undo and redo rebuild geometry and reject invalid ope
  assert.equal(renderer.getScene().objects[12].deformations,undefined);
  assert.deepEqual(calls,['reset','reset','reset','reset']);
 });
+
+test('incremental renderer exception restores validated snapshot',()=>{
+ const {renderer,session,calls}=setup();
+ renderer.updateObject=()=>{throw new Error('mesh failure');};
+ session.update({color:'#abcdef'});
+ assert.deepEqual(calls,['reset']);
+ assert.equal(renderer.getScene().objects[12].color,'#abcdef');
+});
