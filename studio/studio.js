@@ -5010,8 +5010,8 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  const aiElementSelect=document.createElement('select');
  aiElementSelect.setAttribute('aria-label','Элемент ИИ-секции');
  aiEditPanel.append(aiElementSelect);
- const aiSectionSpatial=createSpatialControls(document,{scope:'section',onApply:spatial=>applyAiEdit({type:'section-style',sectionId:aiSectionSelect.value,style:{spatial}})});
- const aiElementSpatial=createSpatialControls(document,{scope:'element',onApply:spatial=>applyAiEdit({type:'element-style',sectionId:aiSectionSelect.value,elementIndex:Number(aiElementSelect.value),style:{spatial}})});
+ const aiSectionSpatial=createSpatialControls(document,{scope:'section',onApply:spatial=>applyAiEdit({type:'section-style',sectionId:aiSectionSelect.value,style:{spatial}}),onExport:project=>download('spatial-section.uds-scene.json',project,'application/json')});
+ const aiElementSpatial=createSpatialControls(document,{scope:'element',onApply:spatial=>applyAiEdit({type:'element-style',sectionId:aiSectionSelect.value,elementIndex:Number(aiElementSelect.value),style:{spatial}}),onExport:project=>download('spatial-element.uds-scene.json',project,'application/json')});
  const aiTypeFields={};
  for(const [key,label,min,max] of [['fontSize','Шрифт ПК',12,112],['mobileFontSize','Шрифт телефона',12,64],['fontWeight','Насыщенность',100,900]]) {
    const field=document.createElement('label');
@@ -5038,7 +5038,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  function syncAiElementFields(){
    const element=selectedElement();
    fillCopy(element);
-   aiElementSpatial.sync(element?.role,element?.style?.spatial);
+   aiElementSpatial.sync(element?.role,element?.style?.spatial,aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.style.background);
    for(const [key,input] of Object.entries(aiTypeFields)) input.value=element?.style?.[key]??'';
    for(const [key,input] of Object.entries(aiPlacementFields)) input.value=element?.[key]??'';
  }
@@ -5066,7 +5066,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiEditPanel.append(aiApplyType);
  function syncAiStyleFields(){
    const style=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.style || {};
-   aiSectionSpatial.sync('section',style.spatial);
+   aiSectionSpatial.sync('section',style.spatial,style.background);
    for(const [key,value] of Object.entries({background:'#ffffff',foreground:'#111111',gap:24,padding:48})) aiStyleFields[key].value=style[key]??value;
  }
  aiSectionSelect.addEventListener('change',()=>changeSelection(aiSectionSelect,()=>{syncAiStyleFields();refreshAiElements();}));

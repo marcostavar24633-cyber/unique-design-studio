@@ -1,9 +1,10 @@
 import {validateSpatialStyle} from '../src/engine/ai-spatial-ui.js';
 import {validateSpatialContour} from '../src/engine/ai-spatial-contour.js';
+import {exportSpatialMeshProject} from '../src/engine/ai-spatial-mesh.js';
 
 // Reuse the composition editor's validated, undoable operations. Controls do
 // not mutate the draft and need neither an AI request nor any network asset.
-export function createSpatialControls(document,{scope,onApply}){
+export function createSpatialControls(document,{scope,onApply,onExport}){
  const section=scope==='section',name=section?'секции':'элемента';
  const group=document.createElement('fieldset');
  const legend=document.createElement('legend');legend.textContent='Объём '+name;
@@ -32,7 +33,19 @@ export function createSpatialControls(document,{scope,onApply}){
  contourField.append(contourInput);group.append(contourField);
  const apply=document.createElement('button');apply.type='button';apply.textContent='Применить объём '+name;
  group.append(apply);
+ const meshTools=document.createElement('div');
+ const ratioLabel=document.createElement('label');ratioLabel.textContent='Пропорции 3D '+name+' (ширина / высота) ';
+ const ratio=document.createElement('input');ratio.type='number';ratio.min='.25';ratio.max='4';ratio.step='any';ratio.required=true;ratio.value='1';
+ ratioLabel.append(ratio);meshTools.append(ratioLabel);
+ const meshExport=document.createElement('button');meshExport.type='button';meshExport.textContent='Скачать 3D-форму '+name;
+ meshTools.append(meshExport);group.append(meshTools);
+ let appliedStyle=null,palette='#ffffff';
  let role=section?'section':null;
+ meshExport.onclick=()=>{
+  if(!appliedStyle?.contour||!ratio.checkValidity()){ratio.reportValidity();return;}
+  const project=exportSpatialMeshProject(appliedStyle,{role,color:palette,aspect:ratio.valueAsNumber});
+  if(project)onExport?.(project);
+ };
  const update=()=>{
   const hasSurface=type.value==='surface';
   contourField.hidden=!hasSurface;contourField.style.display=hasSurface?'':'none';
@@ -64,8 +77,11 @@ export function createSpatialControls(document,{scope,onApply}){
   const checked=validateSpatialStyle(values,role);
   if(checked)onApply(checked);
  };
- function sync(nextRole,style){
+ function sync(nextRole,style,color='#ffffff'){
   role=section?'section':nextRole;
+  appliedStyle=style;palette=color;
+  const canExport=Boolean(onExport&&role&&style?.type==='surface'&&style.contour);
+  meshTools.hidden=!canExport;meshTools.style.display=canExport?'':'none';meshExport.disabled=!canExport;ratio.disabled=!canExport;
   group.hidden=!role;group.style.display=role?'':'none';
   type.replaceChildren();
   addOption('','Без объёма');addOption('surface','Объёмная поверхность');
