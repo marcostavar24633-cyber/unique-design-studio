@@ -13,6 +13,15 @@ function luminance(hex) {
   const channels=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4);
   return channels[0]*0.2126+channels[1]*0.7152+channels[2]*0.0722;
 }
+function materialStyle(value){
+  if(!object(value)||!color(value.tint))return null;
+  const out={tint:value.tint};
+  for(const [key,max] of [['angle',359],['roughness',100],['reflectivity',100],['intensity',30]]){
+    if(!integer(value[key],0,max))return null;
+    out[key]=value[key];
+  }
+  return out;
+}
 function sectionStyle(style) {
   if (style == null) return {};
   if (typeof style !== 'object' || Array.isArray(style)) return null;
@@ -42,6 +51,11 @@ function sectionStyle(style) {
     if(!object(a)||!color(a.color)||!integer(a.x,0,100)||!integer(a.y,0,100)||!integer(a.size,10,80)||!integer(a.opacity,0,8))return null;
     out.atmosphere={color:a.color,x:a.x,y:a.y,size:a.size,opacity:a.opacity};
   }
+  if(style.material!==undefined){
+    const material=materialStyle(style.material);
+    if(!material)return null;
+    out.material=material;
+  }
   if (style.spatial != null) {
     const spatial=validateSpatialStyle(style.spatial,'section');
     if (!spatial) return null;
@@ -69,6 +83,11 @@ function elementStyle(style,role) {
   if(role!=='image'&&(out.offsetX!==undefined||out.offsetY!==undefined||out.mobileOffsetX!==undefined||out.mobileOffsetY!==undefined))return null;
   for(const [key,allowed] of Object.entries(ELEMENT_CHOICES)){
     if(style[key]!==undefined){if(!allowed.includes(style[key]))return null;out[key]=style[key];}
+  }
+  if(style.material!==undefined){
+    const material=materialStyle(style.material);
+    if(!material)return null;
+    out.material=material;
   }
   if (style.spatial != null) {
     const spatial=validateSpatialStyle(style.spatial,role);
@@ -367,6 +386,7 @@ export function buildAiCompositionPrompt(brief) {
     'Optional section style atmosphere: {color: six-digit HEX,x:0–100,y:0–100,size:10–80,opacity:0–8}, integers. Creates a subtle decorative radial light layer behind content; use sparingly and preserve contrast.',
     'Each element may define style: offsetX and offsetY (-12 to 12 px, image only, desktop only), mobileOffsetX and mobileOffsetY (-6 to 6 px, image only, independently chosen for mobile) for subtle spatial positioning, rowSpan 1–4 (desktop grid rows, default 1, no overlapping occupied cells), fontSize 12–112 px, fontWeight 100–900, lineHeight 100–200 percent, letterSpacing -4–12 px, align start/center/end. Use typography to establish hierarchy. Optional mobileFontSize 12–64 px sets independent mobile typography. Image elements may use imageRatio (any two positive integers 1–99 separated by /, ratio between 1/4 and 4/1; choose original proportions for the image), mobileImageRatio (same numeric format, independent mobile framing), imageFit cover or contain, imageRadius 0–48 px, focalX and focalY 0–100 percent.',
     'For decorative image integration, optionally use imageFade or mobileImageFade: {angle:0–359,start:50–95}, integers. The image fades to transparent from start percent toward its edge. Choose independently for mobile; omit for product detail, evidence or essential visual information.',
+    'Optional style.material on sections and actions: {tint: six-digit HEX,angle:0–359,roughness:0–100,reflectivity:0–100,intensity:0–30}, integers except tint. Invent coherent material properties rather than selecting named presets. Keep text contrast and use a consistent light direction.',
     'Optional spatial UI: style.spatial may be {type:surface,depth:1–12,lightAngle:0–359,gloss:0–100,radius:0–32} on sections and elements, or {type:extrusion,depth:1–12,lightAngle:0–359,gloss:0–100} on headings and metrics only. Surface action elements may additionally set tiltX and tiltY from -8 to 8 degrees. Parameters are integers, type is a quoted JSON string. Make original depth, lighting and shape decisions based on the content and visual direction, not a template. Omit spatial styling when it would distract, impair legibility or crowd a mobile layout. Keep real text and action content, no CSS, HTML, external assets or scripts.',
     'For an original spatial surface, optionally add contour: 4–12 ordered convex vertices [x,y], integer coordinates 0–100, simple polygon, area at least 5000, containing all four points [20,20],[80,20],[80,80],[20,80] and reaching within ten units of each edge of the viewBox. No holes or self-intersections. Use distinctive geometry to suit the brief; omit contour for ordinary surfaces. At most '+MAX_SPATIAL_CONTOURS+' custom contours per page. Do not provide SVG, CSS or an image URL: the application projects and lights the numeric outline.',
     'Implement creativeDirection.spatialIntent when supplied: flat means no spatial style, relief means at least one suitable dimensional surface or text relief, contour means at least one original contour on a suitable surface. If no intent is supplied, independently decide whether spatial detail improves the brief. Select focal actions, headings, cards or sections by their function, vary shape and lighting deliberately, and leave dense reading areas flat unless depth improves clarity. Design actual numeric geometry; do not merely describe it. Apply correction feedback without changing required content or the UX architecture.',
