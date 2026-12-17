@@ -652,15 +652,15 @@ try {
   check(photoReview.filter(i=>i.code==='photo').length===14,'Missing crop or resolution warning');
   check(photoReview.filter(i=>i.code==='alt').length===1,'Missing image description warning');
   const beforeDirections = await aiFrame.getAttribute('srcdoc');
-  await page.getByRole('button',{name:'Сравнить 3 варианта дизайна'}).click();
+  await page.getByRole('button',{name:'Сравнить 10 вариантов дизайна'}).click();
   const options = page.locator('.ai-directions article');
-  await options.nth(2).waitFor();
+  await options.nth(9).waitFor({timeout:120000});
   const firstCard = options.first();
   check(await firstCard.locator('canvas').getAttribute('width')==='1280','Desktop snapshot missing');
   await firstCard.getByText('Показать на телефоне').click();
   check(await firstCard.locator('canvas').getAttribute('width')==='390','Mobile snapshot missing');
   check(await firstCard.locator('canvas').evaluate(canvas=>canvas.getBoundingClientRect().width <= canvas.parentElement.clientWidth+1),'Snapshot too wide');
-  check(await options.count() === 3,'Expected three directions');
+  check(await options.count() === 10,'Expected ten directions');
   check(await aiFrame.getAttribute('srcdoc') === beforeDirections,'Comparison changed draft');
   await page.getByRole('button',{name:'Применить · Компактный'}).click();
   check((await aiFrame.getAttribute('srcdoc')).includes('--ai-gap:12px'),'Compact direction not applied');
