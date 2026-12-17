@@ -18,7 +18,7 @@ export async function testDesignPipeline(page) {
     calls++;
     if(calls===2)await waiting;
     const elements=body.brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1}));
-    const layout=(id,span)=>({sections:[{id,purpose:id,elements:elements.map((e,i)=>i?e:{...e,span})}]});
+    const layout=(id,span)=>({sections:[{id,purpose:id,elements:elements.map((e,i)=>({...e,...(!i?{span}:{}),...(e.role==='heading'?{style:{spatial:{type:'extrusion',depth:4,lightAngle:45}}}:{})}))}]});
     const design={source:'ai',variant:1,composition:layout('first',12),alternatives:[{variant:2,composition:layout('second',9)}]};
     await route.fulfill({headers,json:{design,budget:{limit:6,used:6,remaining:0,blocked:false},usage:[{stage:'creative',usage:{totalTokens:27}}]}}).catch(()=>{});
   });
@@ -31,10 +31,25 @@ export async function testDesignPipeline(page) {
     await page.getByText('Обращений к ИИ: 6 из 6. Учтено токенов: 27.').waitFor();
     assert.match(await preview.getAttribute('srcdoc'),/ai-scene-fallback/);
     assert.match(await preview.getAttribute('srcdoc'),/data-ai-spatial-section="first"/);
+    assert.match(await preview.getAttribute('srcdoc'),/data-ai-spatial-ui="extrusion"/);
     await page.getByRole('button',{name:'Применить · Макет ИИ №2'}).click();
     assert.match(await preview.getAttribute('srcdoc'),/id="ai-second"/);
     await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
     assert.match(await preview.getAttribute('srcdoc'),/id="ai-first"/);
+    // Selecting a generated alternative clears its comparison cards on manual edit.
+    const sectionVolume=page.getByRole('group',{name:'Объём секции'});
+    await sectionVolume.getByLabel('Форма секции').selectOption('surface');
+    await sectionVolume.getByLabel('Глубина (секции)').fill('7');
+    await sectionVolume.getByRole('button',{name:'Применить объём секции'}).click();
+    await page.waitForFunction(()=>document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc.includes('<section data-ai-spatial-ui="surface"'));
+    await page.getByLabel('Элемент ИИ-секции').selectOption({label:'Заголовок · title'});
+    const elementVolume=page.getByRole('group',{name:'Объём элемента'});
+    await elementVolume.getByLabel('Форма элемента').selectOption('');
+    assert.equal(await elementVolume.getByLabel('Глубина (элемента)').isVisible(),false);
+    await elementVolume.getByRole('button',{name:'Применить объём элемента'}).click();
+    await page.waitForFunction(()=>!document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc.includes('data-ai-spatial-ui="extrusion" data-ai-spatial-role="heading"'));
+    await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc.includes('data-ai-spatial-ui="extrusion" data-ai-spatial-role="heading"'));
     const previous=await preview.getAttribute('srcdoc');
     await Promise.all([page.waitForRequest(r=>r.method()==='POST'&&r.url()===endpoint),start.click()]);
     await page.getByRole('button',{name:'Остановить проектирование'}).click();

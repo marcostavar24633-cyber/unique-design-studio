@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {generateAiDesign} from '../../src/engine/ai-design-pipeline.js';
+import {renderAiComposition} from '../../src/engine/ai-composition-render.js';
+
+const content={title:'Custom geometry',body:'Readable text for the original design.',cta:{label:'View details',href:'#ai-details'},details:'Product details'};
+const brief={content,requiredKeys:Object.keys(content)};
+const ui={sections:[
+ {id:'intro',purpose:'Product introduction',style:{background:'#152333',foreground:'#ffffff',radius:40,spatial:{type:'surface',depth:7,radius:18,gloss:65}},elements:[
+  {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{fontSize:42,mobileFontSize:28,spatial:{type:'extrusion',depth:5,lightAngle:170}}},
+  {role:'text',contentKey:'body',column:1,span:7,row:2,mobileOrder:2,style:{fontSize:18,spatial:{type:'surface',depth:3,radius:8}}},
+  {role:'action',contentKey:'cta',column:8,span:5,row:2,mobileOrder:3,style:{fontSize:16,spatial:{type:'surface',depth:6,radius:18,tiltX:5,tiltY:-4}}}
+ ]},
+ {id:'details',purpose:'Product details',elements:[{role:'heading',contentKey:'details',column:1,span:12,row:1,mobileOrder:1}]}
+]};
+const stages=[];
+const generated=await generateAiDesign(brief,{request:async(prompt,{stage})=>{
+ stages.push(stage);
+ if(stage==='creative')return {concept:'Original depth',audience:'Readers',visualLanguage:'Spatial detail',typography:'Clear',colorStrategy:'Contrast',imagery:'Original',motion:'Subtle',goals:['Explain']};
+ if(stage==='ux')return {sections:[{id:'intro',purpose:'Explain',journey:'Discover',mobilePriority:'Title',contentKeys:['title','body','cta']},{id:'details',purpose:'Details',journey:'Learn',mobilePriority:'Details',contentKeys:['details']}]};
+ assert.match(prompt,/Optional spatial UI/);
+ return ui;
+}});
+assert.equal(generated.source,'ai');
+assert.deepEqual(stages,['creative','ux','ui']);
+const result=renderAiComposition(generated.composition,content);
+const doc='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+result.css+'</style>'+result.html;
+const browser=await chromium.launch({headless:true});
+try{
+ for(const width of [1280,390,320]){
+  const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'no-preference',isMobile:width<700,hasTouch:width<700});
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.setContent(doc);
+  const title=page.getByRole('heading',{name:'Custom geometry'});
+  const link=page.getByRole('link',{name:'View details'});
+  const section=page.locator('#ai-intro');
+  assert.equal(await title.count(),1);
+  assert.notEqual(await title.evaluate(el=>getComputedStyle(el).textShadow),'none');
+  assert.notEqual(await section.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  assert.equal(await section.evaluate(el=>getComputedStyle(el).borderRadius),'18px');
+  assert.notEqual(await link.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  assert.equal(await link.evaluate(el=>getComputedStyle(el).borderRadius),'18px');
+  assert.ok((await link.boundingBox()).height>=44);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),'horizontal overflow at '+width);
+  const body=page.getByText('Readable text for the original design.');
+  const [tb,bb,lb]=await Promise.all([title.boundingBox(),body.boundingBox(),link.boundingBox()]);
+  if(width<700){assert.ok(tb.y+tb.height<=bb.y);assert.ok(bb.y+bb.height<=lb.y);}
+  else assert.ok(bb.x+bb.width<=lb.x,'desktop content and action overlap');
+  if(width>=700){
+   await link.hover();
+   await page.waitForFunction(()=>getComputedStyle(document.querySelector('#ai-intro a')).transform!=='none');
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.equal(await link.evaluate(el=>getComputedStyle(el).transform),'none');
+  await page.keyboard.press('Tab');
+  assert.equal(await link.evaluate(el=>document.activeElement===el),true);
+  assert.notEqual(await link.evaluate(el=>getComputedStyle(el).outlineStyle),'none');
+  await link.press('Enter');
+  await page.waitForFunction(()=>location.hash==='#ai-details');
+  await page.emulateMedia({forcedColors:'active'});
+  assert.equal(await title.evaluate(el=>getComputedStyle(el).textShadow),'none');
+  assert.equal(await link.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+ console.log('Spatial UI: AI design pipeline, desktop/mobile layout, semantic link, reduced motion and forced colors.');
+}finally{await browser.close();}
