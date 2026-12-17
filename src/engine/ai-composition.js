@@ -39,7 +39,11 @@ function sectionStyle(style) {
   if(style.transition!==undefined){
     const t=style.transition;
     if(!object(t)||!['atmosphere','diagonal','mesh','horizon','immersion'].includes(t.kind)||!integer(t.height,16,400)||!integer(t.mobileHeight,16,200)||!integer(t.angle,0,359)||!integer(t.depth,0,100)||!integer(t.light,0,100))return null;
-    out.transition={kind:t.kind,height:t.height,mobileHeight:t.mobileHeight,angle:t.angle,depth:t.depth,light:t.light};
+    const geometry=t.geometry;
+    if(geometry!==undefined){
+      if(!geometry||!['bend','layers','relief','morph','landscape'].includes(geometry.kind)||!integer(geometry.amplitude,0,100)||!integer(geometry.mobileAmplitude,0,50)||!integer(geometry.frequency,1,6))return null;
+    }
+    out.transition={kind:t.kind,height:t.height,mobileHeight:t.mobileHeight,angle:t.angle,depth:t.depth,light:t.light,...(geometry?{geometry:{kind:geometry.kind,amplitude:geometry.amplitude,mobileAmplitude:geometry.mobileAmplitude,frequency:geometry.frequency}}:{})};
   }
   if(style.edge!==undefined){
     const edge=style.edge;
@@ -384,7 +388,7 @@ export function buildAiCompositionPrompt(brief) {
     'Mobile is an independent composition: section style.mobileColumns is an integer 1–4 (default 1). Element style.mobileSpan is an integer 1–mobileColumns (default full width). Place related small items side by side, keep long text and primary headings full width, and choose mobileOrder independently. At 320px prefer at most two columns for readable content; never shrink text to fit. Use different mobile compositions across sections, not a desktop copy.',
     'Example: a heading at column 1 span 8 row 1 mobileOrder 1; a separate image at column 9 span 4 row 1 mobileOrder 2; action at column 1 span 4 row 2 mobileOrder 3. Use JSON numbers, not CSS units, decimals for lineHeight, or numeric strings. Use 150 for lineHeight 1.5.',
     'Each section may define style: background and foreground as six-digit hex colors, gap 8–64, padding 16–128, radius 0–48 (pixels). Choose foreground and background colors with contrast ratio at least 4.5:1; default background is white and foreground is #111111.',
-    'Optional section style transition: {kind: atmosphere|diagonal|mesh|horizon|immersion,height:16–400,mobileHeight:16–200,angle:0–359,depth:0–100,light:0–100}. Generate independent numeric geometry and lighting appropriate to the adjacent sections; preserve readable content and avoid hard color boundaries.',
+    'Optional section style transition: {kind: atmosphere|diagonal|mesh|horizon|immersion,height:16–400,mobileHeight:16–200,angle:0–359,depth:0–100,light:0–100}. Optional transition.geometry: {kind:bend|layers|relief|morph|landscape,amplitude:0–100,mobileAmplitude:0–50,frequency:1–6}, integer parameters. Generate independent numeric geometry and lighting appropriate to the adjacent sections; preserve readable content and avoid hard color boundaries.',
     'Optional section style edge: array of 3–9 integer heights 0–24 pixels, evenly spaced across the section width. Generates a decorative lower edge outside the content area. Invent a contour appropriate to the project, or omit it.',
     'Optional section style atmosphere: {color: six-digit HEX,x:0–100,y:0–100,size:10–80,opacity:0–8}, integers. Creates a subtle decorative radial light layer behind content; use sparingly and preserve contrast.',
     'Each element may define style: offsetX and offsetY (-12 to 12 px, image only, desktop only), mobileOffsetX and mobileOffsetY (-6 to 6 px, image only, independently chosen for mobile) for subtle spatial positioning, rowSpan 1–4 (desktop grid rows, default 1, no overlapping occupied cells), fontSize 12–112 px, fontWeight 100–900, lineHeight 100–200 percent, letterSpacing -4–12 px, align start/center/end. Use typography to establish hierarchy. Optional mobileFontSize 12–64 px, mobileLetterSpacing -2–6 px, mobileLineHeight 100–200 percent and mobileFontWeight 100–900 set independent mobile typography. Image elements may use imageRatio (any two positive integers 1–99 separated by /, ratio between 1/4 and 4/1; choose original proportions for the image), mobileImageRatio (same numeric format, independent mobile framing), imageFit cover or contain, imageRadius 0–48 px, focalX and focalY 0–100 percent.',
