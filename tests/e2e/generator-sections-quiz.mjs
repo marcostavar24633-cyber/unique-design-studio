@@ -60,7 +60,7 @@ try {
   const original = await page.locator('#frame').getAttribute('srcdoc');
   await compare.click();
   await choices.waitFor();
-  assert.equal(await choices.locator('iframe[sandbox=""]').count(),3);
+  assert.equal(await choices.locator('iframe[sandbox=""]').count(),10);
   await choices.locator('.design-shot span').first().waitFor({state:'detached'});
   for(const frame of await choices.locator('iframe').all()) await frame.contentFrame().locator('h1').first().waitFor({state:'visible'});
   for (const width of [320,375,390,768,1024,1280,1440]) {
