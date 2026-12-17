@@ -599,6 +599,29 @@ try {
   await page.getByText('Композиция обновлена. Основной проект не изменён.',{exact:true}).waitFor();
   check((await aiFrame.getAttribute('srcdoc')).includes('#eeeeee'),'AI editor did not apply background');
   check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'AI editor modified main project');
+  let reviews=0;
+  await page.route('https://example.test/api/visual-review',async route=>{
+    const headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type'};
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+    const body=route.request().postDataJSON();
+    check(Object.keys(body).length===2,'Only images may leave the editor');
+    for(const [key,w,h] of [['desktop',768,480],['mobile',312,640]]){
+      const png=Buffer.from(body[key].split(',')[1],'base64');
+      check(png.readUInt32BE(16)===w&&png.readUInt32BE(20)===h,'Wrong screenshot dimensions');
+    }
+    reviews++;
+    const scores={originality:20,composition:15,business:15,typography:reviews===2?10:4,color:10,imagery:10,mobile:10,ux:5,motion:0};
+    await route.fulfill({status:200,headers,json:{review:{scores,issues:[]}}});
+  });
+  const critic=page.getByRole('button',{name:'Оценить экраны и исправить типографику'});
+  await critic.click();
+  await page.waitForFunction(()=>!document.querySelector('.ai-layout-review button:not([hidden]):disabled')&&document.querySelector('#visual-review-status').textContent.includes('/95'),null,{timeout:10000});
+  check(reviews===2&&(await aiFrame.getAttribute('srcdoc')).includes('--ai-mobile-size:28px'),'Visual repair was not verified');
+  await page.getByRole('button',{name:'Отменить исправление',exact:true}).click();
+  check((await aiFrame.getAttribute('srcdoc')).includes('--ai-mobile-size:64px'),'Visual undo failed');
+  await critic.click();
+  await page.waitForFunction(()=>document.querySelector('#visual-review-status').textContent.includes('Черновик не изменён.'),null,{timeout:10000});
+  check(reviews===4&&(await aiFrame.getAttribute('srcdoc')).includes('--ai-mobile-size:64px'),'Equal AI scores must preserve original');
   const repairType = page.getByRole('button',{name:'Исправить типографику',exact:true});
   await repairType.click({timeout:8000});
   const undoType = page.getByRole('button',{name:'Отменить исправление',exact:true});

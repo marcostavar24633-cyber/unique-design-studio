@@ -1,3 +1,4 @@
+import {visualReview} from './visual-review.js';
 import { generateEnrichedDesign } from '../src/engine/ai-design-enrichment.js';
 import { designBudget } from './design-budget.js';
 import { buildAiCompositionPrompt, generateAiComposition } from '../src/engine/ai-composition.js';
@@ -306,6 +307,16 @@ export default {
         }
       }
       return json({ error: 'Не удалось сгенерировать изображение', details: lastError }, 502, origin);
+    }
+    if(url.pathname==='/api/visual-review'){
+      if(request.method!=='POST')return json({error:'Method'},405,origin);
+      if(!ALLOWED_ORIGINS.has(origin))return json({error:'Origin'},403,origin);
+      if(!env.AI?.run)return json({error:'Unavailable'},503,origin);
+      if(!await allowRequest(request,env,Date.now(),{bucket:'visual',requests:4,windowMs:60000}))return json({error:'Limit'},429,origin);
+      const {status,review}=await visualReview(request,env,MODEL,extractJson);
+      const response=json(review?{review}:{error:'Visual review unavailable'},status,origin);
+      response.headers.set('Cache-Control','no-store');
+      return response;
     }
     if (url.pathname !== '/api/generate-landing') {
       return json({ error: 'Маршрут не найден' }, 404, origin);

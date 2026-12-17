@@ -5184,6 +5184,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    aiElementSelect.value = [...aiElementSelect.options].some(o=>o.value===index)?index:'0';
    syncAiElementFields();
    updateHistory();
+   if (issues) resetVisual();
    if (issues) showReview(next,issues);
    else void reviewDraft();
    aiPreviewStatus.textContent = 'Композиция обновлена. Основной проект не изменён.';
@@ -5320,7 +5321,88 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  let repairVersion = null;
  const currentDraft = draft => draft === aiDraft && draft?.projectId === result.project.id;
 
+ let visualRun=null;
+ const visualStatus=document.createElement('p');
+ visualStatus.id='visual-review-status';
+ visualStatus.setAttribute('role','status');
+ const visualNotice=document.createElement('p');
+ const visualList=document.createElement('ul');
+ const visualButton=draftButton('Оценить экраны и исправить типографику',runVisualReview);
+ const visualStop=draftButton('Остановить оценку',()=>{
+   resetVisual();
+   visualStatus.textContent='Оценка остановлена. Черновик не изменён.';
+ });
+ visualStop.hidden=true;
+ reviewPanel.append(visualNotice,visualButton,visualStop,visualStatus,visualList);
+ function visualEndpoint(){
+   const endpoint=($('#auto-endpoint')?.value||getDefaultAiEndpoint()).trim();
+   try{
+     const url=new URL(endpoint);
+     if(url.protocol==='https:'&&!url.username&&!url.password&&url.pathname==='/api/generate-landing')return url.origin+'/api/visual-review';
+   }catch{}
+   return '';
+ }
+ function refreshNotice(){
+   const url=visualEndpoint();
+   visualNotice.dataset.endpoint=url;
+   visualNotice.textContent=url?'По кнопке на '+new URL(url).host+' отправятся изображения первого экрана черновика (1280 и 390 px), включая видимый текст и встроенные фото. До двух запросов к ИИ. Внешние фото и анимация не оцениваются.':'Для оценки нужен HTTPS-адрес Worker с /api/generate-landing.';
+   visualButton.disabled=!url||!!visualRun;
+ }
+ function resetVisual(){
+   visualRun?.abort();
+   visualRun=null;
+   visualStop.hidden=true;
+   visualStatus.textContent='';
+   visualList.replaceChildren();
+   refreshNotice();
+ }
+ $('#auto-endpoint')?.addEventListener('input',resetVisual);
+ refreshNotice();
+ async function runVisualReview(){
+   if(visualRun||dirtyCopy&&!applyContent())return;
+   const draft=aiDraft,url=visualEndpoint();
+   if(!url||!currentDraft(draft))return;
+   if(visualNotice.dataset.endpoint!==url){refreshNotice();return;}
+   const run=visualRun=new AbortController();
+   const active=()=>visualRun===run&&currentDraft(draft)&&!dirtyCopy&&visualEndpoint()===url;
+   visualButton.disabled=true;
+   visualStop.hidden=false;
+   visualList.replaceChildren();
+   visualStatus.textContent='Проверяем первый экран на компьютере и телефоне…';
+   const timer=setTimeout(()=>run.abort(),120000);
+   try{
+     const {checkAndRepair}=await import('./visual-review.js');
+     const {before,after,candidate,failed}=await checkAndRepair(draft,url,active,run.signal,()=>{
+       if(active())visualStatus.textContent='Сравниваем исправленный вариант с исходным…';
+     });
+     if(!active()||run.signal.aborted)return;
+     const review=candidate?after.review:before.review;
+     if(candidate){
+       repairVersion=candidate;
+       commitDraft(candidate,{issues:after.issues});
+     }
+     visualStatus.textContent='Первый экран · '+before.review.score+'/95'+(after?' → '+after.review.score+'/95':'')+
+       (candidate?' · Типографика исправлена.':failed?' · Повторная оценка недоступна. Сохранён исходный вариант.':' · Черновик не изменён.');
+     for(const issue of review.issues){
+       const item=document.createElement('li');
+       item.textContent=issue.message;
+       visualList.append(item);
+     }
+   }catch{
+     if(active())visualStatus.textContent='Не удалось оценить экраны. Черновик не изменён.';
+   }finally{
+     clearTimeout(timer);
+     if(visualRun===run){
+       if(!active()||run.signal.aborted)visualStatus.textContent='Оценка остановлена. Результат не применён.';
+       visualRun=null;
+       visualStop.hidden=true;
+       refreshNotice();
+     }
+   }
+ }
+
  async function reviewDraft() {
+   resetVisual();
    resetDirections();
    const draft = aiDraft;
    repairVersion = null;
