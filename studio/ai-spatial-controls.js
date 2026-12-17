@@ -27,7 +27,7 @@ export function createSpatialControls(document,{scope,onApply}){
  const update=()=>{
   for(const [key,{field,input}] of Object.entries(fields)){
    const active=Boolean(type.value)&&(!['radius','tiltX','tiltY'].includes(key)||type.value==='surface')&&(!key.startsWith('tilt')||role==='action');
-   field.hidden=!active;input.disabled=!active;
+   field.hidden=!active;field.style.display=active?'':'none';input.disabled=!active;
   }
  };
  type.addEventListener('change',update);
@@ -45,7 +45,7 @@ export function createSpatialControls(document,{scope,onApply}){
  };
  function sync(nextRole,style){
   role=section?'section':nextRole;
-  group.hidden=!role;
+  group.hidden=!role;group.style.display=role?'':'none';
   type.replaceChildren();
   addOption('','Без объёма');addOption('surface','Объёмная поверхность');
   if(['heading','metric'].includes(role))addOption('extrusion','Рельефный текст');

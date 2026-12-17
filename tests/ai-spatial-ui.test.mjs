@@ -100,3 +100,14 @@ test('spatial effects cannot waive existing section contrast checks',()=>{
  input.sections[0].style.foreground='#223344';
  assert.equal(validateAiComposition(input).valid,false);
 });
+
+test('spatial section radius overrides legacy radius while enabled and restores it when cleared',()=>{
+ const input=fixture();
+ input.sections[0].style.radius=40;
+ input.sections[0].style.spatial.radius=14;
+ const sectionTag=renderAiComposition(input,content).html.match(/<section[^>]*>/)[0];
+ assert.match(sectionTag,/--sp-radius:14px/);
+ assert.doesNotMatch(sectionTag,/border-radius:40px/);
+ delete input.sections[0].style.spatial;
+ assert.match(renderAiComposition(input,content).html.match(/<section[^>]*>/)[0],/border-radius:40px/);
+});

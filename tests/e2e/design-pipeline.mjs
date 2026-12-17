@@ -40,6 +40,7 @@ export async function testDesignPipeline(page) {
     await page.getByLabel('Элемент ИИ-секции').selectOption({label:'Заголовок · title'});
     const elementVolume=page.getByRole('group',{name:'Объём элемента'});
     await elementVolume.getByLabel('Форма элемента').selectOption('');
+    assert.equal(await elementVolume.getByLabel('Глубина (элемента)').isVisible(),false);
     await elementVolume.getByRole('button',{name:'Применить объём элемента'}).click();
     await page.waitForFunction(()=>!document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc.includes('data-ai-spatial-ui="extrusion" data-ai-spatial-role="heading"'));
     await page.getByRole('button',{name:'Отменить правку',exact:true}).click();

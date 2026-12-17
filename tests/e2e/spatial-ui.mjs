@@ -6,7 +6,7 @@ import {renderAiComposition} from '../../src/engine/ai-composition-render.js';
 const content={title:'Custom geometry',body:'Readable text for the original design.',cta:{label:'View details',href:'#ai-details'},details:'Product details'};
 const brief={content,requiredKeys:Object.keys(content)};
 const ui={sections:[
- {id:'intro',purpose:'Product introduction',style:{background:'#152333',foreground:'#ffffff',spatial:{type:'surface',depth:7,radius:18,gloss:65}},elements:[
+ {id:'intro',purpose:'Product introduction',style:{background:'#152333',foreground:'#ffffff',radius:40,spatial:{type:'surface',depth:7,radius:18,gloss:65}},elements:[
   {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{fontSize:42,mobileFontSize:28,spatial:{type:'extrusion',depth:5,lightAngle:170}}},
   {role:'text',contentKey:'body',column:1,span:7,row:2,mobileOrder:2,style:{fontSize:18,spatial:{type:'surface',depth:3,radius:8}}},
   {role:'action',contentKey:'cta',column:8,span:5,row:2,mobileOrder:3,style:{fontSize:16,spatial:{type:'surface',depth:6,radius:18,tiltX:5,tiltY:-4}}}
@@ -38,6 +38,7 @@ try{
   assert.equal(await title.count(),1);
   assert.notEqual(await title.evaluate(el=>getComputedStyle(el).textShadow),'none');
   assert.notEqual(await section.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  assert.equal(await section.evaluate(el=>getComputedStyle(el).borderRadius),'18px');
   assert.notEqual(await link.evaluate(el=>getComputedStyle(el).boxShadow),'none');
   assert.equal(await link.evaluate(el=>getComputedStyle(el).borderRadius),'18px');
   assert.ok((await link.boundingBox()).height>=44);
