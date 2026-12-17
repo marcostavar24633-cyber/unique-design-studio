@@ -98,6 +98,8 @@ function elementStyle(style,role) {
 }
 export function validateAiComposition(input) {
   const errors = [];
+  const lighting=input?.lighting;
+  if(lighting!==undefined&&(!object(lighting)||!integer(lighting.angle,0,359)))errors.push('Invalid global lighting');
   if (!input || !Array.isArray(input.sections) || input.sections.length < 1 || input.sections.length > 20) return { valid:false, errors:['sections: expected 1–20 sections'], composition:null };
   const ids = new Set();
   const sections = [];
@@ -141,7 +143,7 @@ export function validateAiComposition(input) {
     sections.push({id:s.id,purpose:s.purpose.trim(),style,elements});
   }
   if(contourCount>MAX_SPATIAL_CONTOURS)errors.push('spatial contours: at most '+MAX_SPATIAL_CONTOURS+' per page');
-  return {valid:errors.length===0,errors,composition:errors.length?null:{version:1,sections}};
+  return {valid:errors.length===0,errors,composition:errors.length?null:{version:1,sections,...(lighting!==undefined?{lighting:{angle:lighting.angle}}:{})}};
 }
 
 // Only the opt-in model generation boundary may discard invalid decoration.
@@ -375,6 +377,7 @@ function recoverTypedRoles(input,brief){
 export function buildAiCompositionPrompt(brief) {
   return [
     'Design an original website composition from the supplied brief, not a named template.',
+    'Optional top-level lighting: {angle:0–359}, a single integer direction for all material and spatial lighting, derived from the creative concept.',
     'Return JSON only: {sections:[{id,purpose,elements:[{role,contentKey,column,span,row,mobileOrder}]}]}.',
     'Use 1–20 sections and 1–16 elements per section. Roles: heading,text,image,action,list,metric.',
     'Desktop uses section style.columns (integer 4–24, default 12); column and span are integers, column+span <= columns+1. Choose different column counts per section when useful. Row and mobileOrder are integers 1–16. Grid cells must not overlap and mobileOrder must be unique within each section.',
