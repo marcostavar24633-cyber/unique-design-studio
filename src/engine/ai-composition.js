@@ -4,8 +4,8 @@ import {MAX_SPATIAL_CONTOURS} from './ai-spatial-contour.js';
 import {summarizeSpatialUi,SPATIAL_DECORATION_WARNING} from './ai-spatial-intent.js';
 const ROLES = new Set(['heading','text','image','action','list','metric']);
 const integer = (n,min,max) => Number.isInteger(n) && n >= min && n <= max;
-const SECTION_NUMBERS=[['columns',4,24],['gap',8,64],['padding',16,128],['radius',0,48]];
-const ELEMENT_NUMBERS=[['mobileOffsetX',-6,6],['mobileOffsetY',-6,6],['offsetX',-12,12],['offsetY',-12,12],['rowSpan',1,4],['fontSize',12,112],['mobileFontSize',12,64],['fontWeight',100,900],['lineHeight',100,200],['letterSpacing',-4,12],['imageRadius',0,48],['focalX',0,100],['focalY',0,100]];
+const SECTION_NUMBERS=[['mobileColumns',1,4],['columns',4,24],['gap',8,64],['padding',16,128],['radius',0,48]];
+const ELEMENT_NUMBERS=[['mobileSpan',1,4],['mobileOffsetX',-6,6],['mobileOffsetY',-6,6],['offsetX',-12,12],['offsetY',-12,12],['rowSpan',1,4],['fontSize',12,112],['mobileFontSize',12,64],['fontWeight',100,900],['lineHeight',100,200],['letterSpacing',-4,12],['imageRadius',0,48],['focalX',0,100],['focalY',0,100]];
 const ELEMENT_CHOICES={imageRatio:['1/1','4/3','3/4','16/9','9/16','3/2'],imageFit:['cover','contain'],align:['start','center','end']};
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
@@ -93,6 +93,7 @@ export function validateAiComposition(input) {
       }
       const style = elementStyle(e.style,e.role);
       if (!style) { errors.push('section '+i+' element '+j+': invalid typography'); continue; }
+      if((style.mobileSpan??1)>(s.style?.mobileColumns??1)){errors.push('section '+i+' element '+j+': invalid mobile span');continue;}
       if(style.spatial?.contour)contourCount++;
       const cells=Array.from({length:style.rowSpan??1},(_,r)=>Array.from({length:e.span},(_,k)=>(e.row+r)+':'+(e.column+k))).flat();
       if(e.row+(style.rowSpan??1)>17){errors.push('section '+i+' element '+j+': invalid placement (element-geometry)');continue;}
