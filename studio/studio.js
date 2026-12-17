@@ -5570,7 +5570,11 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      aiDraft={projectId,composition:preview.composition,content:preview.content,assets:preview.assets};
      refreshAiSectionSelect();aiEditPanel.hidden=false;
      void reviewDraft();
+     const volume=preview.spatialUi;
+     const volumeNote=volume?' Объёмные поверхности: '+volume.surfaces+', рельефный текст: '+volume.extrusions+', индивидуальные контуры: '+volume.contours+'.':'';
      aiPreviewStatus.textContent='ИИ-композиция готова. Структурная оценка: '+preview.review.score+'/100. '+(preview.direction?.concept||'')+
+       volumeNote+
+       (preview.warnings?.includes('spatial UI intent not applied')?' Запланированное объёмное оформление не удалось реализовать; сохранён корректный макет.':'')+
        (aiAssetOptions[3].input.checked&&!options.length?' Получен один проверенный макет.':'')+
        (preview.warnings?.length?' Часть дополнительных эффектов недоступна.':'');
      if(options.length){

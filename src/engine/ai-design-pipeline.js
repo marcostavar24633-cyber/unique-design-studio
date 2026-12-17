@@ -2,6 +2,7 @@ import {reviewAiComposition} from './ai-composition-review.js';
 import {generateCreativeDirection} from './ai-creative-direction.js';
 import {generateUxArchitecture} from './ai-ux-architecture.js';
 import {generateAiComposition} from './ai-composition.js';
+import {assessSpatialIntent,SPATIAL_INTENT_WARNING} from './ai-spatial-intent.js';
 export async function generateAiDesign(brief,{request,signal}={}){
  const stages=[];
  const call=stage=>async prompt=>{
@@ -18,8 +19,9 @@ export async function generateAiDesign(brief,{request,signal}={}){
  const ux=await generateUxArchitecture(brief,creative.direction,{request:call('ux')});
  if(ux.source!=='ai')return fail('ux',ux.errors);
  stages.push('ux');
- let feedback='';
+ let feedback='',safeCandidate=null,attempts=0;
  for(let attempt=0;attempt<2&&!signal?.aborted;attempt++){
+  attempts=attempt+1;
   const result=await generateAiComposition({...brief,creativeDirection:creative.direction,uxArchitecture:ux.architecture,correction:feedback},{request:call('ui')});
   if(result.source!=='ai'){feedback=result.fallbackReason;continue;}
   const planned=ux.architecture.sections;
@@ -33,8 +35,20 @@ export async function generateAiDesign(brief,{request,signal}={}){
     feedback = blocking.map(issue => issue.message).join('; ');
     continue;
   }
+  const spatialIntent=assessSpatialIntent(result.composition,creative.direction.spatialIntent);
+  const candidate={...result,review,direction:creative.direction,architecture:ux.architecture,stages,spatialIntent};
+  if(spatialIntent&&!spatialIntent.applied){
+   // Preserve the valid functional layout if the already-budgeted correction
+   // cannot achieve optional styling, rather than invent geometry or fail it.
+   if(!safeCandidate||review.score>safeCandidate.review.score)safeCandidate=candidate;
+   feedback=spatialIntent.correction;continue;
+  }
   stages.push('ui');
-  return {...result,review,direction:creative.direction,architecture:ux.architecture,stages,attempts:attempt+1};
+  return {...candidate,attempts};
+ }
+ if(safeCandidate&&!signal?.aborted){
+  stages.push('ui');
+  return {...safeCandidate,attempts,warnings:[SPATIAL_INTENT_WARNING]};
  }
  return fail('ui',[signal?.aborted?'Cancelled':feedback]);
 }

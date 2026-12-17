@@ -1,6 +1,7 @@
 import { generateEnrichedDesign } from '../src/engine/ai-design-enrichment.js';
 import { designBudget } from './design-budget.js';
 import { buildAiCompositionPrompt, generateAiComposition } from '../src/engine/ai-composition.js';
+import { SPATIAL_UI_CAPABILITY } from '../src/engine/ai-spatial-intent.js';
 import { IMAGE_LIMIT, NO_THINKING, modelOutput, MAX_OUTPUT_TOKENS, RETRY_NOTE, missingFields, aboutNiche, allowRequest, usageOf, addUsage, FORMAT_NOTE } from './ai-utils.js';
 import { runTextModel, DEFAULT_NVIDIA_MODEL, isFreeAiMode, isNvidiaFallbackEnabled } from './nvidia.js';
 import { gatewayStatus, isGatewayConfigured } from './gateway.js';
@@ -107,7 +108,7 @@ export default {
       }, 200, origin);
     }
     if (url.pathname === '/health') {
-      return json({ ok: true, service: 'unique-design-studio-ai' }, 200, origin);
+      return json({ ok: true, service: 'unique-design-studio-ai', capabilities:{ spatialUi:SPATIAL_UI_CAPABILITY } }, 200, origin);
     }
     if (url.pathname === '/api/diagnostics') {
       if (request.method !== 'GET') return json({ error: 'Метод не поддерживается' }, 405, origin);
@@ -386,7 +387,7 @@ export default {
           try { parsed = extractJson(modelOutput(result)); } catch { feedback = 'Return valid JSON.'; continue; }
           const checked = await generateAiComposition(brief, { request: async () => parsed });
           if (checked.source !== 'ai') { feedback = checked.fallbackReason.slice(0, 1000); continue; }
-          return reply({composition:checked.composition, provider, model, attempts:attempt + 1},200);
+          return reply({composition:checked.composition, spatialUi:checked.spatialUi, provider, model, attempts:attempt + 1},200);
         }
         return reply({error:'AI returned invalid composition after correction'},502);
       } catch {
