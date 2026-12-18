@@ -107,6 +107,17 @@ export function correctTypography(input, issues) {
 
 export function improvesLayout(before, after) {
   const key = i => JSON.stringify([i.width, i.sectionId, i.elementIndex, i.code, i.code === 'photo' ? i.message : '']);
-  const existing = new Set(before.map(key));
-  return after.length < before.length && after.every(issue => existing.has(key(issue)));
+  if (after.length >= before.length) return false;
+  const existing = new Map();
+  for (const issue of before) {
+    const k = key(issue);
+    existing.set(k, (existing.get(k) || 0) + 1);
+  }
+  return after.every(issue => {
+    const k = key(issue);
+    const count = existing.get(k) || 0;
+    if (!count) return false;
+    existing.set(k, count - 1);
+    return true;
+  });
 }
