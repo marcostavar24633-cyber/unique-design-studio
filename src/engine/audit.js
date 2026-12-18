@@ -103,7 +103,7 @@ export function auditSite(html, concept, input) {
   if (weakAlts.length) add('warn', 'img-alt-quality', `Есть ${weakAlts.length} ALT-описаний, похожих на имя файла, слишком коротких или длинных. Опишите смысл изображения кратко и конкретно`);
   const labelled = new Set(of('label').map(l => l.attrs.for).filter(Boolean));
   const controls = tags.filter(t => ['input', 'select', 'textarea'].includes(t.name) && t.attrs.type !== 'hidden');
-  test(controls.every(c => (c.attrs.id && labelled.has(c.attrs.id)) || c.attrs['aria-label']), 'form-labels', `Поля форм подписаны (${controls.length})`, 'Есть поля формы без подписи <label>');
+  test(controls.every(c => (c.attrs.id && labelled.has(c.attrs.id)) || c.attrs['aria-label']?.trim() || (c.attrs['aria-labelledby'] || '').trim().split(/\s+/).some(id => id && tags.some(t => t.attrs.id === id && html.slice(t.index).match(/^<[^>]+>\s*([^<\s][^<]*)</)?.[1]?.trim()))), 'form-labels', `Поля форм подписаны (${controls.length})`, 'Есть поля формы без подписи <label>');
   if (!imgs.length) add('warn', 'no-images', 'Изображения не предоставлены: вместо фотографий используется абстрактный графический мотив');
   // Заготовки автопилота вида «[Опишите категорию]» — их должен заменить владелец до публикации.
   const visible = html.replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ');
