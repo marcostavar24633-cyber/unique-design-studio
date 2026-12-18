@@ -3,6 +3,11 @@ import { validateAiComposition } from '../src/engine/ai-composition.js';
 import { renderAiComposition } from '../src/engine/ai-composition-render.js';
 import { renderEnrichment } from '../src/engine/ai-enrichment-render.js';
 
+// 44 CSS px is a comfort recommendation, not a WCAG conformance verdict.
+export function smallTouchTarget(rect) {
+  return rect.width < 44 || rect.height < 44;
+}
+
 export const widths = [320, 375, 390, 768, 1024, 1280, 1440];
 
 export function renderDraft(draft, options) {
@@ -69,8 +74,8 @@ export async function inspectLayout(draft, measure) {
             const lines = new Set([...range.getClientRects()].map(r => Math.round(r.top))).size;
             if (lines > 4 || (lines >= 4 && node.getBoundingClientRect().height > 284)) add('heading', 'слишком высокий заголовок (' + lines + ' стр.)', {mobileFontSize:28});
           }
-          if (element.role === 'action' && node.getBoundingClientRect().width < 44) {
-            add('target', 'ссылка уже 44 px');
+          if (element.role === 'action' && mobile && smallTouchTarget(node.getBoundingClientRect())) {
+            add('target', 'сенсорная область меньше 44 × 44 px');
           }
           if (box.scrollWidth > box.clientWidth + 1) add('clip', 'содержимое выходит за границы');
         });
