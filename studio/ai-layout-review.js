@@ -8,6 +8,12 @@ export function smallTouchTarget(rect) {
   return rect.width < 44 || rect.height < 44;
 }
 
+export function clippedContent(box, style) {
+  const clips = value => value === 'hidden' || value === 'clip';
+  return box.scrollWidth > box.clientWidth + 1 ||
+    (clips(style.overflowY) && box.scrollHeight > box.clientHeight + 1);
+}
+
 export const widths = [320, 375, 390, 768, 1024, 1280, 1440];
 
 export function renderDraft(draft, options) {
@@ -77,7 +83,7 @@ export async function inspectLayout(draft, measure) {
           if (element.role === 'action' && mobile && smallTouchTarget(node.getBoundingClientRect())) {
             add('target', 'сенсорная область меньше 44 × 44 px');
           }
-          if (box.scrollWidth > box.clientWidth + 1) add('clip', 'содержимое выходит за границы');
+          if (clippedContent(box, frame.contentWindow.getComputedStyle(box))) add('clip', 'содержимое выходит за границы');
         });
       });
       if (measure) await measure(doc,width);
