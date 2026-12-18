@@ -183,18 +183,22 @@ export function rankDesignVariants(input, options = {}) {
   let ids = Array.from({length:count}, (_, index) => start + index);
   if (settings.diverse) {
     // Probe inexpensive concepts first. Render only the selected candidates.
-    const seen = new Set(), distinct = [], fallback = [];
+    const seen = new Set(), seenVisual = new Set(), distinct = [], secondary = [], fallback = [];
     for (let offset = 0; offset < count * 2 && distinct.length < count; offset++) {
       const id = (start + offset) % 1000001;
       const concept = buildConcept(normalizeProject({...source,designVariant:id}), {
         registry:Array.isArray(settings.registry) ? settings.registry : [], neighbors:settings.neighbors
       });
-      const {archetype,placement} = concept.uniquenessCheck.fingerprint;
-      const key = archetype + '/' + placement;
-      (seen.has(key) ? fallback : distinct).push(id);
+      const fp = concept.uniquenessCheck.fingerprint;
+      const key = JSON.stringify([fp.archetype, fp.placement]);
+      const visual = JSON.stringify([key, fp.typeCharacter, fp.nav, fp.shape, fp.motif, fp.sectionLayout, fp.sectionOrder]);
+      if (!seen.has(key)) distinct.push(id);
+      else if (!seenVisual.has(visual)) secondary.push(id);
+      else fallback.push(id);
       seen.add(key);
+      seenVisual.add(visual);
     }
-    ids = distinct.concat(fallback).slice(0,count);
+    ids = distinct.concat(secondary, fallback).slice(0,count);
   }
   for (const variant of ids) {
     const generated = generate({ ...source, designVariant: variant }, settings);
