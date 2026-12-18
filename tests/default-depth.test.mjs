@@ -12,20 +12,25 @@ const composition={sections:[{id:'one',purpose:'Offer',elements:['title','descri
 test('site relief defaults on across examples, respects project-level opt-out and drops unused CSS',()=>{
  for(const example of examples){
   const site=generate(example);
-  assert.match(site.html,/--uds-lift/);
+  assert.match(site.html,/--uds-depth-mode:spatial/);
+  assert.match(site.html,/--uds-edge:9px/);
+  assert.match(site.html,/border-inline-end:var\(--uds-edge\)/);
+  assert.match(site.html,/perspective:1200px/);
   const flat=generate({...example,surfaceDepth:'off'});
-  assert.doesNotMatch(flat.html,/--uds-lift/);
+  assert.doesNotMatch(flat.html,/--uds-(?:depth-mode|edge|heading-depth|lift)/);
   assert.equal(flat.exported.surfaceDepth,'off');
   if(!site.html.includes('class="uds-quiz"')&&!site.concept.homepage.sectionOrder.some(id=>['team','testimonials','cases','pricing','stats','quiz'].includes(id)))assert.doesNotMatch(site.html,/\.uds-quiz\{/);
  }
 });
-test('AI preview creates editable relief locally for actions and photos only',async()=>{
+test('AI preview creates editable relief locally for headings, actions and photos',async()=>{
  let calls=0;
  const request=async()=>{calls++;return composition};
  const preview=await generateAiPreview(project,{request});
  assert.equal(preview.source,'ai');
  assert.equal(calls,1);
  assert.equal(preview.spatialUi.surfaces,2);
+ assert.equal(preview.spatialUi.extrusions,1);
+ assert.match(preview.html,/data-ai-spatial-role="heading"/);
  assert.match(preview.html,/data-ai-spatial-role="image"/);
  assert.match(preview.html,/data-ai-spatial-role="action"/);
  assert.doesNotMatch(preview.html,/data-ai-spatial-role="text"|<script/);

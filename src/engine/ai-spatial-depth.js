@@ -1,25 +1,36 @@
 import {validateAiComposition} from './ai-composition.js';
 import {summarizeSpatialUi} from './ai-spatial-intent.js';
+import {resolveSurfaceDepth,SURFACE_DEPTH_MODES} from './site-depth.js';
 
-// The model owns layout and content. Derive only missing surface geometry from
-// the validated section's spacing, column span and existing lighting.
+// Complete missing depth on the validated model layout; keep deliberate model/author styles.
 export function completeDepth(design,requested=true){
- if(!requested)return design;
+ const mode=resolveSurfaceDepth(requested);
+ if(mode==='off')return design;
  const checked=validateAiComposition(design.composition);
  if(!checked.valid)return design;
+ const amount=SURFACE_DEPTH_MODES[mode].ai;
  let count=0;
  for(const section of checked.composition.sections){
-  const gap=section.style.gap??16;
   const lightAngle=section.style.spatial?.lightAngle??255;
+  const sectionDepth=section.style.spatial?.depth??amount;
+  if(mode==='cinematic'&&!section.style.spatial){
+   section.style.spatial={type:'surface',depth:amount,radius:Math.min(32,section.style.radius??12),lightAngle,gloss:32};
+   count++;
+  }
   for(const element of section.elements){
    const {style,role,span}=element;
-   if(style.spatial||!['action','image'].includes(role))continue;
+   if(style.spatial)continue;
+   if(role==='heading'||role==='metric'){
+    style.spatial={type:'extrusion',depth:Math.max(1,Math.round(sectionDepth*.65)),lightAngle,gloss:50};
+    count++;continue;
+   }
+   if(!['action','image'].includes(role))continue;
    const action=role==='action';
-   const depth=Math.max(1,Math.min(action?6:9,Math.floor(gap/2),span+2));
+   const depth=Math.max(1,Math.min(12,action?Math.ceil(sectionDepth*.75):sectionDepth));
    style.spatial={
     type:'surface',depth,lightAngle,gloss:action?65:38,
     radius:action?Math.min(32,16+span*2):Math.min(32,(style.imageRadius??section.style.radius??12)+depth),
-    ...(action?{tiltX:4,tiltY:-2}:{})
+    ...(action?{tiltX:Math.min(8,depth),tiltY:-Math.min(4,depth)}:{})
    };
    count++;
   }

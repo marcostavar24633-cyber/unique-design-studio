@@ -52,6 +52,12 @@ jobs:
         env:
           UDS_BROWSER_MOTION_TEST: '1'
           PLAYWRIGHT_BROWSERS_PATH: node_modules/.cache/pw-browsers
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spatial-depth-preview
+          path: artifacts/spatial-depth
+          if-no-files-found: warn
       - run: npm run test:e2e
         if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v4

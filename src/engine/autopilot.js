@@ -1,3 +1,4 @@
+import {resolveSurfaceDepth} from './site-depth.js';
 // Автопилот: из одной ниши — анализ аудитории, ТЗ, тексты страницы и промт, затем обычная сборка движком.
 // Работает без сети и без нейросети: тексты собираются из знаний о нише (профили ниже) и честно помечаются
 // как стартовая гипотеза. Ничего не выдумывается: цены, отзывы, гарантии, адреса и контакты не генерируются —
@@ -427,6 +428,7 @@ export function draftFromNiche(input = {}) {
     brand: brand || `${cap(niche)}${city ? ' · ' + city : ''}`,
     niche,
     tier,
+    surfaceDepth: resolveSurfaceDepth(input.surfaceDepth),
     customPrompt: str(input.customPrompt), customPromptMode: input.customPromptMode === 'replace' ? 'replace' : 'append',
     contentDraftSource: 'local-autopilot',
     ...(details ? { ownerBrief: ownerBrief(details) } : {}),
@@ -590,6 +592,7 @@ export function fromAiLanding(landing, input = {}) {
   const project = {
     formatVersion: 2, id: `ai-${Date.now().toString(36)}`,
     brand: str(input.brand) || str(l.brand), niche: str(input.niche) || str(l.niche), tier,
+    surfaceDepth: resolveSurfaceDepth(input.surfaceDepth),
     customPrompt: str(input.customPrompt), customPromptMode: input.customPromptMode === 'replace' ? 'replace' : 'append',
     ...(str(input.details) ? { ownerBrief: ownerBrief(input.details) } : {}),
     title: withFallback('title', l.title, localFallback.project.title),
