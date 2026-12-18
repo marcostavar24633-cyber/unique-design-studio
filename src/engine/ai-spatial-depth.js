@@ -12,6 +12,7 @@ export function completeDepth(design,requested=true){
  let count=0;
  for(const section of checked.composition.sections){
   const lightAngle=section.style.spatial?.lightAngle??255;
+  const sectionDepth=section.style.spatial?.depth??amount;
   if(mode==='cinematic'&&!section.style.spatial){
    section.style.spatial={type:'surface',depth:amount,radius:Math.min(32,section.style.radius??12),lightAngle,gloss:32};
    count++;
@@ -20,12 +21,12 @@ export function completeDepth(design,requested=true){
    const {style,role,span}=element;
    if(style.spatial)continue;
    if(role==='heading'||role==='metric'){
-    style.spatial={type:'extrusion',depth:Math.max(1,Math.round(amount*.65)),lightAngle,gloss:50};
+    style.spatial={type:'extrusion',depth:Math.max(1,Math.round(sectionDepth*.65)),lightAngle,gloss:50};
     count++;continue;
    }
    if(!['action','image'].includes(role))continue;
    const action=role==='action';
-   const depth=Math.max(1,Math.min(12,action?Math.ceil(amount*.75):amount));
+   const depth=Math.max(1,Math.min(12,action?Math.ceil(sectionDepth*.75):sectionDepth));
    style.spatial={
     type:'surface',depth,lightAngle,gloss:action?65:38,
     radius:action?Math.min(32,16+span*2):Math.min(32,(style.imageRadius??section.style.radius??12)+depth),
