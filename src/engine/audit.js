@@ -161,7 +161,7 @@ export function auditSite(html, concept, input) {
   const externalImages = imgs.filter(i => { const src = i.attrs.src || ''; return src.startsWith('http://') || src.startsWith('https://'); }).length;
   const imageKb = Math.round(inlineBytes / 102.4) / 10;
   const documentKb = Math.round(utf8Bytes / 102.4) / 10;
-  test(documentKb <= 250, 'performance-document-size', `Размер HTML: ${documentKb} КБ`, `HTML весит ${documentKb} КБ. Сократите встроенные данные и CSS; ориентир для автономного лендинга — до 250 КБ`, 'warn');
+  test(utf8Bytes <= 250 * 1024, 'performance-document-size', `Размер HTML: ${documentKb} КБ`, `HTML весит ${documentKb} КБ. Сократите встроенные данные и CSS; ориентир для автономного лендинга — до 250 КБ`, 'warn');
   test(inlineBytes <= 250 * 1024, 'performance-inline-images', `Встроенные изображения: ${imageKb} КБ (${inlineImages.length})`, `Встроенные изображения занимают ${imageKb} КБ. Оптимизируйте фотографии или используйте внешнее CDN-хранилище`, 'warn');
   const missingDimensions = imgs.filter(i => !i.attrs.width || !i.attrs.height);
   test(!missingDimensions.length, 'performance-image-dimensions', 'У изображений заданы width и height', `У ${missingDimensions.length} изображений нет width/height. Задайте размеры или резервируйте место через aspect-ratio, чтобы снизить риск CLS`, 'warn');
