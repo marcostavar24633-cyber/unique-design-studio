@@ -66,3 +66,13 @@ test('компактная кнопка в навигации сохраняет
   const { NAV_CSS } = await import('../src/engine/css.js');
   assert.match(NAV_CSS.compact, /\.nav--compact \.nav__cta\{min-height:44px/);
 });
+
+test('form audit rejects blank aria-label and accepts a text reference', async () => {
+  const { generate } = await import('../src/engine/index.js');
+  const { auditSite } = await import('../src/engine/audit.js');
+  const g = generate({ brand: 'Test', niche: 'фотограф' });
+  const check = fragment => auditSite(g.html.replace('</body>', fragment + '</body>'), g.concept, g.project).checks.find(c => c.id === 'form-labels').level;
+  assert.equal(check('<input aria-label="   ">'), 'error');
+  assert.equal(check('<span id="test-accessible-label">Email</span><input aria-labelledby="test-accessible-label">'), check(''));
+  assert.equal(check('<input aria-labelledby="missing-label">'), 'error');
+});
