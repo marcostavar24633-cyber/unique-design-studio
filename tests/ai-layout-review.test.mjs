@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {correctTypography, improvesLayout, renderDraft, smallTouchTarget} from '../studio/ai-layout-review.js';
+import {correctTypography, improvesLayout, renderDraft, smallTouchTarget, clippedContent} from '../studio/ai-layout-review.js';
 const composition={sections:[{id:'intro',purpose:'Offer',elements:[
   {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{fontSize:64,mobileFontSize:56,lineHeight:120}}
 ]}]};
@@ -26,4 +26,13 @@ test('mobile target comfort checks both dimensions',()=>{
   assert.equal(smallTouchTarget({width:24,height:60}),true);
   assert.equal(smallTouchTarget({width:44,height:44}),false);
   assert.equal(smallTouchTarget({width:120,height:48}),false);
+});
+
+test('layout detects vertical clipping but permits vertical scrolling',()=>{
+  const box={scrollWidth:100,clientWidth:100,scrollHeight:160,clientHeight:100};
+  assert.equal(clippedContent(box,{overflowY:'hidden'}),true);
+  assert.equal(clippedContent(box,{overflowY:'clip'}),true);
+  assert.equal(clippedContent(box,{overflowY:'auto'}),false);
+  assert.equal(clippedContent({...box,scrollWidth:120},{overflowY:'visible'}),true);
+  assert.equal(clippedContent({...box,scrollHeight:101},{overflowY:'hidden'}),false);
 });
