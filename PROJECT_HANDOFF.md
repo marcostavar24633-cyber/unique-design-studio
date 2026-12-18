@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-17T19:38:36.192Z
+Время обновления: 2026-12-18T02:35:21.073Z
 Ветка: main
-Последний commit: 17852b41f0da2d765e78f65fead5d6d2369a744e
-Дата коммита: 2026-12-17T23:38:22+04:00
-Сообщение: Merge pull request #467 from marcostavar24633-cyber/feature/ai-component-factory
+Последний commit: 6da54f9724481482e1e14561d729e4b842c9cd76
+Дата коммита: 2026-12-18T06:35:02+04:00
+Сообщение: Merge pull request #468 from marcostavar24633-cyber/codex/expressive-spatial-site-depth
 
 Последние коммиты:
+- 6da54f9 · 2026-12-18 · Merge pull request #468 from marcostavar24633-cyber/codex/expressive-spatial-site-depth
+- 1beab92 · 2026-12-18 · test: validate default spatial geometry instead of retired shadow variable
+- 961736c · 2026-12-18 · Preserve section-specific depth when completing AI spatial styles
+- ec7c89e · 2026-12-17 · test: validate shared spatial modes in AI compositions
+- de9e913 · 2026-12-17 · test: verify actual browser depth and archive desktop/mobile screenshots
+- a518e02 · 2026-12-17 · feat: integrate four expressive spatial depth modes into standard and AI site generation
+- 4b9fafb · 2026-12-17 · docs: refresh project handoff
 - 17852b4 · 2026-12-17 · Merge pull request #467 from marcostavar24633-cyber/feature/ai-component-factory
-- e1de7b1 · 2026-12-17 · ci: retain audit report on failure and complete node matrix
-- efe9c47 · 2026-12-17 · ci: collect all independent E2E failures with bounded parallelism
-- 22ef2af · 2026-12-17 · fix: reset desktop scene grid placement on mobile
-- 1c84ede · 2026-12-17 · test: verify ten generator comparison previews
-- 938b8e1 · 2026-12-17 · test: assert explicit no-template fallback in AI failure scenarios
-- d32ee0e · 2026-12-17 · test: verify all ten AI design directions in editor E2E
-- 144a163 · 2026-12-17 · Explicitly enable offline Chromium test in dedicated workflow
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
