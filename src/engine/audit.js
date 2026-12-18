@@ -101,16 +101,6 @@ export function auditSite(html, concept, input) {
   if (repeatedAlts.length) add('warn', 'img-alt-duplicates', `Повторяются ALT-описания: ${[...new Set(repeatedAlts)].slice(0, 3).join('; ')}. Уточните описания для разных изображений`);
   const weakAlts = descriptiveAlts.filter(alt => alt.length < 8 || alt.length > 160 || /\.(jpe?g|png|webp|gif|avif)$/i.test(alt) || /^img[_ -]?\d+/i.test(alt));
   if (weakAlts.length) add('warn', 'img-alt-quality', `Есть ${weakAlts.length} ALT-описаний, похожих на имя файла, слишком коротких или длинных. Опишите смысл изображения кратко и конкретно`);
-  const labelled = new Set(of('label').map(l => l.attrs.for).filter(Boolean));
-  const controls = tags.filter(t => ['input', 'select', 'textarea'].includes(t.name) && t.attrs.type !== 'hidden');
-  test(controls.every(c => (c.attrs.id && labelled.has(c.attrs.id)) || c.attrs['aria-label']?.trim() || (c.attrs['aria-labelledby'] || '').trim().split(/\s+/).some(id => id && tags.some(t => t.attrs.id === id && html.slice(t.index).match(/^<[^>]+>\s*([^<\s][^<]*)</)?.[1]?.trim()))), 'form-labels', `Поля форм подписаны (${controls.length})`, 'Есть поля формы без подписи <label>');
-  if (!imgs.length) add('warn', 'no-images', 'Изображения не предоставлены: вместо фотографий используется абстрактный графический мотив');
-  // Заготовки автопилота вида «[Опишите категорию]» — их должен заменить владелец до публикации.
-  const visible = html.replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ');
-  const holes = [...new Set(visible.match(/\[[А-ЯЁа-яё][^\]\n]{2,120}\]/g) || [])];
-  test(!holes.length, 'placeholders', 'Незаполненных заготовок нет', `На странице остались заготовки — замените их фактами: ${holes.slice(0, 4).join(', ')}${holes.length > 4 ? ` и ещё ${holes.length - 4}` : ''}`, 'warn');
-
-  // Доступные имена ссылок и кнопок, безопасность внешних вкладок и порядок заголовков.
   const textFor = tag => {
     const tail = html.slice(tag.index);
     const openEnd = tail.indexOf('>');
@@ -119,6 +109,17 @@ export function auditSite(html, concept, input) {
     return tail.slice(openEnd + 1, closeAt).replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/\s+/g, ' ').trim();
   };
   const idText = new Map(tags.filter(tag => tag.attrs.id).map(tag => [tag.attrs.id, textFor(tag)]));
+  const labelled = new Set(of('label').filter(l => textFor(l).trim()).map(l => l.attrs.for).filter(Boolean));
+  const controls = tags.filter(t => ['input', 'select', 'textarea'].includes(t.name) && t.attrs.type !== 'hidden');
+  test(controls.every(c => (c.attrs.id && labelled.has(c.attrs.id)) || c.attrs['aria-label']?.trim() || (c.attrs['aria-labelledby'] || '').trim().split(/\s+/).some(id => id && idText.get(id)?.trim())), 'form-labels', `Поля форм подписаны (${controls.length})`, 'Есть поля формы без подписи <label>');
+  if (!imgs.length) add('warn', 'no-images', 'Изображения не предоставлены: вместо фотографий используется абстрактный графический мотив');
+  // Заготовки автопилота вида «[Опишите категорию]» — их должен заменить владелец до публикации.
+  const visible = html.replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ');
+  const holes = [...new Set(visible.match(/\[[А-ЯЁа-яё][^\]\n]{2,120}\]/g) || [])];
+  test(!holes.length, 'placeholders', 'Незаполненных заготовок нет', `На странице остались заготовки — замените их фактами: ${holes.slice(0, 4).join(', ')}${holes.length > 4 ? ` и ещё ${holes.length - 4}` : ''}`, 'warn');
+
+  // Доступные имена ссылок и кнопок, безопасность внешних вкладок и порядок заголовков.
+
   const hasName = tag => {
     const a = tag.attrs;
     if (a['aria-label']?.trim() || a.title?.trim()) return true;
