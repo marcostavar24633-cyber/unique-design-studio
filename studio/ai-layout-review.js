@@ -3,6 +3,17 @@ import { validateAiComposition } from '../src/engine/ai-composition.js';
 import { renderAiComposition } from '../src/engine/ai-composition-render.js';
 import { renderEnrichment } from '../src/engine/ai-enrichment-render.js';
 
+// 44 CSS px is a comfort recommendation, not a WCAG conformance verdict.
+export function smallTouchTarget(rect) {
+  return rect.width < 44 || rect.height < 44;
+}
+
+export function clippedContent(box, style) {
+  const clips = value => value === 'hidden' || value === 'clip';
+  return box.scrollWidth > box.clientWidth + 1 ||
+    (clips(style.overflowY) && box.scrollHeight > box.clientHeight + 1);
+}
+
 export const widths = [320, 375, 390, 768, 1024, 1280, 1440];
 
 export function renderDraft(draft, options) {
@@ -69,10 +80,10 @@ export async function inspectLayout(draft, measure) {
             const lines = new Set([...range.getClientRects()].map(r => Math.round(r.top))).size;
             if (lines > 4 || (lines >= 4 && node.getBoundingClientRect().height > 284)) add('heading', 'слишком высокий заголовок (' + lines + ' стр.)', {mobileFontSize:28});
           }
-          if (element.role === 'action' && node.getBoundingClientRect().width < 44) {
-            add('target', 'ссылка уже 44 px');
+          if (element.role === 'action' && mobile && smallTouchTarget(node.getBoundingClientRect())) {
+            add('target', 'сенсорная область меньше 44 × 44 px');
           }
-          if (box.scrollWidth > box.clientWidth + 1) add('clip', 'содержимое выходит за границы');
+          if (clippedContent(box, frame.contentWindow.getComputedStyle(box))) add('clip', 'содержимое выходит за границы');
         });
       });
       if (measure) await measure(doc,width);
@@ -96,6 +107,17 @@ export function correctTypography(input, issues) {
 
 export function improvesLayout(before, after) {
   const key = i => JSON.stringify([i.width, i.sectionId, i.elementIndex, i.code, i.code === 'photo' ? i.message : '']);
-  const existing = new Set(before.map(key));
-  return after.length < before.length && after.every(issue => existing.has(key(issue)));
+  if (after.length >= before.length) return false;
+  const existing = new Map();
+  for (const issue of before) {
+    const k = key(issue);
+    existing.set(k, (existing.get(k) || 0) + 1);
+  }
+  return after.every(issue => {
+    const k = key(issue);
+    const count = existing.get(k) || 0;
+    if (!count) return false;
+    existing.set(k, count - 1);
+    return true;
+  });
 }

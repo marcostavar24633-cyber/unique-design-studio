@@ -39,3 +39,14 @@ test('проверка раскладки — самодостаточная ф�
   for (const kind of ["'covered'", "'offscreen'", "'clipped'", "'contrast'"]) assert.ok(LAYOUT_QA_SOURCE.includes(kind), kind);
   for (const id of ['covered', 'offscreen', 'clipped', 'contrast']) assert.match(BROKEN_PAGE, new RegExp(`id="${id}"`));
 });
+
+test('nested translucent backgrounds preserve alpha until opaque backing', () => {
+  const source = LAYOUT_QA_SOURCE.match(/const blend = (\(top, bottom\) => \{[\s\S]*?\n  \});/)[1];
+  const blend = Function('return ' + source)();
+  const black = {r:0,g:0,b:0,a:0.5};
+  const white = {r:255,g:255,b:255,a:1};
+  const layers = blend(black,black);
+  assert.equal(layers.a,0.75);
+  assert.equal(blend(layers,white).r,63.75);
+  assert.equal(blend(layers,white).a,1);
+});
