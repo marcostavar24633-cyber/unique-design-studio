@@ -76,3 +76,14 @@ test('form audit rejects blank aria-label and accepts a text reference', async (
   assert.equal(check('<span id="test-accessible-label">Email</span><input aria-labelledby="test-accessible-label">'), check(''));
   assert.equal(check('<input aria-labelledby="missing-label">'), 'error');
 });
+
+test('HTML weight audit measures UTF-8 bytes rather than character count', async () => {
+  const { generate } = await import('../src/engine/index.js');
+  const { auditSite } = await import('../src/engine/audit.js');
+  const g = generate({ brand: 'Test', niche: 'фотограф' });
+  const html = g.html + '<!--' + 'я'.repeat(160000) + '-->';
+  const check = auditSite(html, g.concept, g.project).checks.find(c => c.id === 'weight');
+  const kb = Math.round(new TextEncoder().encode(html).length / 102.4) / 10;
+  assert.equal(check.level, 'warn');
+  assert.ok(check.message.includes(String(kb) + ' КБ'));
+});
