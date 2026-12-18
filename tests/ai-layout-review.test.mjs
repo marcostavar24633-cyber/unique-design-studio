@@ -36,3 +36,10 @@ test('layout detects vertical clipping but permits vertical scrolling',()=>{
   assert.equal(clippedContent({...box,scrollWidth:120},{overflowY:'visible'}),true);
   assert.equal(clippedContent({...box,scrollHeight:101},{overflowY:'hidden'}),false);
 });
+
+test('refinement cannot increase repeated findings while reducing total count',()=>{
+  const before=[issue,{...issue,width:390},{...issue,width:768}];
+  assert.equal(improvesLayout(before,[issue,issue]),false);
+  assert.equal(improvesLayout(before,[issue,{...issue,width:390}]),true);
+  assert.equal(improvesLayout([issue,issue,{...issue,width:390}],[issue,issue]),true);
+});
