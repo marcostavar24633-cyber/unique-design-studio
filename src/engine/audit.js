@@ -140,8 +140,9 @@ export function auditSite(html, concept, input) {
   const weak = concept.visualSystem.palette.pairs.filter(p => p.ratio < 4.5);
   test(!weak.length, 'contrast', 'Контраст всех текстовых пар не ниже 4.5:1 (WCAG AA)', `Недостаточный контраст: ${weak.map(p => `${p.name} ${p.ratio}:1`).join('; ')}`);
   test(!/<link\b[^>]*stylesheet|<script\b[^>]*\bsrc=/i.test(html), 'self-contained', 'Страница самодостаточна: нет внешних стилей, шрифтов и скриптов', 'Есть внешние ресурсы — проверьте скорость загрузки', 'warn');
-  const kb = Math.round(html.length / 102.4) / 10;
-  test(kb < 150, 'weight', `Вес HTML: ${kb} КБ`, `HTML весит ${kb} КБ — сократите встроенные изображения`, 'warn');
+  const utf8Bytes = new TextEncoder().encode(html).length;
+  const kb = Math.round(utf8Bytes / 102.4) / 10;
+  test(utf8Bytes < 150 * 1024, 'weight', `Вес HTML: ${kb} КБ`, `HTML весит ${kb} КБ — сократите встроенные изображения`, 'warn');
 
   // Визуальные механики: проверяем не только доступность, но и наличие premium motion layer.
   test(/<section\b[^>]*class="[^"]*\bhero\b[^"]*"[^>]*data-scene="[^"]+"/.test(html), 'cinematic-scene', 'У Hero есть визуальная сцена', 'У Hero не задан тип визуальной сцены', 'warn');
@@ -150,7 +151,6 @@ export function auditSite(html, concept, input) {
   test(/@media\s*\([^)]*max-width\s*:/.test(css) && /prefers-reduced-motion/.test(html), 'motion-responsive', 'Анимации учитывают мобильные устройства и reduced motion', 'Не найдены мобильные и reduced-motion ограничения', 'warn');
 
   // Производительность: статические признаки, не реальные замеры Core Web Vitals.
-  const utf8Bytes = new TextEncoder().encode(html).length;
   const inlineImages = imgs.map(i => i.attrs.src || '').filter(src => src.startsWith('data:image/'));
   const inlineBytes = inlineImages.reduce((sum, src) => {
     const payload = (src.split(',')[1] || '').replace(/\s/g, '');
