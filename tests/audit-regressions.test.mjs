@@ -73,7 +73,7 @@ test('form audit rejects blank aria-label and accepts a text reference', async (
   const g = generate({ brand: 'Test', niche: 'фотограф' });
   const check = fragment => auditSite(g.html.replace('</body>', fragment + '</body>'), g.concept, g.project).checks.find(c => c.id === 'form-labels').level;
   assert.equal(check('<input aria-label="   ">'), 'error');
-  assert.equal(check('<span id="test-accessible-label">Email</span><input aria-labelledby="test-accessible-label">'), check(''));
+  assert.equal(check('<span id="test-accessible-label"><strong>Email</strong></span><input aria-labelledby="test-accessible-label">'), check(''));
   assert.equal(check('<input aria-labelledby="missing-label">'), 'error');
 });
 
