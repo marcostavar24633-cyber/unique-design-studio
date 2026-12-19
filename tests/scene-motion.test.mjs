@@ -36,3 +36,18 @@ test('manual interruption holds the current angle and cancels even a zero-valued
  assert.equal(turn.pending(),false);
  assert.equal(turn.completed(),0);
 });
+
+import {validateScene} from '../src/engine/ai-scene.js';
+test('object motion survives validation with bounded independent parameters',()=>{
+ const base={geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#ffffff',roughness:.5,metalness:0};
+ const motion={type:'float',axis:'y',amplitude:.3,period:6};
+ const input={background:'#ffffff',camera:[0,0,5],objects:[{...base,motion},base]};
+ const result=validateScene(input);
+ assert.equal(result.valid,true);
+ assert.deepEqual(result.scene.objects[0].motion,motion);
+ assert.notEqual(result.scene.objects[0].motion,motion);
+ assert.equal(result.scene.objects[1].motion,undefined);
+ for(const invalid of [{axis:'w'},{period:0},{amplitude:.6},{type:'script'},{amplitude:NaN}]){
+  assert.equal(validateScene({...input,objects:[{...base,motion:{...motion,...invalid}}]}).valid,false);
+ }
+});
