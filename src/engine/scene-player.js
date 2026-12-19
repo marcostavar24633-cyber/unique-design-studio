@@ -173,6 +173,23 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     button.style.minHeight='44px';
    }
    reset.textContent='Исходный ракурс';
+   const fit=document.createElement('button');
+   fit.type='button';fit.style.cssText=toggle.style.cssText;fit.style.minHeight='44px';
+   fit.textContent='Вписать в экран';
+   fit.onclick=()=>{
+    pause();
+    const bounds=new T.Box3().setFromObject(group);
+    if(bounds.isEmpty())return;
+    const sphere=bounds.getBoundingSphere(new T.Sphere());
+    const halfVertical=camera.fov*Math.PI/360;
+    const halfHorizontal=Math.atan(Math.tan(halfVertical)*camera.aspect);
+    const distance=Math.max(2,sphere.radius/Math.sin(Math.min(halfVertical,halfHorizontal)))*1.12;
+    const direction=new T.Vector3(...data.camera).normalize();
+    camera.position.copy(sphere.center).addScaledVector(direction,distance);
+    camera.lookAt(sphere.center);
+    render();
+   };
+
    let cancelTurn=null;
    function idle(){
     cancelTurn=null;
@@ -185,6 +202,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    function resetView(){
     pause();
     group.rotation.set(0,0,0);
+    camera.position.set(...data.camera);camera.lookAt(0,0,0);
     render();
    }
    spin.onclick=()=>{
@@ -207,13 +225,13 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     viewport?.disconnect();
     document.removeEventListener('visibilitychange',visibility);
     reduce.removeEventListener('change',pause);
-    spin.remove();reset.remove();
+    spin.remove();reset.remove();fit.remove();
    };
    idle();
    viewport?.observe(canvas);
    document.addEventListener('visibilitychange',visibility);
    reduce.addEventListener('change',pause);
-   toggle.after(spin,reset);
+   toggle.after(spin,reset,fit);
    let drag;
    canvas.onpointerdown=e=>{
     if(!e.isPrimary){drag=null;return;}
