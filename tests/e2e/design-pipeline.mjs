@@ -8,7 +8,8 @@ export async function testDesignPipeline(page) {
   const preview=page.locator('iframe[title="Экспериментальная ИИ-композиция"]');
   const headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type'};
   let calls=0;
-  let release;
+  let release, releaseStale;
+  const stale=new Promise(resolve=>{releaseStale=resolve;});
   const waiting=new Promise(resolve=>{release=resolve;});
   await page.route(endpoint,async route=>{
     if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
@@ -19,6 +20,7 @@ export async function testDesignPipeline(page) {
     assert.ok(!JSON.stringify(body).includes('6 стеклянных кубов'));
     calls++;
     if(calls===2)await waiting;
+    if(calls===5)await stale;
     if(calls===3)return route.fulfill({status:502,headers,json:{stage:'ui',failureKind:'architecture-mismatch',budget:{limit:6,used:4,remaining:2,blocked:false}}});
     if(calls===4)return route.fulfill({status:502,headers,json:{stage:'ui',failureKind:'invalid-layout',failureDetails:['element-placement','element-role','<script>bad</script>'],budget:{limit:6,used:4,remaining:2,blocked:false}}});
     const elements=body.brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1}));
@@ -140,7 +142,46 @@ export async function testDesignPipeline(page) {
     assert.equal(await preview.getAttribute('srcdoc'),previous);
     assert.equal(await preview.isVisible(),true);
     assert.equal(calls,4);
+    // A same-project edit can happen before the editor's debounced render.
+    await Promise.all([page.waitForRequest(r=>r.method()==='POST'&&r.url()===endpoint),start.click()]);
+    const brand=page.locator('#form [data-path="brand"]').first();
+    const previousBrand=await brand.inputValue();
+    // Wait for each debounced render before the next edit. A pending render
+    // rebuilds the Publish Manager used by the next editor scenario.
+    const waitForBrand=value=>page.waitForFunction(expected=>
+      JSON.parse(localStorage.getItem('uds:studio:v1')||'null')?.raw?.brand===expected,value);
+    await brand.evaluate(input=>{
+      input.value+=' UPDATED';
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    releaseStale();
+    await page.getByText('Проект изменился во время генерации. Устаревший результат не применён.',{exact:true}).waitFor();
+    await waitForBrand(previousBrand+' UPDATED');
+    assert.equal(await brand.inputValue(),previousBrand+' UPDATED');
+    assert.equal(await preview.getAttribute('srcdoc'),previous);
+    assert.equal(await preview.isVisible(),true);
+    assert.equal(await page.getByRole('button',{name:'Повторить правку',exact:true}).isEnabled(),true);
+    assert.equal(await start.isEnabled(),true);
+    assert.equal(calls,5);
+    await brand.evaluate((input,value)=>{
+      input.value=value;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    },previousBrand);
+    await waitForBrand(previousBrand);
+    // Start editing within the same task as the restore click, before IndexedDB resolves.
+    const restore=page.getByRole('button',{name:'Восстановить ИИ-композицию',exact:true});
+    await restore.evaluate(button=>{
+      button.click();
+      const text=document.querySelector('.draft-copy textarea');
+      text.value='Правка во время восстановления';
+      text.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    await page.getByText('Восстановление отменено. Новые правки текста сохранены в редакторе.',{exact:true}).waitFor();
+    assert.equal(await page.locator('.draft-copy textarea').inputValue(),'Правка во время восстановления');
+    assert.equal(await preview.getAttribute('srcdoc'),previous);
+    assert.equal(calls,5);
   } finally {
+    releaseStale();
     release();
     await page.unroute(endpoint);
   }
