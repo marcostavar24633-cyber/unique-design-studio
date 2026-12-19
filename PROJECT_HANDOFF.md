@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T10:53:01.975Z
+Время обновления: 2026-12-19T10:54:38.257Z
 Ветка: main
-Последний commit: 730f9ef67fda6646c18e391dd14a445015e0eb90
-Дата коммита: 2026-12-19T14:52:44+04:00
-Сообщение: Verify Worker metering for a batch of omitted sections and exhausted call budget (#484)
+Последний commit: 144860267e673f49e556373c159d6ae254c360b7
+Дата коммита: 2026-12-19T14:54:19+04:00
+Сообщение: Update AI First state and require explicit CI and release evidence (#485)
 
 Последние коммиты:
+- 1448602 · 2026-12-19 · Update AI First state and require explicit CI and release evidence (#485)
+- 7e373e0 · 2026-12-19 · docs: refresh project handoff
 - 730f9ef · 2026-12-19 · Verify Worker metering for a batch of omitted sections and exhausted call budget (#484)
 - 861c03e · 2026-12-19 · docs: refresh project handoff
 - 489709a · 2026-12-19 · Scale glass transmission buffers by scene quality and compact playback (#483)
 - 7469dc9 · 2026-12-19 · docs: refresh project handoff
 - 4b34679 · 2026-12-19 · Parallelize the slow motion pass without reducing responsive coverage (#482)
 - ded6d99 · 2026-12-19 · docs: refresh project handoff
-- b0c3840 · 2026-12-19 · Honor flat direction and shared light for automatic type and surface relief (#481)
-- 378df8f · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
