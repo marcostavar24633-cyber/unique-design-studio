@@ -38,3 +38,32 @@ for(const [name,sections] of Object.entries({overwrite:[intro,detail],wrong:[int
     assert.equal(result.composition,null);
   });
 }
+
+test('restores a complete UX permutation locally before review without mutating provider data',async()=>{
+ const reversed={lighting:{angle:0},sections:[detail,intro]};
+ const calls=[];
+ const result=await generateAiDesign(brief,{request:async(_,{stage})=>{
+  calls.push(stage);
+  return {creative:direction,ux,ui:reversed}[stage];
+ }});
+ assert.deepEqual(calls,['creative','ux','ui']);
+ assert.equal(result.attempts,1);
+ assert.ok(result.warnings.includes('section order restored'));
+ assert.deepEqual(result.composition,validateAiComposition({...reversed,sections:[intro,detail]}).composition);
+ assert.deepEqual(reversed.sections,[detail,intro]);
+ assert.equal(result.review.score,100);
+});
+
+test('rejects a patch that repeats content owned by a preserved section',async()=>{
+ const injected={...intro.elements[0],row:3,mobileOrder:2};
+ const result=await run([],{sections:[{...detail,elements:[...detail.elements,injected]}]});
+ assert.equal(result.failureKind,'architecture-mismatch');
+ assert.equal(result.composition,null);
+});
+
+test('duplicate IDs cannot be silently reordered',async()=>{
+ const responses=[direction,ux,{sections:[intro,intro]},{sections:[intro,intro]}];
+ const result=await generateAiDesign(brief,{request:async()=>responses.shift()});
+ assert.equal(result.source,'unavailable');
+ assert.equal(responses.length,0);
+});

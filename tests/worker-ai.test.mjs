@@ -1067,6 +1067,8 @@ test('Worker batches two omitted sections in one metered UI repair and enforces 
   assert.equal(response.status,200);
   assert.equal(env.calls[2].max_tokens,MAX_OUTPUT_TOKENS);
   assert.equal(env.calls[3].max_tokens,1024);
+  assert.equal(body.usage[3].outputTokenLimit,1024);
+  assert.equal(body.usage[2].outputTokenLimit,MAX_OUTPUT_TOKENS);
   assert.doesNotMatch(env.calls[3].messages[0].content,/Saved headline/);
   assert.deepEqual(body.design.composition.sections.map(s=>s.id),['intro','facts','hours']);
  }

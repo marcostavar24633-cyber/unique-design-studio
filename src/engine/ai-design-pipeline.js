@@ -1,7 +1,7 @@
 import {reviewAiComposition} from './ai-composition-review.js';
 import {generateCreativeDirection} from './ai-creative-direction.js';
 import {generateUxArchitecture} from './ai-ux-architecture.js';
-import {generateAiComposition,planSectionRepair} from './ai-composition.js';
+import {generateAiComposition,planSectionRepair,validateAiComposition} from './ai-composition.js';
 import {assessSpatialIntent,SPATIAL_INTENT_WARNING} from './ai-spatial-intent.js';
 export async function generateAiDesign(brief,{request,signal}={}){
  const stages=[];
@@ -34,7 +34,24 @@ export async function generateAiDesign(brief,{request,signal}={}){
   if(result.source!=='ai'){feedback=result.fallbackReason;failureKind=result.failureKind;failureDetails=result.failureDetails;continue;}
   failureDetails=[];
   const planned=ux.architecture.sections;
-  const actual=result.composition.sections;
+  let actual=result.composition.sections;
+  // A permutation is losslessly recoverable only for a complete set of unique IDs.
+  if(actual.length===planned.length&&planned.some((s,i)=>s.id!==actual[i].id)){
+   const byId=new Map(actual.map(section=>[section.id,section]));
+   if(byId.size===planned.length&&planned.every(s=>byId.has(s.id))){
+    const ordered=validateAiComposition({...result.composition,sections:planned.map(s=>byId.get(s.id))});
+    if(ordered.valid){
+     result.composition=ordered.composition;
+     actual=ordered.composition.sections;
+     result.warnings=[...(result.warnings??[]),'section order restored'];
+    }
+   }
+  }
+  if(repair&&!repair.accepts(actual)){
+   feedback='Replacement used content outside its planned section.';
+   failureKind='architecture-mismatch';
+   continue;
+  }
   if(actual.length!==planned.length||planned.some((s,i)=>s.id!==actual[i].id||s.contentKeys.some(k=>!actual[i].elements.some(e=>e.contentKey===k)))){
    if(!attempt)repair=planSectionRepair(draft,context);
    feedback='Preserve planned section IDs, order and content coverage.';failureKind='architecture-mismatch';continue;

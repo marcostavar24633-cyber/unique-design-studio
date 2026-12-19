@@ -388,9 +388,12 @@ export default {
         }
         return json({ ...data, ...accounting, budget:stats }, status, origin);
       };
-      const call = (prompt, stage, temperature, maxTokens=MAX_OUTPUT_TOKENS) => runTextModel(env, MODEL, {
-        messages:[{role:'user', content:prompt}], max_tokens:Math.min(MAX_OUTPUT_TOKENS,maxTokens), temperature, ...NO_THINKING,
-      }, budget.forStage(stage));
+      const call = (prompt, stage, temperature, maxTokens=MAX_OUTPUT_TOKENS) => {
+        const limit=Math.min(MAX_OUTPUT_TOKENS,maxTokens);
+        return runTextModel(env, MODEL, {
+          messages:[{role:'user', content:prompt}], max_tokens:limit, temperature, ...NO_THINKING,
+        }, budget.forStage(stage,limit));
+      };
 
       if (pipeline) {
         const design = await generateEnrichedDesign(brief, {
