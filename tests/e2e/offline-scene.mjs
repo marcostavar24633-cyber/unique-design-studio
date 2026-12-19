@@ -33,6 +33,11 @@ try{
   assert.equal(await canvas.count(),0);
   await page.getByText('Открыть в 3D',{exact:true}).click();
   await canvas.waitFor({timeout:15000});
+  const original=await canvas.screenshot();
+  const fit=page.getByRole('button',{name:'Вписать в экран',exact:true});
+  await fit.click();
+  assert.ok(!original.equals(await canvas.screenshot()),'Offline camera framing changes the rendered view');
+  await canvas.press('Home');
   const before=await canvas.screenshot();
   await canvas.press('ArrowRight');
   assert.ok(!before.equals(await canvas.screenshot()));

@@ -179,22 +179,72 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     button.style.minHeight='44px';
    }
    reset.textContent='Исходный ракурс';
+   const fit=document.createElement('button');
+   fit.type='button';fit.style.cssText=toggle.style.cssText;fit.style.minHeight='44px';
+   fit.textContent='Вписать в экран';
+   let cameraFrame=null;
+   const cameraTarget=camera.position.clone().set(0,0,0);
+   function cancelCamera(){if(cameraFrame!==null)cancelAnimationFrame(cameraFrame);cameraFrame=null;}
+   fit.onclick=()=>{
+    stopObjects();
+    setZoom(1);
+    cancelCamera();
+    pause();
+    group.updateMatrixWorld(true);
+    const min=cameraTarget.clone().set(Infinity,Infinity,Infinity),max=cameraTarget.clone().set(-Infinity,-Infinity,-Infinity);
+    const point=cameraTarget.clone();
+    for(const mesh of meshes){
+     mesh.geometry.computeBoundingBox();
+     const bounds=mesh.geometry.boundingBox;
+     if(!bounds||bounds.isEmpty())continue;
+     for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
+      point.set(x,y,z).applyMatrix4(mesh.matrixWorld);min.min(point);max.max(point);
+     }
+    }
+    if(!Number.isFinite(min.x)||!Number.isFinite(max.x))return;
+    const sphere={center:min.clone().add(max).multiplyScalar(.5),radius:min.distanceTo(max)*.5};
+    const halfVertical=camera.fov*Math.PI/360;
+    const halfHorizontal=Math.atan(Math.tan(halfVertical)*camera.aspect);
+    const distance=Math.max(2,sphere.radius/Math.sin(Math.min(halfVertical,halfHorizontal)))*1.12;
+    camera.far=Math.max(100,distance+sphere.radius*2);camera.updateProjectionMatrix();
+    const direction=cameraTarget.clone().set(...data.camera).normalize();
+    const destination=sphere.center.clone().addScaledVector(direction,distance);
+    if(reduce.matches){camera.position.copy(destination);cameraTarget.copy(sphere.center);camera.lookAt(cameraTarget);render();return;}
+    const origin=camera.position.clone(),targetOrigin=cameraTarget.clone();
+    let start,last=-Infinity;
+    function step(now){
+     start??=now;
+     const t=Math.min(1,(now-start)/650),e=t*t*(3-2*t);
+     if(t===1||now-last>=1000/(compact?24:48)-.5){
+      last=now;
+      camera.position.copy(origin).lerp(destination,e);
+      cameraTarget.copy(targetOrigin).lerp(sphere.center,e);
+      camera.lookAt(cameraTarget);render();
+     }
+     cameraFrame=t<1?requestAnimationFrame(step):null;
+    }
+    cameraFrame=requestAnimationFrame(step);
+   };
+
    let cancelTurn=null;
    function idle(){
     cancelTurn=null;
     spin.textContent=reduce.matches?'Повернуть на 45°':'Обзор 360°';
    }
    function pause(){
+    cancelCamera();
     cancelTurn?.();
     idle();
    }
    function resetView(){
     pause();
     group.rotation.set(0,0,0);
+    camera.far=100;camera.updateProjectionMatrix();camera.position.set(...data.camera);cameraTarget.set(0,0,0);camera.lookAt(cameraTarget);
     setZoom(1);
    }
    spin.onclick=()=>{
     if(cancelTurn){pause();return;}
+    cancelCamera();
     stopObjects();
     if(reduce.matches){
      group.rotation.y+=Math.PI/4;
@@ -252,14 +302,14 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     viewport?.disconnect();
     document.removeEventListener('visibilitychange',visibility);
     reduce.removeEventListener('change',pause);
-    spin.remove();reset.remove();zoomIn.remove();zoomOut.remove();
+    spin.remove();reset.remove();zoomIn.remove();zoomOut.remove();fit.remove();
    };
    idle();
    viewport?.observe(canvas);
    document.addEventListener('visibilitychange',visibility);
    reduce.addEventListener('change',pause);
+   toggle.after(spin,reset,zoomIn,zoomOut,fit);
    reduce.addEventListener('change',stopObjectMotion);
-   toggle.after(spin,reset,zoomIn,zoomOut);
    // Handle two-finger zoom separately from single-pointer rotation.
    let pinch=null;
    const distance=touches=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
