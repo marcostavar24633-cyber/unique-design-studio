@@ -2,24 +2,25 @@
 
 2026-12-19 UTC. Recheck live heads at resume. All PRs target main in marcostavar24633-cyber/unique-design-studio.
 
-## AI First integration checkpoint · 20:40 UTC
+## AI First integration checkpoint · 20:48 UTC
 
-Main ad7f9e9 includes #522 (e6c9b70), #521 (ffbacfc) and #520 (ad7f9e9). Merge Engine dispatch 50536343767 merged #520. Its CI 50536467837 passed. Pages still served e8e5082 at the checkpoint. Check direct CI dispatch 50536908982, the subsequent Pages checkout, deploy and release.json before reporting publication. The last observed scheduled event was 50520003429 at 17:53 UTC, before #522 merged at 20:08. No confirmed quarter-hour cadence yet.
+Main 98399ae includes #522 (e6c9b70), #521 (ffbacfc), #520 (ad7f9e9) and #510 (head 09a61dd, CI 50536235951, Merge Engine 50537393947). Merge Engine 50536343767 merged #520. Its bot CI 50536467837 passed without a matching Pages run. Direct CI dispatch 50536908982 triggered Pages 50537267294 and release.json confirmed ad7f9e9. For #510, CI 50537442608 and Worker 50537444546 passed. Check direct CI 50537820009, subsequent Pages checkout, deploy and release.json separately. The last observed scheduled event was 50520003429 at 17:53 UTC, before #522 merged at 20:08. No confirmed quarter-hour cadence yet.
 
 | Open PR | Head | CI run | Scope |
 | --- | --- | --- | --- |
-| #510 | 09a61dd | 50536235951 | Camera fit, zoom, pinch and reset |
-| #516 | e4cdd92 | 50527587352 | Lighting profiles |
-| #517 | 0e745bc | 50527820298 | Object motion |
+| #516 | 692b613 | 50537520552 | Lighting profiles |
+| #517 | 85be0f3 | 50537555337 | Object motion |
 | #518 | 48344cd | 50531270939 | Visual selection |
 | #519 | b9a8d43 | 50531488913 | UX decisions |
-| #523 | f45b7ca | 50536338731 | Project replacement and unload guards |
+| #523 | cba611c | 50537728918 | Project replacement and unload guards |
 | #524 | 979fb08 | 50537026740 | SVG subject, element motion and responsive scene slots |
 | #525 | 7c6ac61 | 50536551953 | Structural analysis and mobile corrections |
 | #526 | 0c0701c | 50536621836 | Variant context and grid similarity |
 | #527 | b3d70b5 | 50536903125 | Screenshot critique and composition regression guard |
 
-Disposable integration of all heads above on ad7f9e9 passed build and 993 tests, 5 skipped, 0 failed. This includes local conflict resolutions for the shared scene prompt and player. After the first of #510, #516 and #517 lands, reconcile the other branches against actual main. Preserve lighting and motion constraints alongside camera framing, cancel camera and object motion on reset, keep the reduced-motion listener and all controls. The integration commit is local only. #524 and #518 merge cleanly in a fresh merge-tree check.
+Disposable integration on 98399ae of all feature heads above passed build and 993 tests, 5 skipped, 0 failed. Both #516 and #517 now include #510 and combine cleanly with each other. #524 and #518 also merge cleanly. The integration commit is local only.
+
+Workflow follow-up #529 (7c01d4b, CI 50537953488) requires owner review. It proposes calling the same Pages deployment from bot CI after all tests and Worker builds pass. Verify the first eligible main run after approval. Keep the protected github-pages environment and check release.json on the exact revision.
 
 Chromium on Linux, 390/768/1280 × 800, reduced motion on/off. Element animation off under reduce, no horizontal overflow, interactive scene below mobile text and beside desktop text. With both stores unavailable, cancelling new project retained the brand and reload raised beforeunload. Direct file navigation was restricted locally. Offline exported HTML passed in memory at 390 and 1000 px. #510 passed GitHub E2E. No live model spend or provider latency measurements.
 
