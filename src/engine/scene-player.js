@@ -186,6 +186,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    const cameraTarget=camera.position.clone().set(0,0,0);
    function cancelCamera(){if(cameraFrame!==null)cancelAnimationFrame(cameraFrame);cameraFrame=null;}
    fit.onclick=()=>{
+    stopObjects();
     setZoom(1);
     cancelCamera();
     pause();
@@ -244,6 +245,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    spin.onclick=()=>{
     if(cancelTurn){pause();return;}
     cancelCamera();
+    stopObjects();
     if(reduce.matches){
      group.rotation.y+=Math.PI/4;
      render();
@@ -252,13 +254,51 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     spin.textContent='Остановить обзор';
     cancelTurn=turn(group.rotation,render,compact||box.clientWidth<650,idle);
    };
-   reset.onclick=resetView;
-   const visibility=()=>{if(document.hidden)pause();};
+   reset.onclick=()=>{stopObjects();resetView();};
+   const animated=data.objects.map((o,i)=>({o,mesh:meshes[i]})).filter(({o})=>o.motion);
+   const motionButton=document.createElement('button');
+   motionButton.type='button';motionButton.style.cssText=toggle.style.cssText;
+   motionButton.textContent='Запустить анимацию';
+   let motionFrame=null,motionStart=null,motionLast=-Infinity,motionVisible=true;
+   function stopObjects(){
+    if(motionFrame!==null)cancelAnimationFrame(motionFrame);
+    motionFrame=null;motionStart=null;motionLast=-Infinity;
+    for(const {o,mesh} of animated){mesh.position.set(...o.position);mesh.rotation.set(...o.rotation);}
+    motionButton.textContent='Запустить анимацию';
+   }
+   function animateObjects(now){
+    motionStart??=now;
+    if(now-motionLast>=1000/(compact?24:48)-.5){
+     motionLast=now;
+     for(const {o,mesh} of animated){
+      const m=o.motion,i=['x','y','z'].indexOf(m.axis);
+      const offset=Math.sin((now-motionStart)*Math.PI*2/(m.period*1000))*m.amplitude;
+      if(m.type==='float')mesh.position[m.axis]=o.position[i]+offset;
+      else mesh.rotation[m.axis]=o.rotation[i]+offset;
+     }
+     render();
+    }
+    motionFrame=requestAnimationFrame(animateObjects);
+   }
+   motionButton.disabled=reduce.matches;
+   motionButton.onclick=()=>{
+    if(motionFrame!==null){stopObjects();render();return;}
+    if(reduce.matches||document.hidden||!motionVisible)return;
+    pause();motionButton.textContent='Остановить анимацию';
+    motionFrame=requestAnimationFrame(animateObjects);
+   };
+   if(animated.length)toggle.after(motionButton);
+   const stopObjectMotion=()=>{stopObjects();motionButton.disabled=reduce.matches||!motionVisible;render();};
+
+   const visibility=()=>{if(document.hidden){pause();stopObjectMotion();}};
    const viewport=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
-    if(!entries.at(-1)?.isIntersecting)pause();
+    motionVisible=Boolean(entries.at(-1)?.isIntersecting);
+    if(!motionVisible){pause();stopObjectMotion();}
+    else motionButton.disabled=reduce.matches;
    }):null;
    releaseMotion=()=>{
-    pause();
+    pause();stopObjects();motionButton.remove();
+    reduce.removeEventListener('change',stopObjectMotion);
     viewport?.disconnect();
     document.removeEventListener('visibilitychange',visibility);
     reduce.removeEventListener('change',pause);
@@ -269,6 +309,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    document.addEventListener('visibilitychange',visibility);
    reduce.addEventListener('change',pause);
    toggle.after(spin,reset,zoomIn,zoomOut,fit);
+   reduce.addEventListener('change',stopObjectMotion);
    // Handle two-finger zoom separately from single-pointer rotation.
    let pinch=null;
    const distance=touches=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
@@ -312,8 +353,8 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    canvas.onpointercancel=()=>{drag=null;};
    canvas.onlostpointercapture=()=>{drag=null;};
    canvas.onkeydown=e=>{
-    if(e.key==='Home'){e.preventDefault();resetView();return;}
-    if(e.key==='Escape'){pause();return;}
+    if(e.key==='Home'){e.preventDefault();stopObjects();resetView();return;}
+    if(e.key==='Escape'){pause();stopObjects();render();return;}
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
     e.preventDefault();
     pause();
