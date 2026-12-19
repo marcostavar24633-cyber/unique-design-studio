@@ -36,8 +36,10 @@ export function validateScene(input){
   if(o.deformations!==undefined){
    try{deformVertices([0,0,0],o.deformations);deformations=o.deformations.map(({type,amount})=>({type,amount}));}catch{return fail();}
   }
+  const motion=o.motion;
+  if(motion!==undefined&&(!motion||!['rotate','float','sway'].includes(motion.type)||!['x','y','z'].includes(motion.axis)||!finite(motion.amplitude,.01,motion.type==='float'?.5:Math.PI/4)||!finite(motion.period,3,20)))return fail();
   const part=o.part?.trim();
-  objects.push({...(deformations?.length?{deformations}:{}),...(surface?{relief:o.relief??.75}:{}),...(part?{part}:{}),...(extrusion?{profile:o.profile.map(p=>[...p]),...(o.holes?.length?{holes:o.holes.map(ring=>ring.map(p=>[...p]))}:{}),depth:o.depth}:{}),...(bevelRadius?{bevelRadius,bevelSegments}:{}),geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness,...(physical===undefined?{}:{physical})});
+  objects.push({...(motion?{motion:{type:motion.type,axis:motion.axis,amplitude:motion.amplitude,period:motion.period}}:{}),...(deformations?.length?{deformations}:{}),...(surface?{relief:o.relief??.75}:{}),...(part?{part}:{}),...(extrusion?{profile:o.profile.map(p=>[...p]),...(o.holes?.length?{holes:o.holes.map(ring=>ring.map(p=>[...p]))}:{}),depth:o.depth}:{}),...(bevelRadius?{bevelRadius,bevelSegments}:{}),geometry:o.geometry,position:[...o.position],rotation:[...o.rotation],scale:o.scale,color:o.color,roughness:o.roughness,metalness:o.metalness,...(physical===undefined?{}:{physical})});
  }
  return {valid:true,scene:{...(look?{look:{lighting:look.lighting,exposure:look.exposure,bloom:look.bloom}}:{}),background:input.background,camera:[...input.camera],objects}};
 }
