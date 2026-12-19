@@ -1,13 +1,13 @@
 import {deformVertices} from './scene-deformation.js';
 import {surfacePoint} from './scene-surface.js';
 // Shared by editor and HTML player. Input objects have passed validateScene.
-export function baseSceneGeometry(THREE,o){
+export function baseSceneGeometry(THREE,o,compact=false){
  switch(o.geometry){
   case 'droplet':
   case 'spindle':
   case 'blob':{
    const ribbed=o.geometry==='spindle';
-   const sides=ribbed?96:32,rows=ribbed?40:24;
+   const sides=ribbed?(compact?48:96):(compact?24:32),rows=compact?16:(ribbed?40:24);
    const points=surfacePoint(o,-Math.PI/2,0),indices=[];
    const at=(row,i)=>row===0?0:row===rows?1+(rows-1)*sides:1+(row-1)*sides+i%sides;
    for(let j=0;j<rows;j++){
@@ -25,7 +25,31 @@ export function baseSceneGeometry(THREE,o){
    g.computeVertexNormals();
    return g;
   }
-  case 'box':return o.deformations?.length?new THREE.BoxGeometry(1,1,1,8,24,8):new THREE.BoxGeometry(1,1,1);
+  case 'box':{
+   const radius=o.bevelRadius;
+   if(!radius)return o.deformations?.length?new THREE.BoxGeometry(1,1,1,8,24,8):new THREE.BoxGeometry(1,1,1);
+   // Each face has a flat center and two border strips per axis. Map the
+   // strips onto the circumscribed cylinders and corner spheres of the core.
+   const border=Math.min(o.bevelSegments??3,compact?3:8);
+   const flat=o.deformations?.length?(compact?8:16):1;
+   const count=flat+2*border,half=.5-radius;
+   const g=new THREE.BoxGeometry(1,1,1,count,count,count);
+   const p=g.getAttribute('position').array,n=g.getAttribute('normal').array;
+   for(let i=0;i<p.length;i+=3){
+    for(let k=i;k<i+3;k++){
+     const step=Math.round((p[k]+.5)*count)-border;
+     const inner=Math.max(0,Math.min(flat,step));
+     p[k]=half*(2*inner/flat-1);
+     n[k]=step-inner;
+    }
+    const length=Math.hypot(n[i],n[i+1],n[i+2]);
+    for(let k=i;k<i+3;k++){
+     n[k]/=length;
+     p[k]+=radius*n[k];
+    }
+   }
+   return g;
+  }
   case 'sphere':return new THREE.SphereGeometry(.5,32,24);
   case 'torus':return new THREE.TorusGeometry(.4,.15,16,32);
   case 'cone':return new THREE.ConeGeometry(.5,1,32,o.deformations?.length?24:1);
@@ -52,7 +76,7 @@ export function baseSceneGeometry(THREE,o){
    const r=o.bevelRadius??0;
    const geometry=new THREE.ExtrudeGeometry(shape,{
     depth:o.depth-2*r,steps:o.deformations?.length?12:1,bevelEnabled:r>0,
-    ...(r?{bevelOffset:-r,bevelSize:r,bevelThickness:r,bevelSegments:o.bevelSegments??3}:{})
+    ...(r?{bevelOffset:-r,bevelSize:r,bevelThickness:r,bevelSegments:Math.min(o.bevelSegments??3,compact?3:8)}:{})
    });
    geometry.center();
    return geometry;
@@ -61,8 +85,8 @@ export function baseSceneGeometry(THREE,o){
  }
 }
 
-export function sceneGeometry(THREE,o){
- const g=baseSceneGeometry(THREE,o);
+export function sceneGeometry(THREE,o,compact=false){
+ const g=baseSceneGeometry(THREE,o,compact);
  if(!o.deformations?.length)return g;
  try{
   const position=g.getAttribute('position');

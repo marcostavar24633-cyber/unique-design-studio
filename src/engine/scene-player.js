@@ -91,7 +91,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    scene.add(group);
    for(const o of data.objects){
     const material=new T.MeshPhysicalMaterial({color:o.color,roughness:o.roughness,metalness:o.metalness,...o.physical,transparent:(o.physical?.opacity??1)<1});
-    const mesh=new T.Mesh(geometryFor(T,o),material);
+    const mesh=new T.Mesh(geometryFor(T,o,compact),material);
     meshes.push(mesh);
     mesh.position.set(...o.position);
     mesh.rotation.set(...o.rotation);
