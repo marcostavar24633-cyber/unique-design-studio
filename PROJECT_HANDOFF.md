@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T11:19:53.424Z
+Время обновления: 2026-12-19T16:28:20.243Z
 Ветка: main
-Последний commit: bb20fb770c9f7a2c846510be8c5605e55194b90c
-Дата коммита: 2026-12-19T15:19:35+04:00
-Сообщение: Reconcile AI First recovery, visual QA, PWA and CI evidence through #491 (#492)
+Последний commit: feff0f156e7d1a493ebc6797cae1656f73912f9c
+Дата коммита: 2026-12-19T20:28:01+04:00
+Сообщение: Scope typography refinement to affected sections and preserve geometry and lighting (#493)
 
 Последние коммиты:
+- feff0f1 · 2026-12-19 · Scope typography refinement to affected sections and preserve geometry and lighting (#493)
+- c60561d · 2026-12-19 · docs: refresh project handoff
 - bb20fb7 · 2026-12-19 · Reconcile AI First recovery, visual QA, PWA and CI evidence through #491 (#492)
 - 6ce794c · 2026-12-19 · docs: refresh project handoff
 - 15599e1 · 2026-12-19 · Start long browser suites first and report per-suite CI durations (#491)
 - 99d5a5a · 2026-12-19 · docs: refresh project handoff
 - 32f3e4c · 2026-12-19 · Count every design dispatch and identify incomplete provider token reports (#490)
 - b7f1e82 · 2026-12-19 · docs: refresh project handoff
-- 3151bcc · 2026-12-19 · Bound emergency save delays and recover from invalid IndexedDB snapshots (#489)
-- c0861bb · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
