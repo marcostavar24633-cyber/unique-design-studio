@@ -22,3 +22,18 @@ Read ANTI_DEADLOCK.md for blocked work, AI_FIRST.md for generation, QUALITY_GATE
 ## Mandatory CI overlap
 
 Do not end a development turn merely because CI is running when an authorized independent task is feasible. Start a related functional batch on a separate branch, then revisit completed checks at the next batch boundary. Follow CI_OPTIMIZATION.md for queue management and resumption. If no independent work is feasible, record the concrete reason.
+
+Read RELEASE_CHECKS.md before merging or reporting a deployment. Record the PR head, actual merge commit and deployed revision separately.
+
+## Checks for parallel batches
+
+11. Resolve skill companion paths relative to this file. Compare the checked-out revision with the requested skill revision before relying on its state.
+12. For shared clones, use one worktree per active branch. Record the base commit and files owned by each batch before editing.
+13. Check existing open and merged work for the same behavior. Compare code and tests when historical PR titles suggest a duplicate.
+14. Reproduce the failing contract with a minimal fixture. Separate deterministic normalization from provider retries and test both.
+15. Check request limits at the Worker dispatch boundary, including the last allowed call and the first blocked call. Use mock providers for regression tests.
+16. For partial regeneration, compare preserved sections, global lighting, content ownership and order before and after repair. Reject unsolicited replacements.
+17. Compare editor, offline fallback and exported output using the same model input. Record the browser, viewport and motion setting.
+18. For CI timing failures, identify the unmet observable condition from the log. Wait for that condition with a deadline and retain the original assertion.
+19. Test combined branches in a disposable local integration worktree. Record exactly which heads were included and rerun affected checks after edits.
+20. Check the release workflow checkout and deployment result independently for each runtime. Record any difference between deployed code and main.
