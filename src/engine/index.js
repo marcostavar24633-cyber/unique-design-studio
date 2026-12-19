@@ -98,7 +98,7 @@ export async function generateAiPreview(input, options = {}) {
     const payload=await response.json();
     budget=payload?.budget;
     const entries=payload?.stageUsage ?? payload?.usage;
-    if(Array.isArray(entries)) stageUsage=entries.slice(0,17);
+    if(Array.isArray(entries)) stageUsage=entries.slice(0,task==='ai-design-pipeline'?45:2);
     if(!response.ok){
       failureCode=payload?.code;
       failureStage=stages.has(payload?.stage)?payload.stage:undefined;

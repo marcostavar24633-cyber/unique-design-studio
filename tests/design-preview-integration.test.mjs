@@ -75,3 +75,13 @@ test('studio pipeline builds local scene without sharing its brief or spending a
  assert.match(result.html,/ai-scene-fallback/);
  assert.doesNotMatch(result.html,/<script/);
 });
+
+test('preview retains every metered dispatch up to the Worker ceiling even after failure',async()=>{
+ for(const [pipeline,limit] of [[true,45],[false,2]]){
+  const usage=Array.from({length:60},(_,i)=>({stage:'ui',usage:{totalTokens:i+1}}));
+  const result=await generateAiPreview(project,{endpoint,pipeline,maxCalls:limit,
+   fetch:async()=>new Response(JSON.stringify({usage,budget:{limit,used:limit}}),{status:502})});
+  assert.equal(result.stageUsage.length,limit);
+  assert.equal(result.stageUsage.at(-1).usage.totalTokens,limit);
+ }
+});

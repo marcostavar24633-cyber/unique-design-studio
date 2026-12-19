@@ -4987,11 +4987,14 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    const b=preview.budget;
    const known=Number.isInteger(b?.used)&&Number.isInteger(b?.limit);
    const usage=preview.stageUsage||[];
-   const tokens=usage.reduce((sum,row)=>sum+(Number.isSafeInteger(row?.usage?.totalTokens)&&row.usage.totalTokens>0?row.usage.totalTokens:0),0);
+   const totals=usage.map(row=>row?.usage?.totalTokens).filter(n=>Number.isSafeInteger(n)&&n>=0);
+   const sum=totals.reduce((total,n)=>total+n,0);
+   const tokens=totals.length&&Number.isSafeInteger(sum)?sum:null;
+   const partial=known&&totals.length<b.used?' Данные о токенах получены для '+totals.length+' из '+b.used+' обращений.':'';
    const info=known?'Обращений к ИИ: '+b.used+' из '+b.limit+'.':'Сервер не подтвердил расход и лимит.';
-   designUsage.textContent=info+(b?.blocked?' Лимит исчерпан.':'')+(tokens?' Учтено токенов: '+tokens+'.':'');
+   designUsage.textContent=info+(b?.blocked?' Лимит исчерпан.':'')+(tokens!==null?' Учтено токенов: '+tokens+'.':'')+partial;
    logAi({kind:'text',label:'ИИ-композиция',status:preview.source==='ai'?'ok':'error',
-     error:preview.source==='ai'?'':[info,designFailureMessage(preview)].filter(Boolean).join(' '),ms:Date.now()-started,tokens:tokens||null,attempts:known?b.used:null});
+     error:preview.source==='ai'?'':[info,designFailureMessage(preview)].filter(Boolean).join(' '),ms:Date.now()-started,tokens,attempts:known?b.used:null});
  }
  const aiPreviewStatus=document.createElement('p');
  aiPreviewStatus.setAttribute('role','status');
@@ -5766,11 +5769,12 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
        volumeNote+
        (preview.warnings?.includes('spatial UI intent not applied')?' Запланированное объёмное оформление не удалось реализовать; сохранён корректный макет.':'')+
        (preview.warnings?.includes('invalid spatial decoration omitted')?' Некорректные параметры объёма исключены; сохранено допустимое оформление.':'')+
+       (preview.warnings?.includes('section order restored')?' Восстановлен порядок секций по плану UX.':'')+
        (preview.warnings?.includes('content role repaired')?' Исправлены семантические роли элементов по исходному типу контента.':'')+
        (preview.warnings?.includes('element notation repaired')?' Исправлены обозначения элементов ответа ИИ; исходный контент сохранён.':'')+
        (preview.warnings?.includes('numeric layout repaired')?' Автоматически исправлены параметры сетки или оформления; контент и структура сохранены.':'')+
        (aiAssetOptions[3].input.checked&&!options.length?' Получен один проверенный макет. Повторяющиеся варианты не добавляются.':'')+
-       (preview.warnings?.some(w=>!['content role repaired','element notation repaired','numeric layout repaired'].includes(w))?' Часть дополнительных эффектов недоступна.':'');
+       (preview.warnings?.some(w=>!['section order restored','content role repaired','element notation repaired','numeric layout repaired'].includes(w))?' Часть дополнительных эффектов недоступна.':'');
      if(options.length){
        aiPreviewStatus.textContent+=' Получено оригинальных макетов: '+options.length+' из 10.';
        clearTimeout(timeout);
