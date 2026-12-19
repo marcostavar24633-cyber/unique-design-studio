@@ -366,6 +366,7 @@ test('автоматизация: метка автослияния ставит
   assert.match(label, /head\.repo\.full_name == github\.repository/);
   assert.match(label, /--add-label "merge-engine:auto-merge"/);
   const auto = read('scripts/merge-engine/auto.mjs');
+  assert.match(auto, /p\.head\?\.repo\?\.full_name === REPO/);
   assert.match(auto, /export const HOLD_LABEL = 'merge-engine:hold';/);
   assert.match(auto, /!\(p\.labels \|\| \[\]\)\.some\(label => label\.name === HOLD_LABEL\)/);
   assert.match(read('.github/workflows/update-handoff.yml'), /push:\n    branches: \[main\]/);
