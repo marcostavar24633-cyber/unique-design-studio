@@ -1,4 +1,5 @@
-import {siteDepthCss} from './site-depth.js';
+import {photoStageMarkup} from './photo-stage.js';
+import {siteDepthCss,resolveSurfaceDepth} from './site-depth.js';
 import { computedGeometryCss } from './computed-geometry.js';
 // Генерация самодостаточной HTML-страницы по проекту и его концепции.
 import { CORE_CSS } from './core-css.js';
@@ -798,6 +799,10 @@ export function renderSite(input, concept) {
   const sections = sectionSequence.filter(Boolean).join('\n' + transitionHtml(c.vs.transition) + '\n');
   const foot = [project.contacts.phone, project.contacts.email, project.contacts.address].filter(Boolean).map(esc).join(' · ');
   const siteLinks = project.site.links.map(link => `<a href="${esc(link.href)}">${esc(link.label)}</a>`).join(' · ');
+  const depth=resolveSurfaceDepth(project.passthrough.surfaceDepth);
+  const photoStage=vs.archetype==='immersive' && c.order.includes('gallery') &&
+    (depth==='cinematic'||(depth==='spatial'&&/фотограф|фотосъ[её]м|фотостуд|photograph|photo studio/i.test(project.niche))) &&
+    new Set([project.images.hero,...project.gallery.map(photo=>photo.src)].filter(Boolean)).size>=4;
   const pageSocialState = project.fieldStates?.['images.social'];
   const siteSocialState = project.site?.fieldStates?.['images.social'];
   const siteSocialManualEmpty = pageSocialState !== 'manual' && siteSocialState === 'manual' && !project.site?.socialImage && !project.images.social;
@@ -831,6 +836,7 @@ ${sections}
 <footer class="foot" data-motion-section><div class="ds-container"><span>${esc(c.brand)}${project.niche ? ' — ' + esc(project.niche) : ''}${project.site.footer.note ? ` · ${esc(project.site.footer.note)}` : ''}${project.site.footer.copyright ? ` · ${esc(project.site.footer.copyright)}` : ''}</span>${foot ? `<span>${foot}</span>` : ''}${siteLinks ? `<nav class="foot__links" aria-label="${project.lang.startsWith('en') ? 'Site links' : 'Ссылки сайта'}">${siteLinks}</nav>` : ''}</div></footer>
 ${vs.commerce?.cart && c.order.includes('items') ? cartPanel(project) : ''}
 ${script(c, scene)}
+${photoStage ? photoStageMarkup() : ''}
 ${canvasOrderRuntime(project.passthrough.canvasOrder)}
 ${canvasMovesRuntime(project.passthrough.canvasMoves)}
 ${canvasEditsRuntime(project.passthrough.canvasEdits)}
