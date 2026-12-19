@@ -203,7 +203,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    const motionButton=document.createElement('button');
    motionButton.type='button';motionButton.style.cssText=toggle.style.cssText;
    motionButton.textContent='Запустить анимацию';
-   let motionFrame=null,motionStart=null,motionLast=-Infinity;
+   let motionFrame=null,motionStart=null,motionLast=-Infinity,motionVisible=true;
    function stopObjects(){
     if(motionFrame!==null)cancelAnimationFrame(motionFrame);
     motionFrame=null;motionStart=null;motionLast=-Infinity;
@@ -227,16 +227,18 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    motionButton.disabled=reduce.matches;
    motionButton.onclick=()=>{
     if(motionFrame!==null){stopObjects();render();return;}
-    if(reduce.matches||document.hidden)return;
+    if(reduce.matches||document.hidden||!motionVisible)return;
     pause();motionButton.textContent='Остановить анимацию';
     motionFrame=requestAnimationFrame(animateObjects);
    };
    if(animated.length)toggle.after(motionButton);
-   const stopObjectMotion=()=>{stopObjects();motionButton.disabled=reduce.matches;render();};
+   const stopObjectMotion=()=>{stopObjects();motionButton.disabled=reduce.matches||!motionVisible;render();};
 
    const visibility=()=>{if(document.hidden){pause();stopObjectMotion();}};
    const viewport=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
-    if(!entries.at(-1)?.isIntersecting){pause();stopObjectMotion();}
+    motionVisible=Boolean(entries.at(-1)?.isIntersecting);
+    if(!motionVisible){pause();stopObjectMotion();}
+    else motionButton.disabled=reduce.matches;
    }):null;
    releaseMotion=()=>{
     pause();stopObjects();motionButton.remove();
