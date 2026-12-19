@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T18:50:10.639Z
+Время обновления: 2026-12-19T18:52:18.629Z
 Ветка: main
-Последний commit: a2e9ab6fd5555423ce86c3a9963de50f2d72a879
-Дата коммита: 2026-12-19T22:49:52+04:00
-Сообщение: AI First: expand physical material presets (#502)
+Последний commit: d48ac9398996c5724cb2afd0d340e5f61dba98d2
+Дата коммита: 2026-12-19T22:52:00+04:00
+Сообщение: Improve AI spatial scene placement direction (#505)
 
 Последние коммиты:
+- d48ac93 · 2026-12-19 · Improve AI spatial scene placement direction (#505)
+- 8459d9e · 2026-12-19 · docs: refresh project handoff
 - a2e9ab6 · 2026-12-19 · AI First: expand physical material presets (#502)
 - 1fe6001 · 2026-12-19 · docs: refresh project handoff
 - 9f12675 · 2026-12-19 · AI First: preserve verified draft on refinement failure (#515)
 - e4f09d8 · 2026-12-19 · docs: refresh project handoff
 - a7394e5 · 2026-12-19 · AI First: prevent originality regressions in visual refinement (#514)
 - ab65695 · 2026-12-19 · docs: refresh project handoff
-- e9bd405 · 2026-12-19 · Respect static motion mode in premium hover effects (#506)
-- 5912813 · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
