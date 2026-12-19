@@ -16,7 +16,7 @@
 | #479 | fix/section-local-recovery e3793c8 | 50477398558 | ai-composition.js, ai-design-pipeline.js, worker/index.js, section repair tests. 99 focused passes, including 7 replacement cases | ef6c36e |
 | #480 | feat/spatial-bevel-mobile 4ba4019 | 50477400417 | Scene schema, geometry, player, SVG, editor and docs. 44 scene tests passed. WebGL checks at 390/768/1280 | a2eae37 |
 | #481 | fix/respect-spatial-direction fc82bbf | 50477555622 | ai-spatial-depth.js and default-depth tests. 38 focused passes. Honor flat intent and shared light | b0c3840 |
-| #482 | perf/e2e-schedule ea1db70 | 50477983327 | tests/e2e/layout-matrix.mjs. Two isolated motion pages, same waits and checks. 5 layout QA passes, local Chromium 470 browser checks | CI running |
+| #482 | perf/e2e-schedule ea1db70 | 50477983327 | tests/e2e/layout-matrix.mjs. Two isolated motion pages, same waits and checks. 5 layout QA passes, local Chromium 470 browser checks | 4b34679 |
 | #483 | perf/glass-quality e795937 | 50478002664 | ai-scene-interactive.js, scene-player.js, interactive tests. 140 scene tests passed and WebGL rotation at 390/768/1280. Depends on #480 | CI running |
 | #484 | test/worker-section-budget 36b4bb6 | 50478110401 | tests/worker-ai.test.mjs. 79 tests passed including two missing sections in one 1024-token response and no dispatch when capped at three calls. Depends on #479 | CI running |
 
@@ -24,8 +24,8 @@ Initial local combined trial on c1002d7 with #477–481 and #482 at 8a920fa pass
 
 ## Release and next checks
 
-Pages workflow 50477660956 successfully checked out and deployed cc02924. This covers #471 and #474–476. Check subsequent Pages runs for later PRs. No Cloudflare Worker deployment was triggered here.
+Pages workflow 50477660956 successfully checked out and deployed cc02924. This covers #471 and #474–476. Check subsequent Pages runs for later PRs. Cloudflare Worker auto-deploy 50477830293 for ef6c36e (#479) passed both publish and post-deploy health checks. No live model inference was requested.
 
-Run 50477576901 on #482 at 8a920fa passed responsive but failed editor-controls after a 100ms wheel delay. Follow-up ea1db70 waits for actual scrolling with the same assertion. Local Chromium editor controls and layout order passed. Compare successful E2E step durations against 50477203560 before reporting speed changes. Inspect pending runs and merge only after complete checks. Next device check is measuring glass rendering on real mobile hardware. Do not spend provider credits without an authorized budget.
+Run 50477576901 on #482 at 8a920fa passed responsive but failed editor-controls after a 100ms wheel delay. Follow-up ea1db70 waits for actual scrolling with the same assertion. Local Chromium editor controls and layout order passed. The E2E command took 131s in successful run 50477983327 versus 262s in 50477203560. These two observations do not establish a stable speedup. Inspect pending runs and merge only after complete checks. Next device check is measuring glass rendering on real mobile hardware. Do not spend provider credits without an authorized budget.
 
-Queue snapshot at 10:49 UTC. All #477–481 PR workflows passed before merge. Main run 50478052512 and #482–484 were still running. Reconcile this snapshot with live GitHub checks on resume.
+Queue snapshot at 10:51 UTC. #477–482 passed PR CI before merge. Main 50478316117 superseded 50478052512. Recheck #483–485 and the latest main and Pages runs on resume. The combined local build on b0c3840 plus #482–484 passed with 950 tests passed, 5 skipped and 0 failed.
