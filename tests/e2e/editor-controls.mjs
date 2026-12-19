@@ -320,7 +320,7 @@ try {
   await addedImage.waitFor({ state: 'visible', timeout: 10000 });
   await addedImage.scrollIntoViewIfNeeded();
   await page.click('#canvas-inspector-close');
-  await addedImage.locator('img').click({ force: true });
+  await addedImage.locator('img').click();
   await page.click('#canvas-options-trigger');
   await page.waitForFunction(() => [...document.querySelector('#canvas-element-style')?.options || []].some(option => option.value === 'polaroid'));
   const photoResizeHandle = preview.locator('.uds-resize-handle');
@@ -338,7 +338,7 @@ try {
   await waitForFrameSourceChange(beforePhotoResize);
   const resizedPhoto = await addedImage.locator('img').evaluate(node => ({ width: Number.parseFloat(getComputedStyle(node).width), height: Number.parseFloat(getComputedStyle(node).height), frameWidth: Number.parseFloat(getComputedStyle(node.closest('figure')).width), objectFit: getComputedStyle(node).objectFit }));
   check(resizedPhoto.width >= 40 && resizedPhoto.height >= 24 && Math.abs(resizedPhoto.width - resizedPhoto.frameWidth) < 2 && resizedPhoto.objectFit === 'cover', `размер фото оторвался от рамки: ${JSON.stringify(resizedPhoto)}`);
-  await addedImage.locator('img').click({ force: true });
+  await addedImage.locator('img').click();
   await page.click('#canvas-options-trigger');
   const beforePhotoRotation = await currentFrameSource();
   await page.locator('#canvas-rotation').evaluate(input => { input.value = '18'; input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); });
