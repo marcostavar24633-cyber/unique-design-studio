@@ -26,6 +26,7 @@ export async function generateUxArchitecture(brief,direction,{request}={}){
    'Act as UX architect. Invent section structures rather than selecting templates. Group content by the questions a visitor needs answered. Respect exclusions.',
    'Return JSON only: {sections:[{id,purpose,journey,mobilePriority,contentKeys,layoutIntent:{focalPoint,composition,transition,mobileComposition}}]}. Use nonempty strings up to 300 characters for rationale and intent fields.',
    'IDs must be unique, start with a lowercase letter, then lowercase letters, digits or hyphens, max 40 characters. Use 1–16 distinct keys from brief.content per section. Cover every requiredKeys entry.',
+   'Identify the primary visitor decision and the information needed before it. Order sections by decision readiness, not a conventional landing-page sequence. Use only supplied evidence; never invent testimonials, guarantees or urgency. On mobile prioritize the next meaningful action without hiding essential information. Repeat a content key only when it serves a distinct navigation or decision purpose.',
    'Plan '+minSections+'–20 sections. Use the fewest that serve the journey. Avoid duplicating content to fill space.',
    'For the UI designer, name a section contentKey as focalPoint. In composition apply direction.visualLanguage to the relative placement and scale of real keys. In mobileComposition specify reading and action order by key at 320px.',
    Object.keys(brief.content??{}).length>1

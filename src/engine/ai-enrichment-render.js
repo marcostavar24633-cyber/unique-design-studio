@@ -34,7 +34,10 @@ export function renderEnrichment(rendered,composition,assets={},{interactive=fal
   if(!plan.valid)warnings.push('Invalid motion plan');
   else css+='@media(prefers-reduced-motion:no-preference){'+plan.effects.map((e,i)=>{
    const name='ai-motion-'+i;
-   const selector='#ai-'+e.sectionId+(e.trigger==='hover'?':hover':'');
+   const index=e.elementIndex;
+   if(index!==undefined&&!composition.sections.find(s=>s.id===e.sectionId)?.elements?.[index])return '';
+   const target=index===undefined?'':' > .ai-element:nth-child('+(index+1)+')';
+   const selector='#ai-'+e.sectionId+target+(e.trigger==='hover'?':hover':'');
    if(!/^[a-z0-9-]{1,40}$/.test(e.sectionId))return '';
    return '@keyframes '+name+'{from{opacity:'+e.opacity+';transform:translateY('+e.translateY+'px) scale('+e.scale+')}to{opacity:1;transform:none}}'+selector+'{animation:'+name+' '+e.duration+'ms ease-out '+e.delay+'ms}';
   }).join('')+'}';

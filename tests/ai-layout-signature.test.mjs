@@ -16,3 +16,9 @@ test('structural similarity distinguishes partial and exact overlap',()=>{
  assert.equal(layoutSimilarity(layout([a,b]),layout([b,a])),1);
  assert.equal(layoutSimilarity(layout([a,b]),layout([a,{...b,row:2}])),1/3);
 });
+test('mobile redesigns do not trigger duplicate retries for identical desktop geometry',()=>{
+ const original={sections:[{style:{mobileColumns:2},elements:[{role:'image',column:1,span:12,row:1,mobileOrder:1}]}]};
+ const variant=structuredClone(original);
+ variant.sections[0].elements[0].style={mobileSpan:1};
+ assert.equal(layoutSimilarity(original,variant),0);
+});

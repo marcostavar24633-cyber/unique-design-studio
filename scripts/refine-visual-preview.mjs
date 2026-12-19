@@ -106,3 +106,11 @@ export async function refineVisualPreview(design, brief, content, options = {}) 
   }
   return {...design, composition, visual, history, cancelled:Boolean(signal?.aborted), visionRequests:reviewer.calls, publicationApproved:false};
 }
+
+// Adapter for generateEnrichedDesign's optional selector. Never approve publication.
+export function createVisualSelector(brief, content, options = {}) {
+  return async (candidates, {signal} = {}) => {
+    const result = await rankVisualPreviews(candidates, brief, content, {...options, signal:signal ?? options.signal});
+    return result.source === 'ai' ? result.recommended?.variant : undefined;
+  };
+}

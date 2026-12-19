@@ -72,3 +72,19 @@ jobs:
           path: e2e-report.json
           if-no-files-found: warn
 
+  publish-merge-engine:
+    # Dispatch with GITHUB_TOKEN does not reliably produce a workflow_run event.
+    needs: [test, workers-build, e2e]
+    if: >-
+      success() &&
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'github-actions[bot]' &&
+      github.ref == 'refs/heads/main' &&
+      needs.test.result == 'success' &&
+      needs.workers-build.result == 'success' &&
+      needs.e2e.result == 'success'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

@@ -20,3 +20,28 @@ test('CI запускается на PR в main и на push только в mai
   assert.match(pages, /ref: \$\{\{ github\.event\.workflow_run\.head_sha \}\}/);
   assert.doesNotMatch(pages, /^  workflow_dispatch:/m);
 });
+
+test('only bot dispatch on main reuses Pages after all CI gates pass', () => {
+  const read = name => readFileSync(new URL('../.github/workflows/'+name+'.yml', import.meta.url), 'utf8');
+  const ci = read('ci');
+  const job = ci.split('  publish-merge-engine:')[1];
+  assert.ok(job);
+  assert.match(job,/needs: \[test, workers-build, e2e\]/);
+  for (const stage of ['test','workers-build','e2e']) {
+    assert.ok(job.includes("needs."+stage+".result == 'success'"));
+  }
+  const pages = read('pages');
+  for (const workflow of [job,pages]) {
+    assert.ok(workflow.includes("github.event_name == 'workflow_dispatch'"));
+    assert.ok(workflow.includes("github.actor == 'github-actions[bot]'"));
+    assert.ok(workflow.includes("github.ref == 'refs/heads/main'"));
+  }
+  assert.ok(job.includes('uses: ./.github/workflows/pages.yml'));
+  assert.ok(!ci.split('  publish-merge-engine:')[0].includes('pages: write'));
+  assert.match(pages,/^  workflow_call:$/m);
+  assert.ok(pages.includes("!(github.event.workflow_run.event == 'workflow_dispatch' &&"));
+  assert.ok(pages.includes("github.event.workflow_run.actor.login == 'github-actions[bot]'"));
+  assert.ok(pages.includes("github.workflow_ref == format('{0}/.github/workflows/ci.yml@refs/heads/main'"));
+  assert.ok(pages.includes('ref: ${{ github.sha }}'));
+  assert.match(pages,/environment:\s+name: github-pages/);
+});

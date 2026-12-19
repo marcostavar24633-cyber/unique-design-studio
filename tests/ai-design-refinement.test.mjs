@@ -42,3 +42,20 @@ test('localized refinement preserves clean sections and page lighting and limits
   assert.equal(failed.refinement.history[0].accepted,false);
  }
 });
+test('mobile hierarchy and reading width improve without an inference call or desktop changes',async()=>{
+ const input={sections:[{id:'intro',purpose:'Offer',style:{mobileColumns:4},elements:[
+  {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{fontSize:48,mobileFontSize:16}},
+  {role:'text',contentKey:'body',column:1,span:6,row:2,mobileOrder:2,style:{mobileSpan:1}}
+ ]}]};
+ const before=structuredClone(input);
+ let calls=0;
+ const result=await refineAiDesign({composition:input},brief,{request:()=>calls++});
+ assert.equal(calls,0);
+ assert.equal(result.review.score,100);
+ assert.deepEqual(input,before);
+ before.sections[0].elements[0].style.mobileFontSize=24;
+ before.sections[0].elements[1].style.mobileSpan=4;
+ assert.deepEqual(result.composition,before);
+ const disabled=await refineAiDesign({composition:input},brief,{maxAttempts:0});
+ assert.equal(disabled.composition,input);
+});
