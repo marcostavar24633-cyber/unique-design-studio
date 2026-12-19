@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-18T02:35:21.073Z
+Время обновления: 2026-12-19T10:00:50.298Z
 Ветка: main
-Последний commit: 6da54f9724481482e1e14561d729e4b842c9cd76
-Дата коммита: 2026-12-18T06:35:02+04:00
-Сообщение: Merge pull request #468 from marcostavar24633-cyber/codex/expressive-spatial-site-depth
+Последний commit: d0e7af26cabfba0118d84d590535bdb50cc5c32b
+Дата коммита: 2026-12-19T14:00:23+04:00
+Сообщение: Fix malformed spatial mesh export options (#471)
 
 Последние коммиты:
+- d0e7af2 · 2026-12-19 · Fix malformed spatial mesh export options (#471)
+- d339198 · 2026-12-18 · Improve visual diversity in design variant selection (#470)
+- a04fa33 · 2026-12-18 · Improve accessibility audit classification and quality status (#469)
+- 86ebfe0 · 2026-12-18 · docs: refresh project handoff
 - 6da54f9 · 2026-12-18 · Merge pull request #468 from marcostavar24633-cyber/codex/expressive-spatial-site-depth
 - 1beab92 · 2026-12-18 · test: validate default spatial geometry instead of retired shadow variable
 - 961736c · 2026-12-18 · Preserve section-specific depth when completing AI spatial styles
 - ec7c89e · 2026-12-17 · test: validate shared spatial modes in AI compositions
-- de9e913 · 2026-12-17 · test: verify actual browser depth and archive desktop/mobile screenshots
-- a518e02 · 2026-12-17 · feat: integrate four expressive spatial depth modes into standard and AI site generation
-- 4b9fafb · 2026-12-17 · docs: refresh project handoff
-- 17852b4 · 2026-12-17 · Merge pull request #467 from marcostavar24633-cyber/feature/ai-component-factory
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
