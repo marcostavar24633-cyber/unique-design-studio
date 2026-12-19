@@ -85,7 +85,7 @@ export async function refineVisualPreview(design, brief, content, options = {}) 
     let candidate;
     try {
       candidate = await generateAiComposition({...brief, creativeDirection:design.direction,
-      uxArchitecture:design.architecture, previousComposition:composition, correction:visual.issues.map(x=>x.message).concat(history.length?['Previous refinement was not accepted. Address the reported issues with a different targeted change while preserving the original content, architecture and visual identity.']:[])},
+      uxArchitecture:design.architecture, previousComposition:composition, correction:visual.issues.map(x=>x.message).concat(history.length&&!history.at(-1).accepted?['Previous refinement was not accepted. Address the reported issues with a different targeted change while preserving the original content, architecture and visual identity.']:[])},
       {request:prompt => request(prompt, {stage:'refine', signal})});
     } catch {
       history.push({accepted:false, reason:signal?.aborted?'cancelled':'composition generation failed'});
