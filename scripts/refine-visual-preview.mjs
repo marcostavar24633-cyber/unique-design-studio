@@ -82,9 +82,15 @@ export async function refineVisualPreview(design, brief, content, options = {}) 
   let visual = await reviewer.inspect(design);
   const history = [];
   for (let i=0; i<2 && reviewer.available() && visual.source === 'ai' && !visual.passed && typeof request === 'function'; i++) {
-    const candidate = await generateAiComposition({...brief, creativeDirection:design.direction,
-      uxArchitecture:design.architecture, previousComposition:composition, correction:visual.issues.map(x=>x.message)},
+    let candidate;
+    try {
+      candidate = await generateAiComposition({...brief, creativeDirection:design.direction,
+      uxArchitecture:design.architecture, previousComposition:composition, correction:visual.issues.map(x=>x.message).concat(history.length&&!history.at(-1).accepted?['Previous refinement was not accepted. Address the reported issues with a different targeted change while preserving the original content, architecture and visual identity.']:[])},
       {request:prompt => request(prompt, {stage:'refine', signal})});
+    } catch {
+      history.push({accepted:false, reason:signal?.aborted?'cancelled':'composition generation failed'});
+      break;
+    }
     if (signal?.aborted) break;
     if (candidate.source !== 'ai') {
       history.push({accepted:false, reason:'composition generation unavailable'});
@@ -98,5 +104,5 @@ export async function refineVisualPreview(design, brief, content, options = {}) 
       visual = next;
     }
   }
-  return {...design, composition, visual, history, visionRequests:reviewer.calls, publicationApproved:false};
+  return {...design, composition, visual, history, cancelled:Boolean(signal?.aborted), visionRequests:reviewer.calls, publicationApproved:false};
 }
