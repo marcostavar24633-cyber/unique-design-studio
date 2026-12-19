@@ -2,7 +2,34 @@
 
 2026-12-19 UTC. Recheck live heads at resume. All PRs target main in marcostavar24633-cyber/unique-design-studio.
 
-## Baseline
+## AI First integration · 19 December 2026 UTC
+
+Each revision below was verified against the public release.json at deployment. The PR head and main revision differ after squash. Earlier releases include #522 (e6c9b70), #521 (ffbacfc) and #520 (ad7f9e9, Pages 50537267294).
+
+| PR | Head | Main | Successful main CI | Scope |
+| --- | --- | --- | --- | --- |
+| #510 | 09a61dd | 98399ae | 50537820009 | Camera framing, fit, zoom, pinch and reset |
+| #529 | 7c01d4b | 83fe2de | 50538312920 | Owner-reviewed publication path for bot dispatch |
+| #523 | cba611c | d8b3134 | 50538780279 | Project replacement and unload guards |
+| #516 | 692b613 | d6bf0d2 | 50539321102 | Lighting profiles |
+| #517 | 85be0f3 | 75be7d8 | 50540832604 | Object motion with current camera controls |
+| #530 | 7b095a7 | 881644e | 50541352770 | Read-only startup and one retry for failed emergency reads |
+| #519 | b9a8d43 | cff0552 | 50541932017 | UX decisions |
+| #518 | 48344cd | 4e09c25 | 50542520694 | Optional visual selection hook |
+| #524 | 979fb08 | aaa39d2 | 50543096159 | SVG subject, element motion and responsive scene slots |
+| #525 | 7c6ac61 | f7e67aa | 50543647126 | Structural analysis and mobile corrections |
+| #526 | 0c0701c | 236e327 | 50544164466 | Variant context and grid similarity |
+| #527 | b3d70b5 | 641e312 | 50544687004 | Paired screenshot critique and composition regression guard |
+
+#531 merged as 3a9049b from c2e78b2. Track main CI 50545195909 and Worker 50545197514 for deployment. In the two-layout mock with a 12-call cap, requests decreased from ten to six. Keep the explicit variant count in editor requests and test the legacy API separately. Integrated build with all feature heads passed 996 tests, 5 skipped, 0 failed.
+
+At 22:01 UTC no schedule event after #522 appeared in GitHub history. The last observed scheduled event was 50520003429 at 17:53 UTC. All later observed Merge Engine invocations used workflow_dispatch. Check event history separately from successful publication.
+
+Bot CI now calls Pages after successful tests and Worker builds on main. Check the publish-merge-engine build and deploy jobs inside CI. For user dispatch or push, inspect the separate Pages run and checkout. #517 initially failed the storage E2E on main. The later CI published successfully after the Merge Engine timeout. #530 reproduces interrupted reads and verifies the previous backup survives.
+
+Chromium on Linux, 390/768/1280 × 800, reduced motion on/off. Element animation off under reduce, no horizontal overflow, interactive scene below mobile text and beside desktop text. With both stores unavailable, cancelling new project retained the brand and reload raised beforeunload. Direct file navigation was restricted locally. Offline exported HTML passed in memory at 390 and 1000 px. #510 passed GitHub E2E. No live model spend or provider latency measurements.
+
+## Earlier baseline
 
 - #471 spatial guard merged d0e7af26. #476 docs/ai-first-development-skill ddfc7ca merged 4c26067. GitHub accepted the merge before the E2E job ended. The PR run 50476925269 subsequently passed (E2E 3m48s).
 - #474 SVG guard merged 4a1b28e and #475 locked npm CI merged cc02924. Both PRs passed. Superseded main runs for #476 and #474 were cancelled. Combined main CI 50477203560 passed in 5m01s with 18/18 E2E suites, npm ci 927ms and restored Chromium cache. No equivalent cold/warm npm speed comparison.
