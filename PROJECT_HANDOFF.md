@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T16:58:03.535Z
+Время обновления: 2026-12-19T16:59:15.139Z
 Ветка: main
-Последний commit: cecc58758338c436a404c241af146ed0decc1307
-Дата коммита: 2026-12-19T20:57:45+04:00
-Сообщение: Show an offline, rotatable photo gallery in eligible standard immersive exports (#498)
+Последний commit: 767986181e0bde5bb41354c127f4dc2f770147ea
+Дата коммита: 2026-12-19T20:58:57+04:00
+Сообщение: Report actual 3D gallery and CSS relief in ordinary HTML downloads (#499)
 
 Последние коммиты:
+- 7679861 · 2026-12-19 · Report actual 3D gallery and CSS relief in ordinary HTML downloads (#499)
+- fea0447 · 2026-12-19 · docs: refresh project handoff
 - cecc587 · 2026-12-19 · Show an offline, rotatable photo gallery in eligible standard immersive exports (#498)
 - c12d209 · 2026-12-19 · docs: refresh project handoff
 - 4ed50c0 · 2026-12-19 · Cover scoped Worker refinement and record AI First integration evidence (#497)
 - 15cdb11 · 2026-12-19 · docs: refresh project handoff
 - bf983df · 2026-12-19 · Preserve AI drafts when edits race generation or recovery (#496)
 - 48cad29 · 2026-12-19 · docs: refresh project handoff
-- abfe756 · 2026-12-19 · Apply validated flat intent to generated layouts without retrying or mutating drafts (#495)
-- 5c623bc · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
