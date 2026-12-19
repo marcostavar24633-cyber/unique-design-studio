@@ -188,17 +188,21 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     const halfVertical=camera.fov*Math.PI/360;
     const halfHorizontal=Math.atan(Math.tan(halfVertical)*camera.aspect);
     const distance=Math.max(2,sphere.radius/Math.sin(Math.min(halfVertical,halfHorizontal)))*1.12;
+    camera.far=Math.max(100,distance+sphere.radius*2);camera.updateProjectionMatrix();
     const direction=new T.Vector3(...data.camera).normalize();
     const destination=sphere.center.clone().addScaledVector(direction,distance);
     if(reduce.matches){camera.position.copy(destination);cameraTarget.copy(sphere.center);camera.lookAt(cameraTarget);render();return;}
     const origin=camera.position.clone(),targetOrigin=cameraTarget.clone();
-    let start;
+    let start,last=-Infinity;
     function step(now){
      start??=now;
      const t=Math.min(1,(now-start)/650),e=t*t*(3-2*t);
-     camera.position.copy(origin).lerp(destination,e);
-     cameraTarget.copy(targetOrigin).lerp(sphere.center,e);
-     camera.lookAt(cameraTarget);render();
+     if(t===1||now-last>=1000/(compact?24:48)-.5){
+      last=now;
+      camera.position.copy(origin).lerp(destination,e);
+      cameraTarget.copy(targetOrigin).lerp(sphere.center,e);
+      camera.lookAt(cameraTarget);render();
+     }
      cameraFrame=t<1?requestAnimationFrame(step):null;
     }
     cameraFrame=requestAnimationFrame(step);
@@ -217,11 +221,12 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    function resetView(){
     pause();
     group.rotation.set(0,0,0);
-    camera.position.set(...data.camera);cameraTarget.set(0,0,0);camera.lookAt(cameraTarget);
+    camera.far=100;camera.updateProjectionMatrix();camera.position.set(...data.camera);cameraTarget.set(0,0,0);camera.lookAt(cameraTarget);
     render();
    }
    spin.onclick=()=>{
     if(cancelTurn){pause();return;}
+    cancelCamera();
     if(reduce.matches){
      group.rotation.y+=Math.PI/4;
      render();
