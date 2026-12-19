@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T11:15:00.227Z
+Время обновления: 2026-12-19T11:15:55.632Z
 Ветка: main
-Последний commit: 3151bcc8f186ddcc0d86b622022517777b30868c
-Дата коммита: 2026-12-19T15:14:41+04:00
-Сообщение: Bound emergency save delays and recover from invalid IndexedDB snapshots (#489)
+Последний commit: 32f3e4c389d369909c5b6c338f3c26de96a2b122
+Дата коммита: 2026-12-19T15:15:25+04:00
+Сообщение: Count every design dispatch and identify incomplete provider token reports (#490)
 
 Последние коммиты:
+- 32f3e4c · 2026-12-19 · Count every design dispatch and identify incomplete provider token reports (#490)
+- b7f1e82 · 2026-12-19 · docs: refresh project handoff
 - 3151bcc · 2026-12-19 · Bound emergency save delays and recover from invalid IndexedDB snapshots (#489)
 - c0861bb · 2026-12-19 · docs: refresh project handoff
 - 96de1d5 · 2026-12-19 · Scale directional type relief to font size and preserve palette contrast (#488)
 - b04c6e8 · 2026-12-19 · docs: refresh project handoff
 - a7e1033 · 2026-12-19 · Repair mobile leading locally and reject usability regressions in visual refinement (#487)
 - 34e1161 · 2026-12-19 · docs: refresh project handoff
-- c6d75da · 2026-12-19 · Restore UX order locally, constrain replacement keys and report per-call token ceilings (#486)
-- 2c89f1e · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
