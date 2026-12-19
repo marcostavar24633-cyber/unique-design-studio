@@ -12,3 +12,33 @@ test('retains original on repeated invalid responses',async()=>{
  const result=await refineAiDesign({composition},brief,{request:async()=>({}),maxAttempts:99});
  assert.equal(result.refinement.history.length,2);assert.equal(result.refinement.status,'target-not-met');assert.equal(result.composition,composition);
 });
+
+test('localized refinement preserves clean sections and page lighting and limits the response',async()=>{
+ const intro={...composition.sections[0],purpose:'Private heading',elements:[{...composition.sections[0].elements[0],role:'heading'}]};
+ const body={id:'body',purpose:'Read',elements:[{...intro.elements[0],role:'text',contentKey:'copy',style:{mobileFontSize:12}}]};
+ const input={composition:{lighting:{angle:0},sections:[intro,body]}};
+ const content={title:'Saved headline',copy:'Text'};
+ const fixed=structuredClone(body);
+ fixed.elements[0].style.mobileFontSize=16;
+ fixed.elements[0].span=2;
+ fixed.style={gap:45};
+ const calls=[];
+ const result=await refineAiDesign(input,{content},{target:100,request:async(prompt,options)=>{
+  calls.push({prompt,...options});
+  return JSON.stringify({sections:[fixed],lighting:{angle:120}});
+ }});
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].maxTokens,704);
+ assert.doesNotMatch(calls[0].prompt,/Private heading|Saved headline/);
+ assert.equal(result.review.score,100);
+ assert.equal(result.composition.lighting.angle,0);
+ assert.equal(result.composition.sections[1].elements[0].span,12);
+ assert.notEqual(result.composition.sections[1].style.gap,45);
+ assert.equal(result.composition.sections[0].purpose,intro.purpose);
+ assert.equal(body.elements[0].style.mobileFontSize,12);
+ for(const sections of [[intro,fixed],[{...fixed,elements:intro.elements}],[],[intro]]){
+  const failed=await refineAiDesign(input,{content},{target:100,maxAttempts:1,request:async()=>({sections})});
+  assert.equal(failed.composition,input.composition);
+  assert.equal(failed.refinement.history[0].accepted,false);
+ }
+});
