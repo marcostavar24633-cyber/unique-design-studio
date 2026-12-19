@@ -60,7 +60,7 @@ test('чувствительные файлы допускаются тольк�
   const f = good({ sensitiveFiles: ['worker/wrangler.toml'] });
   assert.equal(evaluate(f, { now: NOW }).eligible, false);
   assert.equal(evaluate({ ...f, labels: [REVIEWED_LABEL] }, { now: NOW }).eligible, true);
-  for (const p of ['.github/workflows/x.yml', 'worker/wrangler.jsonc', 'package.json', 'src/auth.js', 'db/migrations/001.sql', '.env.local']) assert.ok(isSensitivePath(p), p);
+  for (const p of ['.github/workflows/x.yml', 'worker/wrangler.jsonc', 'package.json', 'src/auth.js', 'db/migrations/001.sql', '.env.local', 'scripts/merge-engine/auto.mjs', 'scripts/merge-engine.mjs', 'src/merge/rules.mjs']) assert.ok(isSensitivePath(p), p);
   for (const p of ['studio/studio.js', 'src/engine/render.js', 'tests/studio.test.mjs']) assert.ok(!isSensitivePath(p), p);
 });
 
