@@ -42,11 +42,14 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
   return result;
  };
  const ids=design.composition.sections.map(s=>s.id);
+ const targets=design.composition.sections.map(s=>({id:s.id,elements:s.elements.map((e,index)=>({index,role:e.role,mobileOrder:e.mobileOrder}))}));
+ const subject=design.composition.sections.flatMap(s=>s.elements.filter(e=>e.role==='heading')
+  .map(e=>brief.content?.[e.contentKey])).filter(t=>typeof t==='string').slice(0,4).map(t=>t.slice(0,120));
  const sceneBrief=typeof brief.sceneBrief==='string'?brief.sceneBrief.trim().slice(0,1000):'';
  const candidates=scene?scenePlacementCandidates(design.composition):[];
  const [graphic,animation,spatial]=await Promise.all([
-  svg==='procedural'?generateVectorArt(JSON.stringify(brief)??''):svg?generateDecorativeSvg(context,{request:call('svg')}):{source:'disabled',svg:null},
-  motion?generateMotionPlan(context,ids,{request:call('motion')}):{source:'disabled',effects:[]},
+  svg==='procedural'?generateVectorArt(JSON.stringify(brief)??''):svg?generateDecorativeSvg({...context,subject},{request:call('svg')}):{source:'disabled',svg:null},
+  motion?generateMotionPlan({...context,targets},ids,{request:call('motion')}):{source:'disabled',effects:[]},
   // Explicit opt-in only: arbitrary sites never receive decorative geometry by default.
   scene==='assembly'?compileSceneAssembly(brief.sceneAssembly??{}):
   scene==='procedural'?generateProceduralScene(String(brief.sceneBrief??brief.content?.title??design.direction.concept).slice(0,1000)):
