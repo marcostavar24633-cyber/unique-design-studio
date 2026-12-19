@@ -1,17 +1,17 @@
 import {validateAiComposition} from './ai-composition.js';
-import {summarizeSpatialUi} from './ai-spatial-intent.js';
+import {summarizeSpatialUi,validateSpatialIntent} from './ai-spatial-intent.js';
 import {resolveSurfaceDepth,SURFACE_DEPTH_MODES} from './site-depth.js';
 
 // Complete missing depth on the validated model layout; keep deliberate model/author styles.
 export function completeDepth(design,requested=true){
  const mode=resolveSurfaceDepth(requested);
- if(mode==='off')return design;
+ if(mode==='off'||validateSpatialIntent(design.direction?.spatialIntent)?.mode==='flat')return design;
  const checked=validateAiComposition(design.composition);
  if(!checked.valid)return design;
  const amount=SURFACE_DEPTH_MODES[mode].ai;
  let count=0;
  for(const section of checked.composition.sections){
-  const lightAngle=section.style.spatial?.lightAngle??255;
+  const lightAngle=section.style.spatial?.lightAngle??checked.composition.lighting?.angle??255;
   const sectionDepth=section.style.spatial?.depth??amount;
   if(mode==='cinematic'&&!section.style.spatial){
    section.style.spatial={type:'surface',depth:amount,radius:Math.min(32,section.style.radius??12),lightAngle,gloss:32};
