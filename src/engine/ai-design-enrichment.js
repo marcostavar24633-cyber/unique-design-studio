@@ -8,16 +8,27 @@ import {generateDecorativeSvg} from './ai-svg.js';
 import {generateMotionPlan} from './ai-motion.js';
 import {generateScene} from './ai-scene.js';
 import {scenePlacementCandidates} from './ai-scene-placement.js';
-export async function generateEnrichedDesign(brief,{request,signal,svg=true,motion=true,scene=false,variants=1,refine=false}={}){
+export async function generateEnrichedDesign(brief,{request,signal,svg=true,motion=true,scene=false,variants=1,refine=false,selectVisual}={}){
  let design;
- let ranking,variant,alternatives;
+ let ranking,variant,alternatives,selectionMethod;
  if(variants>1){
   const ranked=await rankAiDesigns(brief,{request,signal,count:variants});
   if(!ranked.recommended)return {source:'unavailable',stage:'ranking',composition:null};
-  design=ranked.recommended.design;
-  variant=ranked.recommended.variant;
+  let selected=ranked.recommended;
+  selectionMethod='structural';
+  const eligible=ranked.candidates.filter(c=>!c.review.issues.some(i=>['critical','high'].includes(i.severity)));
+  if(typeof selectVisual==='function'&&eligible.length>=2&&!signal?.aborted){
+   try{
+    const choice=await selectVisual(eligible.map(c=>structuredClone(c)),{signal});
+    const match=eligible.find(c=>c.variant===choice);
+    if(match&&!signal?.aborted){selected=match;selectionMethod='visual';}
+   }catch{/* Preserve the structural recommendation when visual selection fails. */}
+  }
+  if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
+  design=selected.design;
+  variant=selected.variant;
   // Assets belong only to the selected architecture. Keep alternatives unadorned.
-  alternatives=ranked.candidates.filter(c=>c!==ranked.recommended&&!c.duplicate).slice(0,9)
+  alternatives=ranked.candidates.filter(c=>c!==selected&&!c.duplicate).slice(0,9)
    .map(c=>({variant:c.variant,composition:c.design.composition,direction:c.design.direction}));
   ranking=ranked.candidates.map(c=>({variant:c.variant,score:c.review.score,duplicate:c.duplicate,similarity:c.similarity}));
  }else design=await generateAiDesign(brief,{request,signal});
@@ -42,5 +53,5 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
   scene?(candidates.length?generateScene({...context,...(sceneBrief?{sceneBrief}:{})},{request:call('scene'),sectionCandidates:candidates}):{source:'unavailable',scene:null,valid:false,reason:'no-suitable-section'}):{source:'disabled',scene:null}
  ]);
  if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
- return {...design,ranking,variant,alternatives,assets:{graphic,animation,spatial},warnings:[...(design.warnings??[]),...Object.entries({graphic,animation,spatial}).filter(([,v])=>v.source==='unavailable'||v.valid===false).map(([key])=>key+' unavailable')]};
+ return {...design,ranking,variant,alternatives,selectionMethod,assets:{graphic,animation,spatial},warnings:[...(design.warnings??[]),...Object.entries({graphic,animation,spatial}).filter(([,v])=>v.source==='unavailable'||v.valid===false).map(([key])=>key+' unavailable')]};
 }
