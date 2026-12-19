@@ -83,7 +83,8 @@ export async function runLayoutMatrix(browser, failures, widths = [390, 768, 128
   const page = await browser.newPage({ viewport: { width: widths[0], height: 820 } });
   await page.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.abort());
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const { name, html } of layoutPages()) {
+  const cases = layoutPages();
+  for (const { name, html } of cases) {
     for (const width of widths) {
       await page.setViewportSize({ width, height: 820 });
       await page.setContent(html, { waitUntil: 'load' });
@@ -112,32 +113,44 @@ export async function runLayoutMatrix(browser, failures, widths = [390, 768, 128
   await page.close();
   // Второй проход — с включённым движением: стеклянные поверхности, наклон, параллакс, эффекты текста
   // действуют только без reduced-motion, и именно они могут ухудшить контраст или наложить блоки.
+  // Две изолированные страницы сохраняют полный интервал ожидания каждого перехода.
+  const middle = Math.ceil(cases.length / 2);
+  const reports = await Promise.all([cases.slice(0, middle), cases.slice(middle)]
+    .map(batch => checkMotion(browser, batch)));
+  for (const report of reports) failures.push(...report);
+  return runs + cases.length;
+}
+
+async function checkMotion(browser, batch) {
+  const failures = [];
   const motionPage = await browser.newPage({ viewport: { width: 1280, height: 820 } });
-  await motionPage.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.abort());
-  await motionPage.emulateMedia({ reducedMotion: 'no-preference' });
-  for (const { name, html } of layoutPages()) {
-    await motionPage.setContent(html, { waitUntil: 'load' });
-    await motionPage.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    // Let hero layout and the initial IntersectionObserver deliveries settle
-    // before revealing offscreen content for synchronous hit testing.
-    await motionPage.waitForTimeout(1600);
-    const hidden = await motionPage.evaluate(async () => {
-      await document.fonts.ready;
-      const blocks = [...document.querySelectorAll('[data-reveal]')];
-      for (const el of blocks) el.classList.add('is-in');
-      const transitions = blocks.flatMap(el => el.getAnimations())
-        .filter(animation => animation instanceof CSSTransition);
-      await Promise.allSettled(transitions.map(animation => animation.finished));
-      return blocks.filter(el => el.getClientRects().length && Number(getComputedStyle(el).opacity) < 0.05)
-        .map(el => el.outerHTML.slice(0,100));
-    });
-    if (hidden.length) failures.push(name + ' — скрытые блоки после появления: ' + hidden.join(', '));
-    const found = await motionPage.evaluate(`(${LAYOUT_QA_SOURCE})({ limit: 12 })`);
-    for (const f of found) failures.push(`раскладка ${name} @1280 с движением: ${f.kind} — ${f.el} «${f.text}» (${f.detail})`);
-    runs++;
+  try {
+    await motionPage.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.abort());
+    await motionPage.emulateMedia({ reducedMotion: 'no-preference' });
+    for (const { name, html } of batch) {
+      await motionPage.setContent(html, { waitUntil: 'load' });
+      await motionPage.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      // Let hero layout and the initial IntersectionObserver deliveries settle
+      // before revealing offscreen content for synchronous hit testing.
+      await motionPage.waitForTimeout(1600);
+      const hidden = await motionPage.evaluate(async () => {
+        await document.fonts.ready;
+        const blocks = [...document.querySelectorAll('[data-reveal]')];
+        for (const el of blocks) el.classList.add('is-in');
+        const transitions = blocks.flatMap(el => el.getAnimations())
+          .filter(animation => animation instanceof CSSTransition);
+        await Promise.allSettled(transitions.map(animation => animation.finished));
+        return blocks.filter(el => el.getClientRects().length && Number(getComputedStyle(el).opacity) < 0.05)
+          .map(el => el.outerHTML.slice(0,100));
+      });
+      if (hidden.length) failures.push(name + ' — скрытые блоки после появления: ' + hidden.join(', '));
+      const found = await motionPage.evaluate(`(${LAYOUT_QA_SOURCE})({ limit: 12 })`);
+      for (const f of found) failures.push(`раскладка ${name} @1280 с движением: ${f.kind} — ${f.el} «${f.text}» (${f.detail})`);
+    }
+    return failures;
+  } finally {
+    await motionPage.close();
   }
-  await motionPage.close();
-  return runs;
 }
 
 // Скрытое содержимое не должно попадать в замечания: закрытый <details> и content-visibility:hidden.

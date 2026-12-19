@@ -501,7 +501,10 @@ try {
     const panelScrollBefore = await editorPanel.evaluate(node => node.scrollTop);
     await page.mouse.move(point.x, point.y);
     await page.mouse.wheel(0, 360);
-    await page.waitForTimeout(100);
+    // Playwright dispatches the wheel event before asynchronous scrolling completes.
+    await page.waitForFunction(before => document.querySelector('.panel')?.scrollTop > before, panelScrollBefore, { timeout: 5000 }).catch(error => {
+      if (error.name !== 'TimeoutError') throw error; // Retain the detailed assertion below.
+    });
     const scrollState = await editorPanel.evaluate(panel => ({ panelTop: panel.scrollTop, panelHeight: panel.clientHeight, panelScrollHeight: panel.scrollHeight }));
     check(scrollState.panelTop > panelScrollBefore,
       `колесо над вариантами геометрии не прокрутило панель: ${JSON.stringify({ panelScrollBefore, ...scrollState })}`);
