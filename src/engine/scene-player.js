@@ -176,7 +176,11 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    const fit=document.createElement('button');
    fit.type='button';fit.style.cssText=toggle.style.cssText;fit.style.minHeight='44px';
    fit.textContent='Вписать в экран';
+   let cameraFrame=null;
+   const cameraTarget=new T.Vector3();
+   function cancelCamera(){if(cameraFrame!==null)cancelAnimationFrame(cameraFrame);cameraFrame=null;}
    fit.onclick=()=>{
+    cancelCamera();
     pause();
     const bounds=new T.Box3().setFromObject(group);
     if(bounds.isEmpty())return;
@@ -185,9 +189,19 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     const halfHorizontal=Math.atan(Math.tan(halfVertical)*camera.aspect);
     const distance=Math.max(2,sphere.radius/Math.sin(Math.min(halfVertical,halfHorizontal)))*1.12;
     const direction=new T.Vector3(...data.camera).normalize();
-    camera.position.copy(sphere.center).addScaledVector(direction,distance);
-    camera.lookAt(sphere.center);
-    render();
+    const destination=sphere.center.clone().addScaledVector(direction,distance);
+    if(reduce.matches){camera.position.copy(destination);cameraTarget.copy(sphere.center);camera.lookAt(cameraTarget);render();return;}
+    const origin=camera.position.clone(),targetOrigin=cameraTarget.clone();
+    let start;
+    function step(now){
+     start??=now;
+     const t=Math.min(1,(now-start)/650),e=t*t*(3-2*t);
+     camera.position.copy(origin).lerp(destination,e);
+     cameraTarget.copy(targetOrigin).lerp(sphere.center,e);
+     camera.lookAt(cameraTarget);render();
+     cameraFrame=t<1?requestAnimationFrame(step):null;
+    }
+    cameraFrame=requestAnimationFrame(step);
    };
 
    let cancelTurn=null;
@@ -196,13 +210,14 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     spin.textContent=reduce.matches?'Повернуть на 45°':'Обзор 360°';
    }
    function pause(){
+    cancelCamera();
     cancelTurn?.();
     idle();
    }
    function resetView(){
     pause();
     group.rotation.set(0,0,0);
-    camera.position.set(...data.camera);camera.lookAt(0,0,0);
+    camera.position.set(...data.camera);cameraTarget.set(0,0,0);camera.lookAt(cameraTarget);
     render();
    }
    spin.onclick=()=>{
