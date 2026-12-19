@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T10:14:57.449Z
+Время обновления: 2026-12-19T10:38:25.986Z
 Ветка: main
-Последний commit: d3d79e606b04fc62f1013f2ef98ee50715a88526
-Дата коммита: 2026-12-19T14:14:41+04:00
-Сообщение: Wait for actionable iframe photos after inspector and resize changes (#473)
+Последний commit: cc029243f56b11c3df8b7c80914d7e19ae1fa240
+Дата коммита: 2026-12-19T14:38:06+04:00
+Сообщение: Cache npm downloads and use locked E2E dependencies (#475)
 
 Последние коммиты:
+- cc02924 · 2026-12-19 · Cache npm downloads and use locked E2E dependencies (#475)
+- 4a1b28e · 2026-12-19 · Guard malformed AI SVG extrusion options (#474)
+- 4c26067 · 2026-12-19 · Add persistent AI First autonomous development skill (#476)
+- 3662143 · 2026-12-19 · docs: refresh project handoff
 - d3d79e6 · 2026-12-19 · Wait for actionable iframe photos after inspector and resize changes (#473)
 - c756318 · 2026-12-19 · docs: refresh project handoff
 - 93866c3 · 2026-12-19 · Support bounded extrusion bevels across AI scenes, editor and interactive export (#472)
 - a4d18cc · 2026-12-19 · docs: refresh project handoff
-- d0e7af2 · 2026-12-19 · Fix malformed spatial mesh export options (#471)
-- d339198 · 2026-12-18 · Improve visual diversity in design variant selection (#470)
-- a04fa33 · 2026-12-18 · Improve accessibility audit classification and quality status (#469)
-- 86ebfe0 · 2026-12-18 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
