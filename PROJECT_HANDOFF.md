@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T18:54:41.806Z
+Время обновления: 2026-12-19T18:55:20.023Z
 Ветка: main
-Последний commit: 09d77c48a4d9a0f4c9184f737672bdc31d033fcb
-Дата коммита: 2026-12-19T22:54:22+04:00
-Сообщение: Honor compact device budget when sizing WebGL canvas (#507)
+Последний commit: db1c92f80d81d1a2bcd757e7f8759ed66521cfba
+Дата коммита: 2026-12-19T22:54:52+04:00
+Сообщение: Add accessible zoom controls to interactive 3D scenes (#508)
 
 Последние коммиты:
+- db1c92f · 2026-12-19 · Add accessible zoom controls to interactive 3D scenes (#508)
+- b9822bf · 2026-12-19 · docs: refresh project handoff
 - 09d77c4 · 2026-12-19 · Honor compact device budget when sizing WebGL canvas (#507)
 - 3823e52 · 2026-12-19 · docs: refresh project handoff
 - d48ac93 · 2026-12-19 · Improve AI spatial scene placement direction (#505)
 - 8459d9e · 2026-12-19 · docs: refresh project handoff
 - a2e9ab6 · 2026-12-19 · AI First: expand physical material presets (#502)
 - 1fe6001 · 2026-12-19 · docs: refresh project handoff
-- 9f12675 · 2026-12-19 · AI First: preserve verified draft on refinement failure (#515)
-- e4f09d8 · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
