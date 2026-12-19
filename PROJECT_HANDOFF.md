@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T10:08:08.537Z
+Время обновления: 2026-12-19T10:14:57.449Z
 Ветка: main
-Последний commit: 93866c33a85470c106fb865a874038d73568e049
-Дата коммита: 2026-12-19T14:07:51+04:00
-Сообщение: Support bounded extrusion bevels across AI scenes, editor and interactive export (#472)
+Последний commit: d3d79e606b04fc62f1013f2ef98ee50715a88526
+Дата коммита: 2026-12-19T14:14:41+04:00
+Сообщение: Wait for actionable iframe photos after inspector and resize changes (#473)
 
 Последние коммиты:
+- d3d79e6 · 2026-12-19 · Wait for actionable iframe photos after inspector and resize changes (#473)
+- c756318 · 2026-12-19 · docs: refresh project handoff
 - 93866c3 · 2026-12-19 · Support bounded extrusion bevels across AI scenes, editor and interactive export (#472)
 - a4d18cc · 2026-12-19 · docs: refresh project handoff
 - d0e7af2 · 2026-12-19 · Fix malformed spatial mesh export options (#471)
 - d339198 · 2026-12-18 · Improve visual diversity in design variant selection (#470)
 - a04fa33 · 2026-12-18 · Improve accessibility audit classification and quality status (#469)
 - 86ebfe0 · 2026-12-18 · docs: refresh project handoff
-- 6da54f9 · 2026-12-18 · Merge pull request #468 from marcostavar24633-cyber/codex/expressive-spatial-site-depth
-- 1beab92 · 2026-12-18 · test: validate default spatial geometry instead of retired shadow variable
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
