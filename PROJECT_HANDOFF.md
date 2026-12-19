@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T18:55:56.532Z
+Время обновления: 2026-12-19T18:56:22.814Z
 Ветка: main
-Последний commit: f3af6a55b66de9f94d21da48b526060762a2e728
-Дата коммита: 2026-12-19T22:55:32+04:00
-Сообщение: Adaptive spatial typography: shallower mobile relief (#511)
+Последний commit: ea3c9d3ca61fc45bb13565aba4b94e8dce7d3cc6
+Дата коммита: 2026-12-19T22:56:05+04:00
+Сообщение: Spatial typography: raised, engraved-inspired and satin finishes (#512)
 
 Последние коммиты:
+- ea3c9d3 · 2026-12-19 · Spatial typography: raised, engraved-inspired and satin finishes (#512)
+- 23f21f6 · 2026-12-19 · docs: refresh project handoff
 - f3af6a5 · 2026-12-19 · Adaptive spatial typography: shallower mobile relief (#511)
 - 5b5e24b · 2026-12-19 · docs: refresh project handoff
 - db1c92f · 2026-12-19 · Add accessible zoom controls to interactive 3D scenes (#508)
 - b9822bf · 2026-12-19 · docs: refresh project handoff
 - 09d77c4 · 2026-12-19 · Honor compact device budget when sizing WebGL canvas (#507)
 - 3823e52 · 2026-12-19 · docs: refresh project handoff
-- d48ac93 · 2026-12-19 · Improve AI spatial scene placement direction (#505)
-- 8459d9e · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
