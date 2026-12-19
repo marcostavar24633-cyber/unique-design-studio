@@ -146,12 +146,17 @@ export async function testDesignPipeline(page) {
     await Promise.all([page.waitForRequest(r=>r.method()==='POST'&&r.url()===endpoint),start.click()]);
     const brand=page.locator('#form [data-path="brand"]').first();
     const previousBrand=await brand.inputValue();
+    // Wait for each debounced render before the next edit. A pending render
+    // rebuilds the Publish Manager used by the next editor scenario.
+    const waitForBrand=value=>page.waitForFunction(expected=>
+      JSON.parse(localStorage.getItem('uds:studio:v1')||'null')?.raw?.brand===expected,value);
     await brand.evaluate(input=>{
       input.value+=' UPDATED';
       input.dispatchEvent(new Event('input',{bubbles:true}));
     });
     releaseStale();
     await page.getByText('Проект изменился во время генерации. Устаревший результат не применён.',{exact:true}).waitFor();
+    await waitForBrand(previousBrand+' UPDATED');
     assert.equal(await brand.inputValue(),previousBrand+' UPDATED');
     assert.equal(await preview.getAttribute('srcdoc'),previous);
     assert.equal(await preview.isVisible(),true);
@@ -162,6 +167,7 @@ export async function testDesignPipeline(page) {
       input.value=value;
       input.dispatchEvent(new Event('input',{bubbles:true}));
     },previousBrand);
+    await waitForBrand(previousBrand);
     // Start editing within the same task as the restore click, before IndexedDB resolves.
     const restore=page.getByRole('button',{name:'Восстановить ИИ-композицию',exact:true});
     await restore.evaluate(button=>{
