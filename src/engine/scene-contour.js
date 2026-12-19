@@ -65,3 +65,25 @@ export function extrudedObject(s,input,depth,color){
  return {geometry:'extrusion',profile,...(holes.length?{holes}:{}),depth,scale:size*unit,position:[(x-input.width/2)*unit,(input.height/2-y)*unit,0],
   color,rotation:[0,0,0],roughness:.48,metalness:0};
 }
+
+// For validated rings only. Three.js limits miter displacement to sqrt(2)
+// times the inset. Reserve clearance on both sides, including across holes.
+export function maxBevelRadius({profile,holes=[],depth}){
+ const rings=[profile,...holes];
+ let limit=Math.min(.1,depth*.45);
+ for(const ring of rings){
+  for(let i=0;i<ring.length;i++){
+   const a=ring[i],b=ring[(i+1)%ring.length];
+   const dx=b[0]-a[0],dy=b[1]-a[1],length2=dx*dx+dy*dy;
+   if(!length2)return 0;
+   limit=Math.min(limit,Math.sqrt(length2)/4);
+   for(const points of rings)for(const p of points){
+    if(p===a||p===b)continue;
+    const x=p[0]-a[0],y=p[1]-a[1];
+    const t=Math.max(0,Math.min(1,(x*dx+y*dy)/length2));
+    limit=Math.min(limit,Math.hypot(x-t*dx,y-t*dy)/4);
+   }
+  }
+ }
+ return Math.floor(limit*1e6)/1e6;
+}
