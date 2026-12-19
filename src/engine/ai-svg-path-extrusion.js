@@ -1,7 +1,9 @@
 import {sampleSafeClosedSvgContour} from './svg-safe-contour.js';
 import {isSafeSimpleSvgContour} from './svg-safe-simple-contour.js';
 
-export function createSvgPathExtrusion(THREE,commands,depth=.2,{segments=8,bevel=0}={}){
+export function createSvgPathExtrusion(THREE,commands,depth=.2,options={}){
+ if(!options||typeof options!=='object'||Array.isArray(options))return null;
+ const {segments=8,bevel=0}=options;
  if(typeof THREE?.Shape!=='function'||typeof THREE?.ExtrudeGeometry!=='function'||!Number.isFinite(depth)||depth<.01||depth>2||!Number.isFinite(bevel)||bevel<0||bevel>Math.min(.1,depth/2))return null;
  const points=sampleSafeClosedSvgContour(commands,segments);
  if(!points||!isSafeSimpleSvgContour(points))return null;
