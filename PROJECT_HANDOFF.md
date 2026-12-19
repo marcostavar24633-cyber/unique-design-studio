@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T18:52:18.629Z
+Время обновления: 2026-12-19T18:54:41.806Z
 Ветка: main
-Последний commit: d48ac9398996c5724cb2afd0d340e5f61dba98d2
-Дата коммита: 2026-12-19T22:52:00+04:00
-Сообщение: Improve AI spatial scene placement direction (#505)
+Последний commit: 09d77c48a4d9a0f4c9184f737672bdc31d033fcb
+Дата коммита: 2026-12-19T22:54:22+04:00
+Сообщение: Honor compact device budget when sizing WebGL canvas (#507)
 
 Последние коммиты:
+- 09d77c4 · 2026-12-19 · Honor compact device budget when sizing WebGL canvas (#507)
+- 3823e52 · 2026-12-19 · docs: refresh project handoff
 - d48ac93 · 2026-12-19 · Improve AI spatial scene placement direction (#505)
 - 8459d9e · 2026-12-19 · docs: refresh project handoff
 - a2e9ab6 · 2026-12-19 · AI First: expand physical material presets (#502)
 - 1fe6001 · 2026-12-19 · docs: refresh project handoff
 - 9f12675 · 2026-12-19 · AI First: preserve verified draft on refinement failure (#515)
 - e4f09d8 · 2026-12-19 · docs: refresh project handoff
-- a7394e5 · 2026-12-19 · AI First: prevent originality regressions in visual refinement (#514)
-- ab65695 · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
