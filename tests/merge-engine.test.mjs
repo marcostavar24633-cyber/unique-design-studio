@@ -91,7 +91,7 @@ test('предварительный статус панели никогда н
 });
 
 // ---------- Поддельный GitHub ----------
-function fakeGitHub({ token = 'test-token', pr = {}, mergeResponse, branchProtected = false, otherPrs = [], runs } = {}) {
+function fakeGitHub({ token = 'test-token', pr = {}, mergeResponse, branchProtected = false, otherPrs = [], runs, published } = {}) {
   const calls = [];
   const state = { mainSha: 'm'.repeat(40), merged: false };
   const prData = () => ({
@@ -109,7 +109,12 @@ function fakeGitHub({ token = 'test-token', pr = {}, mergeResponse, branchProtec
     ['GET', /\/branches\/feature%2Fx$|\/branches\/feature\/x$/, () => [200, { protected: branchProtected, commit: { sha: 'h'.repeat(40) } }]],
     ['GET', /\/pulls\?state=open&head=/, () => [200, otherPrs]],
     ['DELETE', /\/git\/refs\/heads\/feature\/x$/, () => [204, null]],
-    ['POST', /\/actions\/workflows\/pages\.yml\/dispatches$/, () => { state.dispatches = (state.dispatches || 0) + 1; return [204, null]; }],
+    ['POST', /\/actions\/workflows\/ci\.yml\/dispatches$/, () => { state.dispatches = (state.dispatches || 0) + 1; return [204, null]; }],
+    ['GET', /github\.io\/[^/]+\/release\.json/, () => {
+      const list = (typeof runs === 'function' ? runs(state) : runs) || [{ head_sha: state.mainSha, status: 'completed', conclusion: 'success' }];
+      const commit = published === undefined ? list.find(r => r.status === 'completed' && r.conclusion === 'success')?.head_sha : published;
+      return [200, { schema: 1, commit: commit ?? null }];
+    }],
     ['GET', /\/actions\/workflows\/pages\.yml\/runs/, () => [200, { workflow_runs: (typeof runs === 'function' ? runs(state) : runs) || [{ head_sha: state.mainSha, status: 'completed', conclusion: 'success', html_url: 'https://github.com/run/1' }] }]],
   ];
   const fetchImpl = async (url, init = {}) => {
@@ -160,7 +165,7 @@ test('слияние: squash с sha головы, удаление ветки, �
   assert.equal(r.verify.mainMatches, true);
   assert.equal(r.verify.deploy, 'deployed');
   assert.equal(r.branch.deleted, true);
-  assert.ok(calls.some(c => c.method === 'POST' && /pages\.yml\/dispatches/.test(c.url)), 'публикация запущена явно');
+  assert.ok(calls.some(c => c.method === 'POST' && /ci\.yml\/dispatches/.test(c.url)), 'полный CI запущен явно');
   assert.ok(journal.read().some(e => e.op === 'merge' && e.result === 'merged'));
 });
 
@@ -226,6 +231,35 @@ test('публикация не считается успешной без по�
   assert.equal(v.deploy, 'unknown');
   const failed = await verifyAfterMerge(fakeGitHub({ runs: [{ head_sha: 'm'.repeat(40), status: 'completed', conclusion: 'failure' }] }).gh, { mergeSha: 'm'.repeat(40), sleep: noSleep, attempts: 1, deployRetries: 0 });
   assert.equal(failed.deploy, 'failed (failure)');
+});
+
+test('зелёный Pages не подтверждает публикацию другой ревизии', async () => {
+  const sha = 'm'.repeat(40);
+  const old = 'a'.repeat(40);
+  const { gh, calls } = fakeGitHub({ published: old });
+  const result = await verifyAfterMerge(gh, { mergeSha: sha, sleep: noSleep, attempts: 2 });
+  assert.equal(result.deploy, 'awaiting-release');
+  assert.equal(result.publishedSha, old);
+  assert.ok(calls.some(c => /ci\.yml\/dispatches/.test(c.url)));
+  assert.ok(!calls.some(c => /pages\.yml\/dispatches/.test(c.url)));
+  const release = calls.find(c => /github\.io.*release\.json/.test(c.url));
+  assert.ok(release);
+  assert.equal(release.auth, false);
+});
+
+test('release manifest confirms exact commit even when workflow_run points at another head', async () => {
+  const sha = 'm'.repeat(40);
+  const { gh } = fakeGitHub({ published: sha, runs: [{ head_sha: 'a'.repeat(40), status: 'completed', conclusion: 'success' }] });
+  const result = await verifyAfterMerge(gh, { mergeSha: sha, sleep: noSleep, attempts: 1 });
+  assert.equal(result.deploy, 'deployed');
+  assert.equal(result.publishedSha, sha);
+});
+
+test('changed main cannot be dispatched as the checked revision', async () => {
+  const { gh, calls } = fakeGitHub({ runs: [] });
+  const result = await verifyAfterMerge(gh, { mergeSha: 's'.repeat(40), sleep: noSleep, attempts: 1 });
+  assert.equal(result.mainMatches, false);
+  assert.ok(!calls.some(c => c.method === 'POST'));
 });
 
 test('упавшая публикация запускается заново отдельным запуском и подтверждается', async () => {
