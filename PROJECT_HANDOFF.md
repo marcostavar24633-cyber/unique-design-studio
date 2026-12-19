@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T11:13:28.464Z
+Время обновления: 2026-12-19T11:14:15.247Z
 Ветка: main
-Последний commit: a7e1033eb49b5e0d50d4a2463c34894087399527
-Дата коммита: 2026-12-19T15:13:13+04:00
-Сообщение: Repair mobile leading locally and reject usability regressions in visual refinement (#487)
+Последний commit: 96de1d56ba61f1982d2dc2a74ae2fab2d80cd8ae
+Дата коммита: 2026-12-19T15:13:57+04:00
+Сообщение: Scale directional type relief to font size and preserve palette contrast (#488)
 
 Последние коммиты:
+- 96de1d5 · 2026-12-19 · Scale directional type relief to font size and preserve palette contrast (#488)
+- b04c6e8 · 2026-12-19 · docs: refresh project handoff
 - a7e1033 · 2026-12-19 · Repair mobile leading locally and reject usability regressions in visual refinement (#487)
 - 34e1161 · 2026-12-19 · docs: refresh project handoff
 - c6d75da · 2026-12-19 · Restore UX order locally, constrain replacement keys and report per-call token ceilings (#486)
 - 2c89f1e · 2026-12-19 · docs: refresh project handoff
 - 1448602 · 2026-12-19 · Update AI First state and require explicit CI and release evidence (#485)
 - 7e373e0 · 2026-12-19 · docs: refresh project handoff
-- 730f9ef · 2026-12-19 · Verify Worker metering for a batch of omitted sections and exhausted call budget (#484)
-- 861c03e · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
