@@ -21,3 +21,12 @@ test('distinct layouts do not trigger extra generation',async()=>{
  }});
  assert.equal(calls,6);assert.equal(result.candidates.length,2);assert.equal(result.candidates[1].similarity,0);
 });
+test('later concepts receive the previous purpose, desktop geometry and mobile lead',async()=>{
+ const prompts=[];
+ await rankAiDesigns(brief,{count:2,request:async(prompt,{stage})=>{
+  if(stage==='ux')prompts.push(prompt);
+  return responses[stage];
+ }});
+ assert.match(prompts[1],/desktop lead/);
+ assert.match(prompts[1],/heading.*12,12.*heading/);
+});
