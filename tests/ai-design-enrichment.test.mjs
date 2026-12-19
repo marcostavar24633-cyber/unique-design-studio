@@ -72,3 +72,16 @@ test('utility-only composition does not spend an AI scene request',async()=>{
  assert.equal(result.assets.spatial.reason,'no-suitable-section');
  assert.deepEqual(result.warnings,['spatial unavailable']);
 });
+
+ test('visual selection is optional and cannot override structural checks with an unknown variant',async()=>{
+  for(const mode of ['unknown','failure','valid']){
+   let ui=0,called=0;
+   const result=await generateEnrichedDesign(brief,{variants:2,svg:false,motion:false,request:async(_, {stage})=>{
+    if(stage==='ui'){ui++;return {sections:[{...responses.ui.sections[0],elements:[{...responses.ui.sections[0].elements[0],span:ui===1?12:10}]}]};}
+    return responses[stage];
+   },selectVisual:async candidates=>{called++;if(mode==='failure')throw Error('offline');return mode==='valid'?candidates.at(-1).variant:999;}});
+   assert.equal(result.source,'ai');assert.equal(called,1);
+   assert.equal(result.selectionMethod,mode==='valid'?'visual':'structural');
+   assert.equal(result.alternatives.some(c=>c.variant===result.variant),false);
+  }
+ });
