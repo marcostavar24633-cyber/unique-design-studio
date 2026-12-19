@@ -57,8 +57,10 @@ export function applyMotionAudit(review,audit){
 
 // Compare validated reviews of the same draft under matching capture conditions.
 export function improvesVisualReview(before, after) {
- return after.score > before.score &&
+ return before.verifiedMaximum === after.verifiedMaximum &&
+   before.motionVerified === after.motionVerified &&
+   after.score > before.score &&
    after.issues.length <= before.issues.length &&
    !after.issues.some(i=>i.severity==='critical'||i.severity==='high') &&
-   ['mobile','typography','ux'].every(key=>after.scores[key]>=before.scores[key]);
+   ['originality','business','mobile','typography','ux'].every(key=>after.scores[key]>=before.scores[key]);
 }

@@ -140,7 +140,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     const w=Math.max(1,box.clientWidth),h=Math.max(1,box.clientHeight);
     camera.aspect=w/h;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,w<650?1:1.5,1600/Math.max(w,h)));
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,compact||w<650?1:1.5,(compact?1000:1600)/Math.max(w,h)));
     renderer.setSize(w,h,false);
     pipeline?.resize(w,h,renderer.getPixelRatio());
     render();
@@ -167,7 +167,13 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    }
    const reduce=matchMedia('(prefers-reduced-motion: reduce)');
    const spin=document.createElement('button'),reset=document.createElement('button');
-   for(const button of [spin,reset]){
+   const zoomIn=document.createElement('button'),zoomOut=document.createElement('button');
+   zoomIn.textContent='Приблизить';zoomOut.textContent='Отдалить';
+   let zoom=1;
+   function setZoom(value){zoom=Math.max(.65,Math.min(1.8,value));camera.zoom=zoom;camera.updateProjectionMatrix();zoomIn.disabled=zoom>=1.8;zoomOut.disabled=zoom<=.65;render();}
+   zoomIn.onclick=()=>setZoom(zoom*1.2);
+   zoomOut.onclick=()=>setZoom(zoom/1.2);
+   for(const button of [spin,reset,zoomIn,zoomOut]){
     button.type='button';
     button.style.cssText=toggle.style.cssText;
     button.style.minHeight='44px';
@@ -180,6 +186,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    const cameraTarget=camera.position.clone().set(0,0,0);
    function cancelCamera(){if(cameraFrame!==null)cancelAnimationFrame(cameraFrame);cameraFrame=null;}
    fit.onclick=()=>{
+    setZoom(1);
     cancelCamera();
     pause();
     group.updateMatrixWorld(true);
@@ -232,7 +239,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     pause();
     group.rotation.set(0,0,0);
     camera.far=100;camera.updateProjectionMatrix();camera.position.set(...data.camera);cameraTarget.set(0,0,0);camera.lookAt(cameraTarget);
-    render();
+    setZoom(1);
    }
    spin.onclick=()=>{
     if(cancelTurn){pause();return;}
@@ -255,13 +262,31 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     viewport?.disconnect();
     document.removeEventListener('visibilitychange',visibility);
     reduce.removeEventListener('change',pause);
-    spin.remove();reset.remove();fit.remove();
+    spin.remove();reset.remove();zoomIn.remove();zoomOut.remove();fit.remove();
    };
    idle();
    viewport?.observe(canvas);
    document.addEventListener('visibilitychange',visibility);
    reduce.addEventListener('change',pause);
-   toggle.after(spin,reset,fit);
+   toggle.after(spin,reset,zoomIn,zoomOut,fit);
+   // Handle two-finger zoom separately from single-pointer rotation.
+   let pinch=null;
+   const distance=touches=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
+   canvas.addEventListener('touchstart',e=>{
+    if(e.touches.length!==2){pinch=null;return;}
+    const span=distance(e.touches);
+    if(span<8)return;
+    pause();drag=null;
+    pinch={span,zoom};
+    if(e.cancelable)e.preventDefault();
+   },{passive:false});
+   canvas.addEventListener('touchmove',e=>{
+    if(!pinch||e.touches.length!==2)return;
+    if(e.cancelable)e.preventDefault();
+    setZoom(pinch.zoom*distance(e.touches)/pinch.span);
+   },{passive:false});
+   canvas.addEventListener('touchend',()=>{pinch=null;drag=null;});
+   canvas.addEventListener('touchcancel',()=>{pinch=null;drag=null;});
    let drag;
    canvas.onpointerdown=e=>{
     if(!e.isPrimary){drag=null;return;}

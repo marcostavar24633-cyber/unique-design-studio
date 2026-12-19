@@ -23,3 +23,11 @@ test('AI scene generation enforces requested graphics budget',async()=>{
  assert.equal(result.valid,false);
  assert.equal((await generateScene({}, {request:async()=>scene})).valid,true);
 });
+
+test('art direction retains subject-specific hierarchy and accessible composition across modes',()=>{
+ for(const mode of ['minimal','professional','premium','cinematic','experimental']){
+  const prompt=graphicsDirectionPrompt(mode,{mobile:true,reducedMotion:true});
+  for(const instruction of [/focal silhouette/,/dominant-to-supporting scale/,/quiet space around text and calls to action/,/fewer meaningful objects/,/avoid obscuring navigation/,/without motion/])assert.match(prompt,instruction);
+  assert.ok(graphicsDirection(mode,{mobile:true}).maxObjects<=8);
+ }
+});

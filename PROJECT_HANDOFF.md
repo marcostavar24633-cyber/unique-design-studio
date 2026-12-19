@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T16:59:15.139Z
+Время обновления: 2026-12-19T18:56:22.814Z
 Ветка: main
-Последний commit: 767986181e0bde5bb41354c127f4dc2f770147ea
-Дата коммита: 2026-12-19T20:58:57+04:00
-Сообщение: Report actual 3D gallery and CSS relief in ordinary HTML downloads (#499)
+Последний commit: ea3c9d3ca61fc45bb13565aba4b94e8dce7d3cc6
+Дата коммита: 2026-12-19T22:56:05+04:00
+Сообщение: Spatial typography: raised, engraved-inspired and satin finishes (#512)
 
 Последние коммиты:
-- 7679861 · 2026-12-19 · Report actual 3D gallery and CSS relief in ordinary HTML downloads (#499)
-- fea0447 · 2026-12-19 · docs: refresh project handoff
-- cecc587 · 2026-12-19 · Show an offline, rotatable photo gallery in eligible standard immersive exports (#498)
-- c12d209 · 2026-12-19 · docs: refresh project handoff
-- 4ed50c0 · 2026-12-19 · Cover scoped Worker refinement and record AI First integration evidence (#497)
-- 15cdb11 · 2026-12-19 · docs: refresh project handoff
-- bf983df · 2026-12-19 · Preserve AI drafts when edits race generation or recovery (#496)
-- 48cad29 · 2026-12-19 · docs: refresh project handoff
+- ea3c9d3 · 2026-12-19 · Spatial typography: raised, engraved-inspired and satin finishes (#512)
+- 23f21f6 · 2026-12-19 · docs: refresh project handoff
+- f3af6a5 · 2026-12-19 · Adaptive spatial typography: shallower mobile relief (#511)
+- 5b5e24b · 2026-12-19 · docs: refresh project handoff
+- db1c92f · 2026-12-19 · Add accessible zoom controls to interactive 3D scenes (#508)
+- b9822bf · 2026-12-19 · docs: refresh project handoff
+- 09d77c4 · 2026-12-19 · Honor compact device budget when sizing WebGL canvas (#507)
+- 3823e52 · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
