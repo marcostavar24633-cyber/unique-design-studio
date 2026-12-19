@@ -280,7 +280,8 @@ let emergencyRestorePromise;
 function restoreEmergencyBackupIfNewer() {
   if (!emergencyRestorePromise) emergencyRestorePromise = (async () => {
     try {
-      const backup = await loadEmergencyBackup();
+      // A connection can abort during a navigation. Retry a failed read once.
+      const backup = await loadEmergencyBackup().catch(() => loadEmergencyBackup());
       if (!backup || backup.savedAt <= localSavedAt || !validSnapshot(backup.state)) return false;
       state = {
         raw: backup.state.raw,
@@ -1299,7 +1300,7 @@ function updateChangePreviewButton() {
   button.disabled = !available;
   button.title = available ? 'Открыть сравнение в отдельной вкладке' : 'Сначала внесите изменение в текущий проект';
 }
-function run() {
+function run(saveChanges = true) {
   const previousResult = result;
   const previousRaw = lastRenderedRaw;
   let changedPreview = null;
@@ -1330,7 +1331,7 @@ function run() {
   renderSpec(); renderConcept(); renderAudit(); renderProduction(); renderRegistry();
   renderPublishManager();
   updateChangePreviewButton();
-  schedulePersist();
+  if (saveChanges) schedulePersist();
 }
 
 // ---------- Publish Manager: local deployment history only ---------- 
@@ -4907,7 +4908,8 @@ $('#view-registry').addEventListener('click', async e => {
 });
 
 await restoreEmergencyBackupIfNewer();
-run();
+// Startup is a read. Never promote an empty fallback to the newest snapshot.
+run(false);
 buildForm();
 renderDashboard();
 

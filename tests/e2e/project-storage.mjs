@@ -68,6 +68,27 @@ try {
   });
   check(backupBeforeReload === 'BACKUP E2E', 'резервная копия была перезаписана до перезагрузки: ' + backupBeforeReload);
 
+  // The first emergency read can abort during navigation. Preserve the same
+  // revision through a successful retry and a completely unreadable startup.
+  await page.addInitScript(() => {
+    const original = IDBFactory.prototype.open;
+    let failures = location.search === '?unreadable' ? 2 : 1;
+    IDBFactory.prototype.open = function(name, ...args) {
+      if (name === 'uds-emergency-project-backup' && failures-- > 0) {
+        throw new DOMException('Interrupted read', 'AbortError');
+      }
+      return original.call(this, name, ...args);
+    };
+  });
+  const revision = await page.evaluate(async () =>
+    (await (await import('/studio/project-storage.js')).loadEmergencyBackup()).savedAt);
+  await page.goto(base + '/studio/index.html?unreadable', {waitUntil:'networkidle'});
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await page.goto(base + '/studio/index.html', {waitUntil:'networkidle'});
+  const restored = await page.evaluate(async () =>
+    (await (await import('/studio/project-storage.js')).loadEmergencyBackup()));
+  check(restored.savedAt === revision && restored.state.raw.brand === 'BACKUP E2E',
+    'startup replaced an unreadable backup or advanced its revision');
   await page.reload({ waitUntil: 'networkidle' });
   try {
     await page.waitForFunction(() => document.querySelector('#form [data-path="brand"]')?.value === 'BACKUP E2E', null, { timeout: 15000 });
