@@ -386,3 +386,12 @@ test('автоматизация: метка автослияния ставит
   assert.equal(result.mainMatches, false);
   assert.equal(result.mainSha, 'a'.repeat(40));
 });
+
+test('release polling stops at elapsed time budget', async () => {
+  const { gh } = fakeGitHub({ runs: [] });
+  let clock = 0;
+  const sleeps = [];
+  const result = await verifyAfterMerge(gh, { mergeSha: 'm'.repeat(40), attempts: 60, intervalMs: 15000, maxWaitMs: 20000, now: () => clock, sleep: async ms => { sleeps.push(ms); clock += ms; } });
+  assert.deepEqual(sleeps, [15000, 5000]);
+  assert.equal(result.deploy, 'unknown');
+});
