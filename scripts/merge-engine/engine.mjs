@@ -182,6 +182,9 @@ export async function verifyAfterMerge(gh, { mergeSha, dispatchDeploy = true, sl
     out.publishedSha = await gh.publishedRelease(mergeSha).catch(() => null);
     if (out.publishedSha === mergeSha) {
       if (run?.conclusion === 'success') out.deployRun = run.html_url;
+      const current = await gh.getBranch(BASE);
+      out.mainSha = current.commit.sha;
+      out.mainMatches = out.mainSha === mergeSha;
       out.deploy = 'deployed';
       return out;
     }
