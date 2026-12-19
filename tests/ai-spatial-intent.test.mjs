@@ -82,3 +82,21 @@ test('legacy direction remains valid and malformed optional intent is not treate
   assert.equal(assessSpatialIntent(flat(),spatialIntent),null);
  }
 });
+
+test('flat direction removes generated relief without spending another UI call or touching source data',async()=>{
+ const input=sculpted(),calls=[];
+ input.lighting={angle:195};
+ input.sections[0].style={gap:32,spatial:{type:'surface',depth:6}};
+ input.sections[0].elements[0].style.fontSize=44;
+ const original=structuredClone(input);
+ const result=await generateAiDesign(brief,{request:provider('flat',[input],calls)});
+ assert.deepEqual(calls.map(c=>c.stage),['creative','ux','ui']);
+ assert.equal(result.spatialIntent.applied,true);
+ assert.deepEqual(result.spatialUi,{surfaces:0,extrusions:0,contours:0});
+ assert.deepEqual(result.composition.lighting,{angle:195});
+ assert.equal(result.composition.sections[0].style.gap,32);
+ assert.equal(result.composition.sections[0].elements[0].style.fontSize,44);
+ assert.deepEqual(input,original);
+ const strict=await generateAiComposition({...brief,creativeDirection:direction('flat')},{request:async()=>input});
+ assert.equal(strict.spatialUi.contours,1);
+});

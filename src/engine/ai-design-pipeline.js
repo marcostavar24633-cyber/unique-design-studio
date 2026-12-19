@@ -28,7 +28,7 @@ export async function generateAiDesign(brief,{request,signal}={}){
   const result=await generateAiComposition(context,{
     request:repair?async()=>repair.merge(await call('ui',repair.maxTokens)(repair.prompt)):call('ui'),
     inspectCandidate:value=>{draft=value;},
-    recoverSpatial:true,recoverLayout:true,recoverContract:true
+    honorFlat:true,recoverSpatial:true,recoverLayout:true,recoverContract:true
   });
   if(!attempt&&result.source!=='ai')repair=planSectionRepair(draft,context);
   if(result.source!=='ai'){feedback=result.fallbackReason;failureKind=result.failureKind;failureDetails=result.failureDetails;continue;}

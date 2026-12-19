@@ -1073,3 +1073,19 @@ test('Worker batches two omitted sections in one metered UI repair and enforces 
   assert.deepEqual(body.design.composition.sections.map(s=>s.id),['intro','facts','hours']);
  }
 });
+
+test('direct AI composition enforces validated flat intent and retains strict spatial input checks',async()=>{
+ const task={...directRequest,brief:{...directRequest.brief,creativeDirection:{spatialIntent:{mode:'flat',rationale:'Dense text'}}}};
+ const reply=JSON.parse(uiReply);
+ const element=reply.sections[0].elements[0];
+ element.style={fontSize:42,spatial:{type:'extrusion',depth:4}};
+ const valid=JSON.stringify(reply);
+ element.style.spatial.depth=200;
+ const env=aiReturning(JSON.stringify(reply),valid);
+ const response=await worker.fetch(request(task),env);
+ const body=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(body.budget.used,2);
+ assert.equal(body.spatialUi.extrusions,0);
+ assert.equal(body.composition.sections[0].elements[0].style.fontSize,42);
+});

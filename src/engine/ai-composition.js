@@ -1,7 +1,7 @@
 // Provider-independent composition contract. No executable AI HTML or CSS.
 import {validateSpatialStyle} from './ai-spatial-ui.js';
 import {MAX_SPATIAL_CONTOURS} from './ai-spatial-contour.js';
-import {summarizeSpatialUi,SPATIAL_DECORATION_WARNING} from './ai-spatial-intent.js';
+import {validateSpatialIntent,summarizeSpatialUi,SPATIAL_DECORATION_WARNING} from './ai-spatial-intent.js';
 const ROLES = new Set(['heading','text','image','action','list','metric']);
 const integer = (n,min,max) => Number.isInteger(n) && n >= min && n <= max;
 const SECTION_NUMBERS=[['mobileColumns',1,4],['columns',4,24],['gap',8,64],['padding',16,128],['radius',0,48]];
@@ -460,7 +460,7 @@ export function buildAiCompositionPrompt(brief) {
 }
 
 /** AI-first orchestration; fallback is explicit and never reported as AI output. */
-export async function generateAiComposition(brief, { request, fallback, inspectCandidate, recoverSpatial=false, recoverLayout=false, recoverContract=false } = {}) {
+export async function generateAiComposition(brief, { request, fallback, inspectCandidate, honorFlat=false, recoverSpatial=false, recoverLayout=false, recoverContract=false } = {}) {
   let failure,failureKind='response-unavailable',failureDetails=[];
   try {
     if (typeof request !== 'function') throw new Error('AI provider unavailable');
@@ -483,6 +483,18 @@ export async function generateAiComposition(brief, { request, fallback, inspectC
     if(!result.valid&&recoverLayout){
       const layout=recoverNumericLayout(candidate);
       if(layout){candidate=layout;warnings.push(LAYOUT_RECOVERY_WARNING);result=validateAiComposition(candidate);}
+    }
+    // Apply only to newly generated output, never to imports or manual edits.
+    // Validate first so an invalid spatial field cannot bypass the strict contract.
+    if(result.valid&&honorFlat&&validateSpatialIntent(brief?.creativeDirection?.spatialIntent)?.mode==='flat'){
+      const strip=entry=>{
+        const {spatial,...style}=entry.style;
+        return {...entry,style};
+      };
+      candidate={...result.composition,sections:result.composition.sections.map(section=>({
+        ...strip(section),elements:section.elements.map(strip)
+      }))};
+      result=validateAiComposition(candidate);
     }
     inspectCandidate?.(candidate);
     if(!result.valid){failureDetails=layoutIssues(result.errors);throw new Error(result.errors.join('; '));}
