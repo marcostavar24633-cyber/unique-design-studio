@@ -197,13 +197,49 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     spin.textContent='Остановить обзор';
     cancelTurn=turn(group.rotation,render,compact||box.clientWidth<650,idle);
    };
-   reset.onclick=resetView;
-   const visibility=()=>{if(document.hidden)pause();};
+   reset.onclick=()=>{stopObjects();resetView();};
+   const animated=data.objects.map((o,i)=>({o,mesh:meshes[i]})).filter(({o})=>o.motion);
+   const motionButton=document.createElement('button');
+   motionButton.type='button';motionButton.style.cssText=toggle.style.cssText;
+   motionButton.textContent='Запустить анимацию';
+   let motionFrame=null,motionStart=null,motionLast=-Infinity;
+   function stopObjects(){
+    if(motionFrame!==null)cancelAnimationFrame(motionFrame);
+    motionFrame=null;motionStart=null;motionLast=-Infinity;
+    for(const {o,mesh} of animated){mesh.position.set(...o.position);mesh.rotation.set(...o.rotation);}
+    motionButton.textContent='Запустить анимацию';
+   }
+   function animateObjects(now){
+    motionStart??=now;
+    if(now-motionLast>=1000/(compact?24:48)-.5){
+     motionLast=now;
+     for(const {o,mesh} of animated){
+      const m=o.motion,i=['x','y','z'].indexOf(m.axis);
+      const offset=Math.sin((now-motionStart)*Math.PI*2/(m.period*1000))*m.amplitude;
+      if(m.type==='float')mesh.position[m.axis]=o.position[i]+offset;
+      else mesh.rotation[m.axis]=o.rotation[i]+offset;
+     }
+     render();
+    }
+    motionFrame=requestAnimationFrame(animateObjects);
+   }
+   motionButton.disabled=reduce.matches;
+   motionButton.onclick=()=>{
+    if(motionFrame!==null){stopObjects();render();return;}
+    if(reduce.matches||document.hidden)return;
+    pause();motionButton.textContent='Остановить анимацию';
+    motionFrame=requestAnimationFrame(animateObjects);
+   };
+   if(animated.length)toggle.after(motionButton);
+   const stopObjectMotion=()=>{stopObjects();motionButton.disabled=reduce.matches;render();};
+
+   const visibility=()=>{if(document.hidden){pause();stopObjectMotion();}};
    const viewport=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
-    if(!entries.at(-1)?.isIntersecting)pause();
+    if(!entries.at(-1)?.isIntersecting){pause();stopObjectMotion();}
    }):null;
    releaseMotion=()=>{
-    pause();
+    pause();stopObjects();motionButton.remove();
+    reduce.removeEventListener('change',stopObjectMotion);
     viewport?.disconnect();
     document.removeEventListener('visibilitychange',visibility);
     reduce.removeEventListener('change',pause);
@@ -213,6 +249,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    viewport?.observe(canvas);
    document.addEventListener('visibilitychange',visibility);
    reduce.addEventListener('change',pause);
+   reduce.addEventListener('change',stopObjectMotion);
    toggle.after(spin,reset);
    let drag;
    canvas.onpointerdown=e=>{
