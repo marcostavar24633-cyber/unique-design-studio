@@ -5095,7 +5095,11 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  const roleNames = {heading:'Заголовок', text:'Текст', metric:'Показатель', image:'Описание изображения', action:'Текст кнопки', list:'Список по строкам'};
  const draftHistory = createDraftHistory();
  document.addEventListener('uds-project-changed', () => {
-   designRun?.abort();
+   designRun?.abort('project-changed');
+   ++previewRevision;
+   ++restoreRequest;
+   ++versionRequest;
+   aiVersionSelect.replaceChildren(new Option('Последняя сохранённая',''));
    designUsage.textContent='';
    setAiChoices([]);
    aiDraft = null;
@@ -5547,7 +5551,8 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiVersionSelect.append(new Option('Последняя сохранённая',''));
  const aiRefreshVersions=document.createElement('button');
  aiRefreshVersions.type='button'; aiRefreshVersions.textContent='Показать версии ИИ';
- let versionRequest=0;
+ let versionRequest=0, restoreRequest=0;
+ aiVersionSelect.addEventListener('change',()=>{ ++restoreRequest; });
  async function refreshAiVersions(){
    const projectId=result.project.id, request=++versionRequest;
    aiVersionSelect.replaceChildren(new Option('Последняя сохранённая',''));
@@ -5660,6 +5665,14 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    const selected=aiVersionSelect.selectedOptions[0];
    const versionId=selected?.dataset.projectId===projectId?selected.value:'';
    const originalDraft=aiDraft;
+   const request=++restoreRequest;
+   const canRestore=()=>{
+     if(request!==restoreRequest || result.project.id!==projectId || aiPreviewButton.disabled ||
+       aiDraft!==originalDraft || aiVersionSelect.value!==versionId) return false;
+     if(!dirtyCopy)return true;
+     aiPreviewStatus.textContent='Восстановление отменено. Новые правки текста сохранены в редакторе.';
+     return false;
+   };
    try {
      let saved=null;
      try {
@@ -5670,7 +5683,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
          if(snapshot?.aiDraft?.projectId===projectId){saved=snapshot.aiDraft;break;}
        }
      } catch { /* Legacy localStorage remains readable if IndexedDB is unavailable. */ }
-     if(result.project.id!==projectId) return;
+     if(!canRestore()) return;
      if(!saved && versionId){aiPreviewStatus.textContent='Выбранная версия недоступна. Обновите список.';return;}
      if(!saved) saved=JSON.parse(localStorage.getItem(legacyKey) || 'null');
      if(!saved || saved.projectId!==projectId){aiPreviewStatus.textContent='Нет сохранённой композиции для этого проекта.';return;}
@@ -5678,7 +5691,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      const checked=validateAiComposition(saved.composition);
      if(!checked.valid) throw new Error('Invalid composition');
      const rendered=renderDraft({...saved,composition:checked.composition});
-     if(result.project.id!==projectId || aiPreviewButton.disabled || aiDraft!==originalDraft) return;
+     if(!canRestore()) return;
      draftHistory.clear(); updateHistory();
      setAiChoices([]);
      aiDraft={projectId,composition:checked.composition,content:saved.content,assets:saved.assets};
@@ -5686,7 +5699,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      refreshAiSectionSelect(); aiEditPanel.hidden=false; aiPreviewFrame.hidden=false;
      void reviewDraft();
      aiPreviewStatus.textContent='Сохранённая ИИ-композиция восстановлена.';
-   } catch {if(result.project.id===projectId) aiPreviewStatus.textContent='Не удалось восстановить сохранённую композицию.';}
+   } catch {if(canRestore()) aiPreviewStatus.textContent='Не удалось восстановить сохранённую композицию.';}
  });
  function refreshAiSectionSelect(selected) {
    aiSectionSelect.replaceChildren(...aiDraft.composition.sections.map(s=>new Option(s.purpose,s.id)));
@@ -5727,6 +5740,8 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    if(dirtyCopy && !applyContent())return;
    const projectId=result.project.id;
    const controller=new AbortController();
+   ++restoreRequest;
+   const originalDraft=aiDraft;
    designRun=controller;
    const started=Date.now();
    const timeout=setTimeout(()=>controller.abort('timeout'),180000);
@@ -5737,8 +5752,12 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    aiPreviewFrame.hidden=aiEditPanel.hidden=true;
    aiPreviewStatus.textContent=aiPipelineToggle.checked?'ИИ-команда проектирует концепцию, структуру и макет…':'ИИ проектирует композицию…';
    try {
+     // The editor mutates state.raw in place, including before its debounced render.
+     // Use the exact input of this run even if an edit lands during module loading.
+     const input=JSON.stringify(state.raw);
      const {generateAiPreview}=await import('../src/engine/index.js');
-     const preview=await generateAiPreview(state.raw,{endpoint,pipeline:aiPipelineToggle.checked,
+     if(controller.signal.aborted)throw new Error('cancelled');
+     const preview=await generateAiPreview(JSON.parse(input),{endpoint,pipeline:aiPipelineToggle.checked,
        svg:aiAssetOptions[0].input.checked,motion:aiAssetOptions[1].input.checked,scene:localToggle.checked?'procedural':aiAssetOptions[2].input.checked,
        sceneBrief:sceneBrief.value,mobile:matchMedia('(max-width: 850px)').matches,
        compare:aiAssetOptions[3].input.checked,refine:aiAssetOptions[4].input.checked,
@@ -5746,6 +5765,10 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      if(result.project.id!==projectId)return;
      if(controller.signal.aborted)throw new Error('cancelled');
      reportDesignUsage(preview,started);
+     if(aiDraft!==originalDraft || dirtyCopy || JSON.stringify(state.raw)!==input){
+       aiPreviewStatus.textContent='Проект изменился во время генерации. Устаревший результат не применён.';
+       return;
+     }
      if(preview.source!=='ai'){
        const failure=preview.failureCode==='call_budget_exhausted'?'Не хватило обращений для завершения макета. Предыдущий результат сохранён.':'ИИ-композиция недоступна. Шаблон не подставлен. Основной проект не изменён.';
        aiPreviewStatus.textContent=[failure,designFailureMessage(preview)].filter(Boolean).join(' ');
@@ -5782,7 +5805,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
        await compareLayouts(options,true);
      }
    } catch {
-     if(result.project.id===projectId){
+     if(result.project.id===projectId && controller.signal.reason!=='project-changed'){
        aiPreviewStatus.textContent=controller.signal.aborted?
          (controller.signal.reason==='timeout'?'Истекло время ожидания.':'Проектирование остановлено.'):'Не удалось создать ИИ-композицию.';
        if(controller.signal.aborted)designUsage.textContent='Уже отправленные запросы могут учитываться провайдером.';
