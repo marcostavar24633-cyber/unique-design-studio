@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Автоматическое слияние: не более одного PR за запуск.
+// Автоматическое слияние: не более трёх PR за запуск.
 // Только PR из основного репозитория, созданные владельцем репозитория.
 // Все обязательные проверки и локальные тесты/сборка повторно выполняются перед squash.
 import { fileURLToPath } from 'node:url';
@@ -25,6 +25,9 @@ const writeSummary = async text => {
 };
 
 async function main() {
+  const started=Date.now();
+  const maxMerges=3;
+  let mergedCount=0;
   if (!gh.authenticated) throw new Error('GITHUB_TOKEN отсутствует: автоматическое слияние отключено.');
   const prs = await gh.listOpenPrs();
   // Не сливаем PR внешних авторов и PR из форков автоматически.
@@ -37,24 +40,30 @@ async function main() {
       && !(p.labels || []).some(label => label.name === HOLD_LABEL))
     .sort((a, b) => Date.parse(a.created_at || 0) - Date.parse(b.created_at || 0));
 
-  await writeSummary(`## Автоматический Merge Engine\nОткрытых PR: ${prs.length}; PR с явной меткой ${AUTO_MERGE_LABEL}: ${candidates.length}. За один запуск будет слит не более одного PR.`);
+  await writeSummary(`## Автоматический Merge Engine\nОткрытых PR: ${prs.length}; PR с явной меткой ${AUTO_MERGE_LABEL}: ${candidates.length}. За один запуск будет слито не более ${maxMerges} PR.`);
   if (!candidates.length) {
     await writeSummary('Нет PR с явной меткой merge-engine:auto-merge, подходящих для автоматической проверки. Одной метки merge-engine: reviewed недостаточно; внешние PR автоматически не сливаются.');
     return;
   }
 
   for (const pr of candidates) {
+    if(mergedCount>=maxMerges || Date.now()-started>=5*60*1000){
+      await writeSummary(`Пакет завершён: слито ${mergedCount}; оставшиеся PR будут проверены следующим запуском.`);
+      return;
+    }
     const result = await mergePr(gh, pr.number, { cwd: root, journal, execute: true, runTests: true });
     const checks = result.inspection?.decision?.checks || [];
     await writeSummary(`### PR #${pr.number}: ${result.result}\n${checks.map(c => `- ${c.ok ? '✓' : '✗'} ${c.label}${c.detail ? ` — ${c.detail}` : ''}`).join('\n')}`);
     if (result.result === 'merged') {
       await writeSummary(`Слияние: ${result.mergeSha}. Публикация Pages: ${result.verify?.deploy || 'не подтверждена'}. Запуск Worker: ${result.verify?.workerDeployDispatched ? 'отправлен' : 'не подтверждён'}.`);
-      return;
+      mergedCount++;
+      if(result.verify?.deploy!=='deployed' || !result.verify?.mainMatches) return;
+      continue;
     }
     if (result.result === 'locked') throw new Error(result.message);
     // Заблокированный PR не останавливает проверку следующих собственных PR.
   }
-  await writeSummary('В этом запуске нет PR, прошедших все проверки. Слияния не выполнялись.');
+  await writeSummary(`Проверка очереди завершена. Слито PR: ${mergedCount}.`);
 }
 
 main().catch(error => {
