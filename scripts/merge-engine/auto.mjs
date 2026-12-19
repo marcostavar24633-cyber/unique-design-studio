@@ -39,7 +39,7 @@ async function main() {
       && !p.draft
       && (p.labels || []).some(label => label.name === AUTO_MERGE_LABEL)
       && !(p.labels || []).some(label => label.name === HOLD_LABEL))
-    .sort((a, b) => Date.parse(a.created_at || 0) - Date.parse(b.created_at || 0));
+    .sort((a, b) => Date.parse(b.updated_at || b.created_at || 0) - Date.parse(a.updated_at || a.created_at || 0) || a.number - b.number);
 
   await writeSummary(`## Автоматический Merge Engine\nОткрытых PR: ${prs.length}; PR с явной меткой ${AUTO_MERGE_LABEL}: ${candidates.length}. За один запуск будет слито не более ${maxMerges} PR.`);
   if (!candidates.length) {
