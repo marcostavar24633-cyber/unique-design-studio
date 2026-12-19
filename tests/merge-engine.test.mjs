@@ -371,3 +371,18 @@ test('автоматизация: метка автослияния ставит
   assert.match(auto, /!\(p\.labels \|\| \[\]\)\.some\(label => label\.name === HOLD_LABEL\)/);
   assert.match(read('.github/workflows/update-handoff.yml'), /push:\n    branches: \[main\]/);
 });
+
+ test('published revision does not authorize next merge when main advanced', async () => {
+  const sha = 'm'.repeat(40);
+  const { gh, state } = fakeGitHub({ published: sha });
+  const publishedRelease = gh.publishedRelease.bind(gh);
+  gh.publishedRelease = async (...args) => {
+    const result = await publishedRelease(...args);
+    state.mainSha = 'a'.repeat(40);
+    return result;
+  };
+  const result = await verifyAfterMerge(gh, { mergeSha: sha, sleep: noSleep, attempts: 1 });
+  assert.equal(result.deploy, 'deployed');
+  assert.equal(result.mainMatches, false);
+  assert.equal(result.mainSha, 'a'.repeat(40));
+});
