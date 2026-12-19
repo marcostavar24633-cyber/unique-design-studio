@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T10:50:38.846Z
+Время обновления: 2026-12-19T10:52:17.572Z
 Ветка: main
-Последний commit: 4b346793d8260dbb022cac3958fb05744cc93a41
-Дата коммита: 2026-12-19T14:50:23+04:00
-Сообщение: Parallelize the slow motion pass without reducing responsive coverage (#482)
+Последний commit: 489709a2055f0099387c1c5633866c921be156e3
+Дата коммита: 2026-12-19T14:51:58+04:00
+Сообщение: Scale glass transmission buffers by scene quality and compact playback (#483)
 
 Последние коммиты:
+- 489709a · 2026-12-19 · Scale glass transmission buffers by scene quality and compact playback (#483)
+- 7469dc9 · 2026-12-19 · docs: refresh project handoff
 - 4b34679 · 2026-12-19 · Parallelize the slow motion pass without reducing responsive coverage (#482)
 - ded6d99 · 2026-12-19 · docs: refresh project handoff
 - b0c3840 · 2026-12-19 · Honor flat direction and shared light for automatic type and surface relief (#481)
 - 378df8f · 2026-12-19 · docs: refresh project handoff
 - a2eae37 · 2026-12-19 · Round scene boxes with smooth normals and bound compact player mesh density (#480)
 - ef6c36e · 2026-12-19 · Repair only failed UI sections within the existing call and token budget (#479)
-- 060d308 · 2026-12-19 · docs: refresh project handoff
-- 16d73b1 · 2026-12-19 · Guide original UI composition with keyed UX intent and content capacity (#478)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
