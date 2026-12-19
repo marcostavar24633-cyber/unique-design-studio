@@ -261,6 +261,19 @@ function flushScheduledPersist() {
   if (timer || persistIdleRequest || persistTimeout) persist();
   flushEmergencyBackup();
 }
+function canReplaceCurrentProject() {
+  flushScheduledPersist();
+  return !persistFailed || window.confirm(
+    (persistBackupFailed ? PERSIST_ERROR : PERSIST_PENDING) +
+    '\nОткрыть другой проект с риском потерять текущие изменения?'
+  );
+}
+window.addEventListener('beforeunload', event => {
+  flushScheduledPersist();
+  if (!persistFailed) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
 window.addEventListener('pagehide', flushScheduledPersist);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushScheduledPersist(); });
 let emergencyRestorePromise;
@@ -614,7 +627,7 @@ function showDashboardSection(section) {
 }
 function openSavedProject(index) {
   const item = state.library[index];
-  if (!item) return;
+  if (!item || !canReplaceCurrentProject()) return;
   state.analysis = item.analysis ? { projectId: item.raw.id, data: item.analysis } : null;
   load(item.raw, 'Проект открыт из главной панели');
   openWorkspace('editor');
@@ -4788,10 +4801,11 @@ $('#change-preview')?.addEventListener('click', () => {
 });
 window.addEventListener('message', event => {
   if (event.origin !== window.location.origin || event.data?.type !== 'uds:apply-preview' || !event.data.raw) return;
+  if (!canReplaceCurrentProject()) return;
   load(event.data.raw, 'Предложенная версия применена в редакторе. Проверьте её перед сохранением или публикацией.');
   window.focus();
 });
-$('#new').addEventListener('click', () => load({ ...EMPTY }, 'Новый проект'));
+$('#new').addEventListener('click', () => canReplaceCurrentProject() && load({ ...EMPTY }, 'Новый проект'));
 $('#import').addEventListener('click', () => $('#file').click());
 $('#file').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = '';
@@ -4801,6 +4815,7 @@ $('#file').addEventListener('change', async e => {
     try { raw = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); } catch { throw new Error('файл повреждён или не является JSON'); }
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('ожидался объект проекта');
     if (!looksLikeProject(raw)) throw new Error('в файле нет проекта студии: нет бренда, ниши, заголовка и позиций. Текущий проект не изменён');
+    if (!canReplaceCurrentProject()) return;
     load(raw, `Импортирован проект: ${file.name}`);
     if (document.body.classList.contains('dashboard-mode')) openWorkspace('editor');
   } catch (err) { toast(`Не удалось импортировать: ${err.message}`); }
@@ -4832,7 +4847,7 @@ $('#save').addEventListener('click', () => {
 });
 $('#view-registry').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.load) { const item = state.library[b.dataset.load]; state.analysis = item.analysis ? { projectId: item.raw.id, data: item.analysis } : null; load(item.raw, 'Проект открыт из реестра'); return; }
+  if (b.dataset.load) { if (!canReplaceCurrentProject()) return; const item = state.library[b.dataset.load]; state.analysis = item.analysis ? { projectId: item.raw.id, data: item.analysis } : null; load(item.raw, 'Проект открыт из реестра'); return; }
   if (b.dataset.del) { state.library.splice(Number(b.dataset.del), 1); run(); return; }
   try {
     if (b.hasAttribute('data-history-save')) {
