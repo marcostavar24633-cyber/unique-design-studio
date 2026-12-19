@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T16:59:15.139Z
+Время обновления: 2026-12-19T18:41:22.211Z
 Ветка: main
-Последний commit: 767986181e0bde5bb41354c127f4dc2f770147ea
-Дата коммита: 2026-12-19T20:58:57+04:00
-Сообщение: Report actual 3D gallery and CSS relief in ordinary HTML downloads (#499)
+Последний commit: b4a6c332e6152a93e8ee2d052070af44a9440201
+Дата коммита: 2026-12-19T22:41:04+04:00
+Сообщение: Improve project-specific AI color art direction (#504)
 
 Последние коммиты:
+- b4a6c33 · 2026-12-19 · Improve project-specific AI color art direction (#504)
+- f560acf · 2026-12-19 · AI First: strengthen graphics art direction and visual hierarchy (#501)
+- 5459d1d · 2026-12-19 · docs: refresh project handoff
 - 7679861 · 2026-12-19 · Report actual 3D gallery and CSS relief in ordinary HTML downloads (#499)
 - fea0447 · 2026-12-19 · docs: refresh project handoff
 - cecc587 · 2026-12-19 · Show an offline, rotatable photo gallery in eligible standard immersive exports (#498)
 - c12d209 · 2026-12-19 · docs: refresh project handoff
 - 4ed50c0 · 2026-12-19 · Cover scoped Worker refinement and record AI First integration evidence (#497)
-- 15cdb11 · 2026-12-19 · docs: refresh project handoff
-- bf983df · 2026-12-19 · Preserve AI drafts when edits race generation or recovery (#496)
-- 48cad29 · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
