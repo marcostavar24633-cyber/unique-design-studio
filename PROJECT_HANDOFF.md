@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T16:29:45.719Z
+Время обновления: 2026-12-19T16:33:41.475Z
 Ветка: main
-Последний commit: abfe756f05934d8262914a3f126178c434ad2dd3
-Дата коммита: 2026-12-19T20:29:30+04:00
-Сообщение: Apply validated flat intent to generated layouts without retrying or mutating drafts (#495)
+Последний commit: bf983df3e80c88e4f3b0d291f886ebf4d4d65eb8
+Дата коммита: 2026-12-19T20:33:24+04:00
+Сообщение: Preserve AI drafts when edits race generation or recovery (#496)
 
 Последние коммиты:
+- bf983df · 2026-12-19 · Preserve AI drafts when edits race generation or recovery (#496)
+- 48cad29 · 2026-12-19 · docs: refresh project handoff
 - abfe756 · 2026-12-19 · Apply validated flat intent to generated layouts without retrying or mutating drafts (#495)
 - 5c623bc · 2026-12-19 · docs: refresh project handoff
 - de56828 · 2026-12-19 · Offer a user-triggered, interruptible 360° scene turn with reduced-motion steps (#494)
 - bbfe1fb · 2026-12-19 · docs: refresh project handoff
 - feff0f1 · 2026-12-19 · Scope typography refinement to affected sections and preserve geometry and lighting (#493)
 - c60561d · 2026-12-19 · docs: refresh project handoff
-- bb20fb7 · 2026-12-19 · Reconcile AI First recovery, visual QA, PWA and CI evidence through #491 (#492)
-- 6ce794c · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
