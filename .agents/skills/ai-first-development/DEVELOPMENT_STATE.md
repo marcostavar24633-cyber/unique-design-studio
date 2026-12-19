@@ -46,3 +46,18 @@ Local integration 9c7f5ac combined the five heads #486–490 without conflicts. 
 #486–490 passed PR CI and merged as c6d75da, a7e1033, 96de1d5, 3151bcc and 32f3e4c respectively. The resulting source, studio, Worker and test trees matched the local integration trial. Cloudflare workflow 50480357825 published c6d75da and passed the health check. The E2E command took 158s on #491 and 144s on #490. This comparison does not establish a speedup from ordering.
 
 #491 merged at 15599e1 after all checks passed. Verify the newest main CI and Pages checkout after this handover PR. The next QA target is a real-device comparison across mobile font scaling settings, with no paid inference required.
+
+## 2026-12-19 follow-up from c60561d
+
+Previous release confirmed. Main CI 50481002797 passed on bb20fb7 (#492). Pages run 50481323471 built and deployed that revision.
+
+| PR | Branch and head | CI run | Change and local verification |
+|---|---|---|---|
+| #493 | feat/scoped-ai-refinement b59c930 | 50510736106 | AI review and refinement, Worker temperature. Localize typography feedback, limit tokens and keep existing content, lighting and geometry. 87 targeted tests passed. |
+| #494 | feat/scene-motion-controls 4dbfc1c | 50510818808 | Scene player, motion unit and offline browser tests. Opt-in single revolution and reduced-motion steps. 46 scene tests passed. |
+| #495 | fix/flat-intent-local e71b616 | 50510837705 | Composition, pipeline and direct Worker endpoint. Validate before applying flat art direction. No change to imported drafts. 100 targeted tests passed. |
+| #496 | fix/ai-preview-recovery 1c56e99 | 50510876358 | Studio and design-pipeline E2E. Ignore obsolete preview or restore responses after edits. 16 focused tests and isolated Chromium scenario passed. |
+
+Local integration a56cbd5 exercised all four branches. A mocked Worker request corrected four undersized text elements in one refinement stage with a 1280-token ceiling, preserved the original 12-column spans and global lighting and omitted the clean section from the refinement prompt. The structural score improved from 88 to 100. No live provider inference or cost measurement.
+
+#493, #494 and #495 passed CI and merged at feff0f1, de56828 and abfe756. Local combined build passed, 966 tests passed, 5 skipped, 0 failed on a56cbd5. The additional tests/worker-local-refinement.test.mjs fixture passed on abfe756. #496 initially failed in the subsequent publish settings test (editor-controls.mjs line 740) following a delayed brand change. Check the latest head and full editor suite before merging.
