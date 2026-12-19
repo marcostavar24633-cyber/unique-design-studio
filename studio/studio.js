@@ -1,3 +1,4 @@
+import {exportDepthStatus} from './export-depth.js';
 import {SURFACE_DEPTH_MODES,resolveSurfaceDepth} from '../src/engine/site-depth.js';
 import {compareDesigns} from './design-comparison.js';
 import {mountSitePageManager} from './site-page-manager.js';
@@ -1438,7 +1439,7 @@ $('#view-publish')?.addEventListener('click', async event => {
     } catch (error) { toast('Не удалось создать ZIP: ' + error.message); }
     return;
   }
-  if (button.id === 'pm-download-html') { download((result.project.id || 'site')+'.html',result.html,'text/html'); return; }
+  if (button.id === 'pm-download-html') { download((result.project.id || 'site')+'.html',result.html,'text/html'); toast(exportDepthStatus(result.html)); return; }
   if (button.id === 'pm-copy-command') {
     const name = String($('#pm-project-name')?.value || '').trim().toLowerCase();
     const branch = String($('#pm-branch')?.value || 'production');
@@ -1831,7 +1832,7 @@ function renderProduction() {
     ['Анализ', a ? 'done' : 'manual', a ? (a.source === 'ai' ? 'AI-генерация по брифу' : 'Локальный автопилот') : 'Проект из редактора: анализ не запускался. Используйте автопилот.'],
     ['Design DNA', 'done', `${esc(arch.name)} — ${esc(result.concept.homepage.heroComposition)}`],
     ['Визуальный бриф', photos ? 'done' : 'input', photos ? `Фотографий: ${photos}` : 'Фото не загружены: на странице абстрактный мотив. Задание для съёмки — во вкладке «Проверка».'],
-    ['HTML', 'done', `Самодостаточная страница, ${kb} КБ`],
+    ['HTML', 'done', `Самодостаточная страница, ${kb} КБ. ${exportDepthStatus(result.html)}`],
     ['Аудит', result.audit.errors.length ? 'attention' : result.audit.warnings.length ? 'review' : 'done', `Ошибок: ${result.audit.errors.length}, предупреждений: ${result.audit.warnings.length}`],
     ['Контроль качества', qualityStageStatus(q), `Critical ${q.counts.critical} · High ${q.counts.high} · Medium ${q.counts.medium} · Low ${q.counts.low}`],
     ['Design Director', director.length ? 'attention' : 'done', director.length ? `Рекомендаций: ${director.length}. Применяются только вручную.` : 'Рекомендаций нет'],
@@ -4812,7 +4813,8 @@ $('#export').addEventListener('click', () => {
 $('#download').addEventListener('click', () => {
   renderPendingChanges();
   download(`${result.project.id}.html`, result.html, 'text/html');
-  if (!result.audit.ok) toast(`HTML скачан, но проверка не пройдена: ошибок — ${result.audit.errors.length}. См. вкладку «Проверка».`);
+  if (result.audit.ok) toast(exportDepthStatus(result.html));
+  else toast(`HTML скачан, но проверка не пройдена: ошибок — ${result.audit.errors.length}. См. вкладку «Проверка».`);
 });
 $('#prompt').addEventListener('click', async () => {
   const text = buildPrompt(result.project, result.concept);
