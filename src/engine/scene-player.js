@@ -9,8 +9,30 @@ import {sceneGeometry,baseSceneGeometry} from './scene-geometry.js';
 import {configureSceneShadows} from './ai-scene-shadows.js';
 import {mountScenePostprocessing} from './ai-scene-postprocessing.js';
 
+// A single user-requested revolution. Sample elapsed time, not frame count,
+// so slower devices finish at the authored orientation without drifting.
+export function sceneTurn(rotation,render,compact,done,clock=window){
+ const origin=rotation.y,interval=1000/(compact?24:48);
+ let start,last=-Infinity,frame,active=true;
+ function tick(now){
+  if(!active)return;
+  start??=now;
+  const t=Math.min(1,(now-start)/6000);
+  if(t===1||now-last>=interval-.5){
+   last=now;
+   rotation.y=t===1?origin:origin+Math.PI*2*t*t*(3-2*t);
+   render();
+  }
+  if(!active)return;
+  if(t===1){active=false;done();}
+  else frame=clock.requestAnimationFrame(tick);
+ }
+ frame=clock.requestAnimationFrame(tick);
+ return ()=>{active=false;clock.cancelAnimationFrame(frame);};
+}
+
 // Export only this fixed player and validated scene data. No provider code is executed.
-function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postprocess){
+function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postprocess,turn){
  const root=document.querySelector('[data-uds-player]');
  const box=root.querySelector('div'),toggle=root.querySelector('button'),status=root.querySelector('span');
  const fallback=box.querySelector('svg');
@@ -46,12 +68,13 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
   const ticket=++revision;
   toggle.disabled=true;
   status.textContent='Загрузка 3D…';
-  let renderer,environment,observer,pipeline;
+  let renderer,environment,observer,pipeline,releaseMotion;
   const compact=box.clientWidth<650||navigator.connection?.saveData||navigator.deviceMemory<=2;
   const lights=[];
   const meshes=[];
   release=()=>{
    highlight=()=>{};
+   releaseMotion?.();
    observer?.disconnect();
    pipeline?.dispose();
    for(const lamp of lights)lamp.shadow?.dispose?.();
@@ -103,7 +126,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    if(effects)pipeline=postprocess({...effects,renderer,scene,camera,Vector2:T.Vector2,bloomStrength:bloom});
    const canvas=renderer.domElement;
    canvas.tabIndex=0;
-   canvas.setAttribute('aria-label','Вращение сцены мышью, пальцем или клавишами со стрелками');
+   canvas.setAttribute('aria-label','Вращение сцены мышью, пальцем или клавишами со стрелками. Home — исходный ракурс, Escape — остановка');
    canvas.style.cssText='display:block;width:100%;height:100%;touch-action:pan-y';
    const render=()=>{if(ticket!==revision)return;
     if(pipeline){
@@ -142,10 +165,60 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
      status.textContent=part+(input.checked?' — выбрано':' — выбор снят');
     }
    }
+   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+   const spin=document.createElement('button'),reset=document.createElement('button');
+   for(const button of [spin,reset]){
+    button.type='button';
+    button.style.cssText=toggle.style.cssText;
+    button.style.minHeight='44px';
+   }
+   reset.textContent='Исходный ракурс';
+   let cancelTurn=null;
+   function idle(){
+    cancelTurn=null;
+    spin.textContent=reduce.matches?'Повернуть на 45°':'Обзор 360°';
+   }
+   function pause(){
+    cancelTurn?.();
+    idle();
+   }
+   function resetView(){
+    pause();
+    group.rotation.set(0,0,0);
+    render();
+   }
+   spin.onclick=()=>{
+    if(cancelTurn){pause();return;}
+    if(reduce.matches){
+     group.rotation.y+=Math.PI/4;
+     render();
+     return;
+    }
+    spin.textContent='Остановить обзор';
+    cancelTurn=turn(group.rotation,render,compact||box.clientWidth<650,idle);
+   };
+   reset.onclick=resetView;
+   const visibility=()=>{if(document.hidden)pause();};
+   const viewport=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+    if(!entries.at(-1)?.isIntersecting)pause();
+   }):null;
+   releaseMotion=()=>{
+    pause();
+    viewport?.disconnect();
+    document.removeEventListener('visibilitychange',visibility);
+    reduce.removeEventListener('change',pause);
+    spin.remove();reset.remove();
+   };
+   idle();
+   viewport?.observe(canvas);
+   document.addEventListener('visibilitychange',visibility);
+   reduce.addEventListener('change',pause);
+   toggle.after(spin,reset);
    let drag;
    canvas.onpointerdown=e=>{
     if(!e.isPrimary){drag=null;return;}
     if(e.button!==0)return;
+    pause();
     canvas.setPointerCapture(e.pointerId);
     drag={moved:false,id:e.pointerId,x:e.clientX,y:e.clientY};
    };
@@ -166,8 +239,11 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    canvas.onpointercancel=()=>{drag=null;};
    canvas.onlostpointercapture=()=>{drag=null;};
    canvas.onkeydown=e=>{
+    if(e.key==='Home'){e.preventDefault();resetView();return;}
+    if(e.key==='Escape'){pause();return;}
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
     e.preventDefault();
+    pause();
     group.rotation[/Left|Right/.test(e.key)?'y':'x']+=/Left|Up/.test(e.key)?-.15:.15;
     render();
    };
@@ -200,7 +276,7 @@ export function scenePlayerMarkup(input){
  const data=JSON.stringify(scene).replaceAll('<','\\u003c');
  const geometry='(()=>{const surfacePoint='+surfacePoint.toString()+';const deformVertices='+deformVertices.toString()+';const baseSceneGeometry='+baseSceneGeometry.toString()+';return '+sceneGeometry.toString()+'})()';
  const light=JSON.stringify(sceneLightingProfile(scene.look?.lighting));
- const args=[data,geometry,mountSceneEnvironment.toString(),light,configureSceneShadows.toString(),mountScenePostprocessing.toString()];
+ const args=[data,geometry,mountSceneEnvironment.toString(),light,configureSceneShadows.toString(),mountScenePostprocessing.toString(),sceneTurn.toString()];
  const code='('+scenePlayer.toString()+')('+args.join(',')+');';
  return '<section data-uds-player aria-label="Объёмная композиция" style="max-width:960px;margin:1.5rem auto;text-align:center">'+
   '<div style="width:100%;aspect-ratio:3/2">'+renderSceneFallback(scene,{thumbnail:true}).replace('<svg ','<svg style="width:100%;height:100%;display:block" ')+'</div>'+
