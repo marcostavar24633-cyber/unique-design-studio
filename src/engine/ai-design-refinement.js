@@ -47,6 +47,20 @@ export async function refineAiDesign(design,brief,{request,signal,target=90,maxA
  const critical=r=>r.issues.filter(i=>i.severity==='critical').length;
  const high=r=>r.issues.filter(i=>i.severity==='high').length;
  const passed=r=>r.score>=threshold&&!critical(r)&&!high(r);
+ // Try lossless style-only corrections before spending a provider request.
+ if(limit&&!signal?.aborted&&review.adjustments?.length){
+  const copy=structuredClone(best);
+  for(const {sectionId,index,style} of review.adjustments){
+   const element=copy.sections.find(s=>s.id===sectionId).elements[index];
+   element.style={...element.style,...style};
+  }
+  const next=reviewAiComposition(copy,brief);
+  if(next.score>review.score&&critical(next)<=critical(review)&&high(next)<=high(review)){
+   best=copy;
+   review=next;
+   history.push({accepted:true,method:'local-mobile',score:next.score});
+  }
+ }
  for(let i=0;i<limit&&!passed(review)&&!signal?.aborted&&typeof request==='function';i++){
   const local=localRefinement(best,review,design.direction);
   const context=local?brief:{...brief,creativeDirection:design.direction,uxArchitecture:design.architecture,previousComposition:best,correction:review.issues.map(x=>x.message)};
@@ -62,7 +76,7 @@ export async function refineAiDesign(design,brief,{request,signal,target=90,maxA
   const oldIntent=assessSpatialIntent(best,design.direction?.spatialIntent);
   const newIntent=assessSpatialIntent(candidate.composition,design.direction?.spatialIntent);
   if(oldIntent?.applied&&!newIntent?.applied){history.push({accepted:false,reason:'spatial intent regression'});continue;}
-  const accepted=critical(next)<=critical(review)&&high(next)<=high(review)&&next.score>review.score;
+  const accepted=(!next.adjustments?.length||next.adjustments.length<(review.adjustments?.length??0))&&critical(next)<=critical(review)&&high(next)<=high(review)&&next.score>review.score;
   history.push({accepted,score:next.score});
   if(accepted){best=candidate.composition;review=next;}
  }
