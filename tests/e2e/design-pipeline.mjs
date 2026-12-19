@@ -23,7 +23,7 @@ export async function testDesignPipeline(page) {
     if(calls===4)return route.fulfill({status:502,headers,json:{stage:'ui',failureKind:'invalid-layout',failureDetails:['element-placement','element-role','<script>bad</script>'],budget:{limit:6,used:4,remaining:2,blocked:false}}});
     const elements=body.brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1}));
     const layout=(id,span)=>({sections:[{id,purpose:id,elements:elements.map((e,i)=>({...e,...(!i?{span}:{}),...(e.role==='heading'?{style:{spatial:{type:'extrusion',depth:4,lightAngle:45}}}:{})}))}]});
-    const design={source:'ai',variant:1,warnings:['content role repaired'],composition:layout('first',12),alternatives:[{variant:2,composition:layout('second',9)}]};
+    const design={source:'ai',variant:1,warnings:['content role repaired','section order restored'],composition:layout('first',12),alternatives:[{variant:2,composition:layout('second',9)}]};
     await route.fulfill({headers,json:{design,budget:{limit:6,used:6,remaining:0,blocked:false},usage:[{stage:'creative',usage:{totalTokens:27}}]}}).catch(()=>{});
   });
   try {
@@ -33,6 +33,8 @@ export async function testDesignPipeline(page) {
     await page.getByLabel('Лимит обращений к ИИ за запуск').fill('6');
     await start.click();
     await page.getByText('Обращений к ИИ: 6 из 6. Учтено токенов: 27.').waitFor();
+    await page.getByText(/Данные о токенах получены для 1 из 6 обращений/).waitFor();
+    await page.getByText(/Восстановлен порядок секций по плану UX/).waitFor();
     await page.getByText(/Исправлены семантические роли элементов по исходному типу контента/).waitFor();
     assert.equal(await page.getByText(/Часть дополнительных эффектов недоступна/).count(),0);
     assert.match(await preview.getAttribute('srcdoc'),/ai-scene-fallback/);
