@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: 'status — сводка; check — полная проверка PR; merge — слияние'
+        description: 'status — сводка; check — проверка PR; merge — слияние; auto — очередь (execute)'
         type: choice
-        options: [status, check, merge]
+        options: [status, check, merge, auto]
         default: status
       pr:
         description: 'Номер PR (для check и merge)'
@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '7,22,37,52 * * * *'
 
 # Минимально необходимые права встроенного GITHUB_TOKEN. Отдельный токен не нужен.
 permissions:
@@ -50,12 +50,12 @@ jobs:
         with:
           node-version: 22
       - name: Номер PR
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.command != 'status'
+        if: github.event_name == 'workflow_dispatch' && (github.event.inputs.command == 'check' || github.event.inputs.command == 'merge')
         run: '[[ "$PR_NUMBER" =~ ^[0-9]+$ ]] || { echo "Укажите номер PR"; exit 1; }'
       - name: Права и настройки
         run: node scripts/merge-engine.mjs doctor
       - name: Автоматическое слияние
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.event.inputs.command == 'auto' && github.event.inputs.execute == 'true')
         run: node scripts/merge-engine/auto.mjs
       - name: Сводка
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.command == 'status'
