@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T10:45:38.447Z
+Время обновления: 2026-12-19T10:50:38.846Z
 Ветка: main
-Последний commit: a2eae37ffda10645887a633ee4414feb716d4170
-Дата коммита: 2026-12-19T14:45:19+04:00
-Сообщение: Round scene boxes with smooth normals and bound compact player mesh density (#480)
+Последний commit: 4b346793d8260dbb022cac3958fb05744cc93a41
+Дата коммита: 2026-12-19T14:50:23+04:00
+Сообщение: Parallelize the slow motion pass without reducing responsive coverage (#482)
 
 Последние коммиты:
+- 4b34679 · 2026-12-19 · Parallelize the slow motion pass without reducing responsive coverage (#482)
+- ded6d99 · 2026-12-19 · docs: refresh project handoff
+- b0c3840 · 2026-12-19 · Honor flat direction and shared light for automatic type and surface relief (#481)
+- 378df8f · 2026-12-19 · docs: refresh project handoff
 - a2eae37 · 2026-12-19 · Round scene boxes with smooth normals and bound compact player mesh density (#480)
 - ef6c36e · 2026-12-19 · Repair only failed UI sections within the existing call and token budget (#479)
 - 060d308 · 2026-12-19 · docs: refresh project handoff
 - 16d73b1 · 2026-12-19 · Guide original UI composition with keyed UX intent and content capacity (#478)
-- 99f9d09 · 2026-12-19 · Recover PWA editor navigation from unavailable shell storage and partial eviction (#477)
-- c1002d7 · 2026-12-19 · docs: refresh project handoff
-- cc02924 · 2026-12-19 · Cache npm downloads and use locked E2E dependencies (#475)
-- 4a1b28e · 2026-12-19 · Guard malformed AI SVG extrusion options (#474)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
