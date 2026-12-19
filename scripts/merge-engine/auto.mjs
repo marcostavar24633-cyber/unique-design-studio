@@ -35,6 +35,7 @@ async function main() {
     .filter(p => p.user?.login === owner
       && p.base?.ref === 'main'
       && p.base?.repo?.full_name === REPO
+      && p.head?.repo?.full_name === REPO
       && !p.draft
       && (p.labels || []).some(label => label.name === AUTO_MERGE_LABEL)
       && !(p.labels || []).some(label => label.name === HOLD_LABEL))
