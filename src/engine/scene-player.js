@@ -177,19 +177,29 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    fit.type='button';fit.style.cssText=toggle.style.cssText;fit.style.minHeight='44px';
    fit.textContent='Вписать в экран';
    let cameraFrame=null;
-   const cameraTarget=new T.Vector3();
+   const cameraTarget=camera.position.clone().set(0,0,0);
    function cancelCamera(){if(cameraFrame!==null)cancelAnimationFrame(cameraFrame);cameraFrame=null;}
    fit.onclick=()=>{
     cancelCamera();
     pause();
-    const bounds=new T.Box3().setFromObject(group);
-    if(bounds.isEmpty())return;
-    const sphere=bounds.getBoundingSphere(new T.Sphere());
+    group.updateMatrixWorld(true);
+    const min=cameraTarget.clone().set(Infinity,Infinity,Infinity),max=cameraTarget.clone().set(-Infinity,-Infinity,-Infinity);
+    const point=cameraTarget.clone();
+    for(const mesh of meshes){
+     mesh.geometry.computeBoundingBox();
+     const bounds=mesh.geometry.boundingBox;
+     if(!bounds||bounds.isEmpty())continue;
+     for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
+      point.set(x,y,z).applyMatrix4(mesh.matrixWorld);min.min(point);max.max(point);
+     }
+    }
+    if(!Number.isFinite(min.x)||!Number.isFinite(max.x))return;
+    const sphere={center:min.clone().add(max).multiplyScalar(.5),radius:min.distanceTo(max)*.5};
     const halfVertical=camera.fov*Math.PI/360;
     const halfHorizontal=Math.atan(Math.tan(halfVertical)*camera.aspect);
     const distance=Math.max(2,sphere.radius/Math.sin(Math.min(halfVertical,halfHorizontal)))*1.12;
     camera.far=Math.max(100,distance+sphere.radius*2);camera.updateProjectionMatrix();
-    const direction=new T.Vector3(...data.camera).normalize();
+    const direction=cameraTarget.clone().set(...data.camera).normalize();
     const destination=sphere.center.clone().addScaledVector(direction,distance);
     if(reduce.matches){camera.position.copy(destination);cameraTarget.copy(sphere.center);camera.lookAt(cameraTarget);render();return;}
     const origin=camera.position.clone(),targetOrigin=cameraTarget.clone();
