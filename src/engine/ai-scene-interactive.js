@@ -45,7 +45,11 @@ export function mountInteractiveScene(container,input,{THREE,OrbitControls,RoomE
  const finishDrag=event=>{if(!drag||event.pointerId!==drag.pointerId)return;const mesh=meshes[drag.index];onSceneChange({index:drag.index,position:[mesh.position.x,mesh.position.y,mesh.position.z]});drag=null;controls.enabled=true;};
  onPointerUp=event=>finishDrag(event);
  onPointerCancel=event=>finishDrag(event);
- const resize=()=>{if(disposed)return;const w=Math.max(1,container.clientWidth),h=Math.max(1,container.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setPixelRatio(scenePixelRatio(w,h,globalThis.devicePixelRatio,quality));renderer.setSize(w,h,false);pipeline?.resize(w,h,scenePixelRatio(w,h,globalThis.devicePixelRatio,quality));render();};
+ const resize=()=>{
+  if(disposed)return;
+  // Scale only the offscreen refraction buffer, leaving the canvas at its configured DPR.
+  renderer.transmissionResolutionScale=quality==='economy' ? .5 : quality==='balanced' ? .75 : 1;
+  const w=Math.max(1,container.clientWidth),h=Math.max(1,container.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setPixelRatio(scenePixelRatio(w,h,globalThis.devicePixelRatio,quality));renderer.setSize(w,h,false);pipeline?.resize(w,h,scenePixelRatio(w,h,globalThis.devicePixelRatio,quality));render();};
  controls.update();
  controls.addEventListener('change',render);
  renderer.domElement.addEventListener('webglcontextlost',onLost);renderer.domElement.addEventListener('pointerdown',onPointerDown);renderer.domElement.addEventListener('pointermove',onPointerMove);renderer.domElement.addEventListener('pointerup',onPointerUp);renderer.domElement.addEventListener('pointercancel',onPointerCancel);
