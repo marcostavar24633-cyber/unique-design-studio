@@ -220,6 +220,24 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    document.addEventListener('visibilitychange',visibility);
    reduce.addEventListener('change',pause);
    toggle.after(spin,reset,zoomIn,zoomOut);
+   // Handle two-finger zoom separately from single-pointer rotation.
+   let pinch=null;
+   const distance=touches=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
+   canvas.addEventListener('touchstart',e=>{
+    if(e.touches.length!==2){pinch=null;return;}
+    const span=distance(e.touches);
+    if(span<8)return;
+    pause();drag=null;
+    pinch={span,zoom};
+    if(e.cancelable)e.preventDefault();
+   },{passive:false});
+   canvas.addEventListener('touchmove',e=>{
+    if(!pinch||e.touches.length!==2)return;
+    if(e.cancelable)e.preventDefault();
+    setZoom(pinch.zoom*distance(e.touches)/pinch.span);
+   },{passive:false});
+   canvas.addEventListener('touchend',()=>{pinch=null;drag=null;});
+   canvas.addEventListener('touchcancel',()=>{pinch=null;drag=null;});
    let drag;
    canvas.onpointerdown=e=>{
     if(!e.isPrimary){drag=null;return;}
