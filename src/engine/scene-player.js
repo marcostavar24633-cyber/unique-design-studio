@@ -189,6 +189,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    }
    spin.onclick=()=>{
     if(cancelTurn){pause();return;}
+    stopObjects();
     if(reduce.matches){
      group.rotation.y+=Math.PI/4;
      render();
@@ -276,8 +277,8 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    canvas.onpointercancel=()=>{drag=null;};
    canvas.onlostpointercapture=()=>{drag=null;};
    canvas.onkeydown=e=>{
-    if(e.key==='Home'){e.preventDefault();resetView();return;}
-    if(e.key==='Escape'){pause();return;}
+    if(e.key==='Home'){e.preventDefault();stopObjects();resetView();return;}
+    if(e.key==='Escape'){pause();stopObjects();render();return;}
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
     e.preventDefault();
     pause();
