@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T16:29:04.738Z
+Время обновления: 2026-12-19T16:29:45.719Z
 Ветка: main
-Последний commit: de5682824195efbc000602d2278778331ecc4fda
-Дата коммита: 2026-12-19T20:28:46+04:00
-Сообщение: Offer a user-triggered, interruptible 360° scene turn with reduced-motion steps (#494)
+Последний commit: abfe756f05934d8262914a3f126178c434ad2dd3
+Дата коммита: 2026-12-19T20:29:30+04:00
+Сообщение: Apply validated flat intent to generated layouts without retrying or mutating drafts (#495)
 
 Последние коммиты:
+- abfe756 · 2026-12-19 · Apply validated flat intent to generated layouts without retrying or mutating drafts (#495)
+- 5c623bc · 2026-12-19 · docs: refresh project handoff
 - de56828 · 2026-12-19 · Offer a user-triggered, interruptible 360° scene turn with reduced-motion steps (#494)
 - bbfe1fb · 2026-12-19 · docs: refresh project handoff
 - feff0f1 · 2026-12-19 · Scope typography refinement to affected sections and preserve geometry and lighting (#493)
 - c60561d · 2026-12-19 · docs: refresh project handoff
 - bb20fb7 · 2026-12-19 · Reconcile AI First recovery, visual QA, PWA and CI evidence through #491 (#492)
 - 6ce794c · 2026-12-19 · docs: refresh project handoff
-- 15599e1 · 2026-12-19 · Start long browser suites first and report per-suite CI durations (#491)
-- 99d5a5a · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
