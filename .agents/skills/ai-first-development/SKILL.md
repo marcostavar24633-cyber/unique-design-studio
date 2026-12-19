@@ -18,3 +18,7 @@ Read AGENTS.md, AI_MASTER_ROADMAP.md and DEVELOPMENT_STATE.md. Reconcile state w
 10. Improve this skill through reviewed PRs when recurring failures reveal a process gap; never weaken safeguards.
 
 Read ANTI_DEADLOCK.md for blocked work, AI_FIRST.md for generation, QUALITY_GATES.md for acceptance, CI_OPTIMIZATION.md for CI, DESIGN_EVOLUTION.md for visuals, HANDOVER.md for session continuity, SKILL_CHANGELOG.md for instruction history. No repeated plan-only reports; if no authorized route remains, report the concrete blocker and stop.
+
+## Mandatory CI overlap
+
+Do not end a development turn merely because CI is running when an authorized independent task is feasible. Start a related functional batch on a separate branch, then revisit completed checks at the next batch boundary. Follow CI_OPTIMIZATION.md for queue management and resumption. If no independent work is feasible, record the concrete reason.
