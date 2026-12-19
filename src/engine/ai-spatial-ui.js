@@ -1,6 +1,7 @@
 // Bounded procedural spatial styling for semantic HTML. No provider CSS, markup,
 // scripts, external assets or animation code enter this contract.
 import {validateSpatialContour,spatialContourImage} from './ai-spatial-contour.js';
+import {contrast,mix,normalizeHex} from './color.js';
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
 
 export function validateSpatialStyle(input,role){
@@ -34,6 +35,30 @@ export function validateSpatialStyle(input,role){
 
 const px=value=>(Math.round(value*100)/100||0)+'px';
 
+// Keep every opaque side layer readable next to the original glyph. Unlike
+// translucent black layers, these cannot accumulate into a dark halo.
+function textRelief(palette,s,x,y,depth){
+ const background=normalizeHex(palette?.background??'#ffffff');
+ const foreground=normalizeHex(palette?.foreground??'#111111');
+ if(!background||!foreground||contrast(background,foreground)<4.5)return 'none';
+ const shade=(target,strength)=>{
+  for(let i=8;i>0;i--){
+   const color=mix(background,target,strength*i/8);
+   if(contrast(color,foreground)>=4.5)return color;
+  }
+  return background;
+ };
+ // Bound total travel relative to the rendered font, including fluid sizes.
+ const offset=(v,i)=>'calc('+Math.round(v*i*100)/100+' * min(1px, '+(.11/depth).toFixed(4)+'em))';
+ const layers=[];
+ if(s.gloss)layers.push(px(-x)+' '+px(-y)+' 0 '+shade('#ffffff',s.gloss*.005));
+ for(let i=1;i<=depth;i++){
+  const side=shade(foreground,.16+.24*i/depth);
+  layers.push(offset(x,i)+' '+offset(y,i)+' 0 '+side);
+ }
+ return layers.join(',');
+}
+
 // Output only fixed CSS identifiers and arithmetic on validated numbers.
 export function spatialStyleAttributes(style,role,palette){
  const s=validateSpatialStyle(style,role);
@@ -50,11 +75,8 @@ export function spatialStyleAttributes(style,role,palette){
   '--sp-gloss:'+(s.gloss/100),
  ];
  if(s.type==='extrusion'){
-  const layers=depth=>[
-   px(-x)+' '+px(-y)+' 0 rgba(255,255,255,'+(.10+s.gloss*.003).toFixed(2)+')',
-   ...Array.from({length:depth},(_,i)=>px(x*(i+1))+' '+px(y*(i+1))+' 0 rgba(0,0,0,.23)')
-  ].join(',');
-  variables.push('--sp-text-shadow:'+layers(s.depth),'--sp-text-shadow-mobile:'+layers(Math.max(1,Math.ceil(s.depth/2))));
+  variables.push('--sp-text-shadow:'+textRelief(palette,s,x,y,s.depth),
+   '--sp-text-shadow-mobile:'+textRelief(palette,s,x,y,Math.ceil(s.depth/2)));
  }else{
   variables.push('--sp-radius:'+px(s.radius));
   if(s.contour){
@@ -128,6 +150,10 @@ export const spatialUiCss=`
   box-shadow:none!important;background-image:none!important;transform:none!important;border-color:currentColor!important
  }
  .ai-element[data-ai-spatial-role="action"]>a{text-decoration:underline}
+}
+.ai-element[data-ai-spatial-ui="extrusion"]>:is(h1,h2,p)::selection{text-shadow:none}
+@media print{
+ .ai-element[data-ai-spatial-ui="extrusion"]>:is(h1,h2,p){text-shadow:none!important}
 }
 @media(max-width:700px){
  .ai-composition{--sp-scale:.5}
