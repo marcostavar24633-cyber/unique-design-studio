@@ -10,7 +10,7 @@ const esbuild=require('esbuild');
 const three=dirname(dirname(require.resolve('three')));
 if(esbuild.version!=='0.25.12'||JSON.parse(readFileSync(resolve(three,'package.json'))).version!=='0.180.0')throw Error('Check pinned versions');
 const entry=`
-export {AmbientLight,OrthographicCamera,MeshStandardMaterial,DoubleSide,ACESFilmicToneMapping,Color,DirectionalLight,Group,HemisphereLight,Mesh,MeshPhysicalMaterial,
+export {Texture,PlaneGeometry,SRGBColorSpace,AmbientLight,OrthographicCamera,MeshStandardMaterial,DoubleSide,ACESFilmicToneMapping,Color,DirectionalLight,Group,HemisphereLight,Mesh,MeshPhysicalMaterial,
  PerspectiveCamera,Raycaster,Scene,Vector2,WebGLRenderer,BoxGeometry,BufferGeometry,ConeGeometry,
  CylinderGeometry,ExtrudeGeometry,Float32BufferAttribute,OctahedronGeometry,PCFSoftShadowMap,
  PMREMGenerator,Path,Shape,SphereGeometry,TorusGeometry,TorusKnotGeometry} from 'three';

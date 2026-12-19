@@ -54,7 +54,7 @@ const depth=await generateAiPreview(project,{request:async()=>({sections:[{
 }]})});
 assert.equal(depth.source,'ai');
 const classic=generate(examples.find(e=>e.id==='hair')).html;
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader']});
 try{
  for(const width of [1280,390,320]){
   const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'no-preference',isMobile:width<700,hasTouch:width<700});
@@ -125,6 +125,24 @@ try{
    const css=await page.locator(selector).first().evaluate(el=>getComputedStyle(el).boxShadow);
    assert.notEqual(css,'none',selector+' needs default depth');
   }
+  await page.close();
+ }
+ // Verify the ordinary export, independently of the AI preview and its player toggle.
+ for(const width of [390,1280]){
+  const page=await browser.newPage({offline:true,viewport:{width,height:820},reducedMotion:'reduce'});
+  const gallery=await page.evaluate(()=>['#ac372e','#228863','#464688','#c3832a'].map((color,i)=>{
+   const c=document.createElement('canvas'),ctx=c.getContext('2d');
+   ctx.fillStyle=color;ctx.fillRect(0,0,c.width,c.height);
+   return {src:c.toDataURL(),alt:'Frame '+i};
+  }));
+  const {html}=generate({architecture:'immersive',brand:'Studio',niche:'Фотограф',title:'Живые кадры',gallery});
+  await page.setContent(html);
+  const scene=page.locator('.photo-view canvas');
+  await scene.waitFor({timeout:15000});
+  const first=await scene.screenshot();
+  await page.locator('.photo-view').press('ArrowRight');
+  assert.ok(!first.equals(await scene.screenshot()));
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.close();
  }
  console.log('Spatial UI: AI design pipeline, desktop/mobile layout, semantic link, reduced motion and forced colors.');
