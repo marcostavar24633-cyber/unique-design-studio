@@ -2,7 +2,28 @@
 
 2026-12-19 UTC. Recheck live heads at resume. All PRs target main in marcostavar24633-cyber/unique-design-studio.
 
-## Baseline
+## AI First integration checkpoint · 20:40 UTC
+
+Main ad7f9e9 includes #522 (e6c9b70), #521 (ffbacfc) and #520 (ad7f9e9). Merge Engine dispatch 50536343767 merged #520. Its CI 50536467837 passed. Pages still served e8e5082 at the checkpoint. Check direct CI dispatch 50536908982, the subsequent Pages checkout, deploy and release.json before reporting publication. The last observed scheduled event was 50520003429 at 17:53 UTC, before #522 merged at 20:08. No confirmed quarter-hour cadence yet.
+
+| Open PR | Head | CI run | Scope |
+| --- | --- | --- | --- |
+| #510 | 09a61dd | 50536235951 | Camera fit, zoom, pinch and reset |
+| #516 | e4cdd92 | 50527587352 | Lighting profiles |
+| #517 | 0e745bc | 50527820298 | Object motion |
+| #518 | 48344cd | 50531270939 | Visual selection |
+| #519 | b9a8d43 | 50531488913 | UX decisions |
+| #523 | f45b7ca | 50536338731 | Project replacement and unload guards |
+| #524 | 979fb08 | 50537026740 | SVG subject, element motion and responsive scene slots |
+| #525 | 7c6ac61 | 50536551953 | Structural analysis and mobile corrections |
+| #526 | 0c0701c | 50536621836 | Variant context and grid similarity |
+| #527 | b3d70b5 | 50536903125 | Screenshot critique and composition regression guard |
+
+Disposable integration of all heads above on ad7f9e9 passed build and 993 tests, 5 skipped, 0 failed. This includes local conflict resolutions for the shared scene prompt and player. After the first of #510, #516 and #517 lands, reconcile the other branches against actual main. Preserve lighting and motion constraints alongside camera framing, cancel camera and object motion on reset, keep the reduced-motion listener and all controls. The integration commit is local only. #524 and #518 merge cleanly in a fresh merge-tree check.
+
+Chromium on Linux, 390/768/1280 × 800, reduced motion on/off. Element animation off under reduce, no horizontal overflow, interactive scene below mobile text and beside desktop text. With both stores unavailable, cancelling new project retained the brand and reload raised beforeunload. Direct file navigation was restricted locally. Offline exported HTML passed in memory at 390 and 1000 px. #510 passed GitHub E2E. No live model spend or provider latency measurements.
+
+## Earlier baseline
 
 - #471 spatial guard merged d0e7af26. #476 docs/ai-first-development-skill ddfc7ca merged 4c26067. GitHub accepted the merge before the E2E job ended. The PR run 50476925269 subsequently passed (E2E 3m48s).
 - #474 SVG guard merged 4a1b28e and #475 locked npm CI merged cc02924. Both PRs passed. Superseded main runs for #476 and #474 were cancelled. Combined main CI 50477203560 passed in 5m01s with 18/18 E2E suites, npm ci 927ms and restored Chromium cache. No equivalent cold/warm npm speed comparison.
