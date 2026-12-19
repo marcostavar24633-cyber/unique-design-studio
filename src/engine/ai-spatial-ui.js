@@ -10,11 +10,15 @@ export function validateSpatialStyle(input,role){
  const {type,depth}=input;
  if(!['surface','extrusion'].includes(type)||!integer(depth,1,12))return null;
  if(type==='extrusion'&&!['heading','metric'].includes(role))return null;
- const fields=type==='extrusion'?['type','depth','lightAngle','gloss']:
+ const fields=type==='extrusion'?['type','depth','lightAngle','gloss','finish']:
   ['type','depth','lightAngle','gloss','radius','contour',...(role==='action'?['tiltX','tiltY']:[])];
  if(Object.keys(input).some(key=>!fields.includes(key)))return null;
  const out={type,depth,lightAngle:135,gloss:35};
  const limits=[['lightAngle',0,359],['gloss',0,100]];
+ if(type==='extrusion'&&Object.hasOwn(input,'finish')){
+  if(!['raised','engraved','satin'].includes(input.finish))return null;
+  out.finish=input.finish;
+ }
  if(type==='surface'){
   out.radius=12;limits.push(['radius',0,32]);
   if(Object.hasOwn(input,'contour')){
@@ -51,9 +55,10 @@ function textRelief(palette,s,x,y,depth){
  // Bound total travel relative to the rendered font, including fluid sizes.
  const offset=(v,i)=>'calc('+Math.round(v*i*100)/100+' * min(1px, '+(.11/depth).toFixed(4)+'em))';
  const layers=[];
- if(s.gloss)layers.push(px(-x)+' '+px(-y)+' 0 '+shade('#ffffff',s.gloss*.005));
+ if(s.finish==='engraved'){x=-x;y=-y;}
+ if(s.gloss)layers.push(px(-x)+' '+px(-y)+' 0 '+shade('#ffffff',s.gloss*(s.finish==='satin'?.0025:.005)));
  for(let i=1;i<=depth;i++){
-  const side=shade(foreground,.16+.24*i/depth);
+  const side=shade(foreground,s.finish==='satin'?.12+.14*i/depth:.16+.24*i/depth);
   layers.push(offset(x,i)+' '+offset(y,i)+' 0 '+side);
  }
  return layers.join(',');
