@@ -58,3 +58,42 @@ test('queued emergency backup retains the newest timestamp even if an older call
     delete globalThis.indexedDB;
   }
 });
+
+test('invalid backups cannot poison the queue or supersede valid work', async () => {
+  for (const savedAt of [Infinity, NaN, Number.MAX_SAFE_INTEGER + 1, -1, 0, '123']) {
+    await assert.rejects(scheduleEmergencyBackup({raw: {}}, savedAt), /Недопустимая/);
+  }
+  for (const raw of [null, [], 1]) {
+    await assert.rejects(scheduleEmergencyBackup({raw}, 1), /Недопустимая/);
+  }
+});
+
+test('continuous changes keep the first backup deadline', async t => {
+  const deadlines = [];
+  const timer = t.mock.method(globalThis, 'setTimeout', (callback, delay) => {
+    deadlines.push({ callback, delay });
+    return deadlines.length;
+  });
+  const queued = Array.from({length: 10}, (_, i) =>
+    scheduleEmergencyBackup({raw: {brand: 'draft ' + i}}, i + 1));
+  timer.mock.restore();
+  assert.equal(deadlines.length, 1);
+  assert.equal(deadlines[0].delay, 350);
+  deadlines[0].callback();
+  await Promise.all(queued.map(promise => assert.rejects(promise, /IndexedDB недоступен/)));
+});
+
+test('blocked IndexedDB open closes the late connection after rejection', async () => {
+  let request;
+  let closed = false;
+  globalThis.indexedDB = {open() { return request = {result: {close() { closed = true; }}}; }};
+  try {
+    const loading = loadEmergencyBackup();
+    request.onblocked();
+    await assert.rejects(loading, /заблокировано/);
+    request.onsuccess();
+    assert.equal(closed, true);
+  } finally {
+    delete globalThis.indexedDB;
+  }
+});

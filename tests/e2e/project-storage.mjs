@@ -120,6 +120,31 @@ try {
   await reopened.goto(base + '/studio/index.html', { waitUntil: 'networkidle' });
   check(await reopened.locator('#form [data-path="brand"]').inputValue() === 'LAST EDIT',
     'в новой вкладке не восстановлена последняя подтверждённая правка из IndexedDB');
+  // Corruption must neither restore an invalid project nor fence off future writes.
+  await reopened.evaluate(async () => {
+    const { loadEmergencyBackup, scheduleEmergencyBackup, flushPending } = await import('/studio/project-storage.js');
+    const { state, savedAt } = await loadEmergencyBackup();
+    await new Promise((resolve, reject) => {
+      const open = indexedDB.open('uds-emergency-project-backup', 1);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction('state', 'readwrite');
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+        tx.objectStore('state').put({ id: 'latest', savedAt: savedAt + 60000, state: {raw: []} });
+        db.close();
+      };
+    });
+    if (await loadEmergencyBackup()) throw Error('Повреждённая копия принята');
+    state.raw.brand = 'RECOVERED';
+    const write = scheduleEmergencyBackup(state, savedAt + 1);
+    flushPending();
+    await write;
+  });
+  await reopened.reload({ waitUntil: 'networkidle' });
+  check(await reopened.locator('#form [data-path="brand"]').inputValue() === 'RECOVERED',
+    'повреждённая копия помешала следующему сохранению');
   check(errors.length === 0, 'ошибки JavaScript: ' + errors.join('; '));
   await context.close();
 } finally {
