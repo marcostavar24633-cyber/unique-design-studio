@@ -1,5 +1,6 @@
 name: CI
 on:
+  workflow_dispatch:
   # Проверки PR выполняются через pull_request; push нужен только после слияния в main.
   push:
     branches: [main]
