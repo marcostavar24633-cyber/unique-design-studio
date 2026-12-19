@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T11:12:46.550Z
+Время обновления: 2026-12-19T11:13:28.464Z
 Ветка: main
-Последний commit: c6d75da5dca68905e7e4a9b847acb7483f50a324
-Дата коммита: 2026-12-19T15:12:29+04:00
-Сообщение: Restore UX order locally, constrain replacement keys and report per-call token ceilings (#486)
+Последний commit: a7e1033eb49b5e0d50d4a2463c34894087399527
+Дата коммита: 2026-12-19T15:13:13+04:00
+Сообщение: Repair mobile leading locally and reject usability regressions in visual refinement (#487)
 
 Последние коммиты:
+- a7e1033 · 2026-12-19 · Repair mobile leading locally and reject usability regressions in visual refinement (#487)
+- 34e1161 · 2026-12-19 · docs: refresh project handoff
 - c6d75da · 2026-12-19 · Restore UX order locally, constrain replacement keys and report per-call token ceilings (#486)
 - 2c89f1e · 2026-12-19 · docs: refresh project handoff
 - 1448602 · 2026-12-19 · Update AI First state and require explicit CI and release evidence (#485)
 - 7e373e0 · 2026-12-19 · docs: refresh project handoff
 - 730f9ef · 2026-12-19 · Verify Worker metering for a batch of omitted sections and exhausted call budget (#484)
 - 861c03e · 2026-12-19 · docs: refresh project handoff
-- 489709a · 2026-12-19 · Scale glass transmission buffers by scene quality and compact playback (#483)
-- 7469dc9 · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
