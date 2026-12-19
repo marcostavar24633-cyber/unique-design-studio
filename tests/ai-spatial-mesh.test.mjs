@@ -86,3 +86,12 @@ test('exported mesh project integrates with existing HTML and interactive scene 
   }else assert.match(enriched.html,/ai-scene-fallback/);
  }
 });
+
+ test('malformed export options fail safely without throwing',()=>{
+ for(const options of [null,false,42,'invalid',[]]){
+  assert.equal(spatialMeshScene(style,options),null);
+  assert.equal(exportSpatialMeshProject(style,options),null);
+ }
+ assert.ok(spatialMeshScene(style));
+ assert.ok(spatialMeshScene(style,{}));
+});
