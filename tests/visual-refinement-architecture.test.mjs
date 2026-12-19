@@ -11,7 +11,7 @@ test('visual refinement rejects renamed planned sections before screenshot revie
  motionAudit:async()=>({method:'computed-style',reducedMotionViolations:[]}),
  capture:async()=>{captures++;return {desktop:png,mobile:png}},
  visionRequest:async()=>({scores:{originality:10,composition:10,business:10,typography:5,color:5,imagery:5,mobile:5,ux:3,motion:0},issues:[{severity:'medium',message:'Improve hierarchy'}]}),
- request:async()=>{requests++;return {sections:[{id:'changed',purpose:'Offer',elements}]}}
+ request:async(prompt)=>{requests++;if(requests===2)assert.match(typeof prompt==='string'?prompt:JSON.stringify(prompt),/different targeted change/);return {sections:[{id:'changed',purpose:'Offer',elements}]}}
  });
  assert.equal(requests,2);
  assert.equal(captures,1);
