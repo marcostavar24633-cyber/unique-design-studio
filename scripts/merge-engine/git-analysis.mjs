@@ -95,8 +95,8 @@ export const behindAhead = (cwd, baseRef, headRef) => {
   return { behind, ahead };
 };
 
-/** Запускает npm test и npm run build на результате слияния во временной копии. */
-export function testMergedTree(cwd, tree, { commands = [['npm', ['test']], ['npm', ['run', 'build']]], timeoutMs = 10 * 60 * 1000 } = {}) {
+/** Устанавливает зависимости через npm ci и запускает npm test и npm run build на результате слияния во временной копии. */
+export function testMergedTree(cwd, tree, { commands = [['npm', ['ci']], ['npm', ['test']], ['npm', ['run', 'build']]], timeoutMs = 10 * 60 * 1000 } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'merge-engine-'));
   try {
     // Отдельный индекс: рабочая копия и подготовленные изменения пользователя не затрагиваются.
@@ -107,6 +107,7 @@ export function testMergedTree(cwd, tree, { commands = [['npm', ['test']], ['npm
       const opts = { cwd: dir, encoding: 'utf8', timeout: timeoutMs, env: { ...process.env, CI: '1' } };
       const r = process.platform === 'win32' ? spawnSync([cmd, ...args].join(' '), { ...opts, shell: true }) : spawnSync(cmd, args, opts);
       results.push({ command: [cmd, ...args].join(' '), ok: r.status === 0, tail: `${r.stdout || ''}${r.stderr || ''}`.trim().split('\n').slice(-15).join('\n') });
+      if(r.status!==0)break;
     }
     return results;
   } finally {
@@ -133,8 +134,8 @@ export function analyzePr(cwd, number, { runTests = true, base = 'main', remote 
   if (runTests && !merged.conflicts.length) {
     const results = testMergedTree(cwd, merged.tree);
     out.testLog = results;
-    out.testsPassed = results[0]?.ok ?? null;
-    out.buildPassed = results[1]?.ok ?? null;
+    out.testsPassed = results.find(r=>r.command==='npm test')?.ok ?? null;
+    out.buildPassed = results.find(r=>r.command==='npm run build')?.ok ?? null;
   }
   return out;
 }
