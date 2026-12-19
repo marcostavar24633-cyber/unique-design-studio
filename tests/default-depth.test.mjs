@@ -50,3 +50,15 @@ test('individual surfaces survive completion and keep lighting from the section'
  assert.equal(elements[3].style.spatial.lightAngle,210);
  assert.equal(completeDepth(result),result);
 });
+
+test('automatic depth respects flat art direction and the page light including zero degrees',()=>{
+ const draft=structuredClone(composition);
+ draft.lighting={angle:0};
+ const flat={composition:draft,direction:{spatialIntent:{mode:'flat',rationale:'Dense editorial copy'}}};
+ assert.equal(completeDepth(flat,'cinematic'),flat);
+ const relief=completeDepth({composition:draft},'cinematic');
+ const section=relief.composition.sections[0];
+ assert.equal(section.style.spatial.lightAngle,0);
+ for(const index of [0,2,3])assert.equal(section.elements[index].style.spatial.lightAngle,0);
+ assert.equal(draft.sections[0].style,undefined);
+});
