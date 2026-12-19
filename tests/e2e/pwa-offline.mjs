@@ -265,6 +265,22 @@ try{
  assert.equal(await reopened.locator('meta[name="test-new-shell"]').count(),1,'new shell is served after activation');
  await reopened.waitForFunction(()=>document.querySelector('#form [data-path="brand"]')?.value==='OFFLINE E2E');
  assert.equal(await reopened.locator('#dashboard').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(13, 20, 22)');
+ // Simulate partial eviction while offline. Recover the exact editor URL
+ // on retry rather than redirecting to the dashboard.
+ await reopened.evaluate(async () => {
+   const prefix = 'uds-shell-'+encodeURIComponent(location.origin+'/studio/')+':';
+   const key = (await caches.keys()).find(name=>name.startsWith(prefix));
+   if (!await (await caches.open(key)).delete('./vector.html')) throw Error('missing vector shell');
+ });
+ originUnavailable=true;
+ await context.setOffline(true);
+ await reopened.goto(base+'/studio/vector.html');
+ await reopened.getByRole('heading',{name:'Не удалось открыть студию'}).waitFor();
+ originUnavailable=false;
+ await context.setOffline(false);
+ await reopened.getByRole('link',{name:'Повторить'}).click();
+ await reopened.locator('#brief').waitFor();
+ assert.equal(reopened.url(),base+'/studio/vector.html');
  await context.close();
  const apple = await browser.newContext({userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',isMobile:true,hasTouch:true});
  const applePage = await apple.newPage();
