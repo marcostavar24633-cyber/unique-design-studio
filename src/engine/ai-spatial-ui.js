@@ -37,7 +37,7 @@ const px=value=>(Math.round(value*100)/100||0)+'px';
 
 // Keep every opaque side layer readable next to the original glyph. Unlike
 // translucent black layers, these cannot accumulate into a dark halo.
-function textRelief(palette,s,x,y,depth){
+function textRelief(palette,s,x,y,depth,travel=.11){
  const background=normalizeHex(palette?.background??'#ffffff');
  const foreground=normalizeHex(palette?.foreground??'#111111');
  if(!background||!foreground||contrast(background,foreground)<4.5)return 'none';
@@ -49,7 +49,7 @@ function textRelief(palette,s,x,y,depth){
   return background;
  };
  // Bound total travel relative to the rendered font, including fluid sizes.
- const offset=(v,i)=>'calc('+Math.round(v*i*100)/100+' * min(1px, '+(.11/depth).toFixed(4)+'em))';
+ const offset=(v,i)=>'calc('+Math.round(v*i*100)/100+' * min(1px, '+(travel/depth).toFixed(4)+'em))';
  const layers=[];
  if(s.gloss)layers.push(px(-x)+' '+px(-y)+' 0 '+shade('#ffffff',s.gloss*.005));
  for(let i=1;i<=depth;i++){
@@ -76,7 +76,7 @@ export function spatialStyleAttributes(style,role,palette){
  ];
  if(s.type==='extrusion'){
   variables.push('--sp-text-shadow:'+textRelief(palette,s,x,y,s.depth),
-   '--sp-text-shadow-mobile:'+textRelief(palette,s,x,y,Math.ceil(s.depth/2)));
+   '--sp-text-shadow-mobile:'+textRelief(palette,s,x,y,Math.ceil(s.depth/2),.065));
  }else{
   variables.push('--sp-radius:'+px(s.radius));
   if(s.contour){
