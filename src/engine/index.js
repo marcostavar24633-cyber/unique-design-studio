@@ -114,7 +114,7 @@ export async function generateAiPreview(input, options = {}) {
     try{
       const payload=await send('ai-design-pipeline',{
         svg:options.svg===true,motion:options.motion===true,scene:options.scene===true,
-        compare:options.compare===true,refine:options.refine===true
+        compare:options.compare===true,...(options.compare===true?{variantCount:2}:{}),refine:options.refine===true
       });
       const design=payload.design;
       if(design?.source!=='ai'){failureStage='client-validation';throw new Error('AI pipeline unavailable');}
