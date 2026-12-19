@@ -29,6 +29,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
       # Проверяем оба независимых Worker-конфига без публикации и без Cloudflare-секретов.
       - run: npx --yes wrangler@4 deploy --dry-run --config worker/wrangler.jsonc
       - run: npx --yes wrangler@4 deploy --dry-run --config worker/wrangler.toml
@@ -42,7 +44,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm install --no-save playwright
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
       - uses: actions/cache@v6
         with:
           path: node_modules/.cache/pw-browsers
