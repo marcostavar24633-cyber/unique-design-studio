@@ -35,3 +35,16 @@ test('font-relative travel and layer count respond to mobile, gloss, light and p
  assert.match(spatialUiCss,/@media print[^}]+text-shadow:none/);
  assert.match(spatialUiCss,/::selection\{text-shadow:none/);
 });
+
+test('optional relief finishes preserve contrast and reject unknown profiles',()=>{
+ for(const [bg,fg] of [['#fff','#111'],['#182158','#fafaff']]){
+  const raised=shadows(bg,fg,{finish:'raised'});
+  assert.deepEqual(raised,shadows(bg,fg));
+  for(const finish of ['engraved','satin']){
+   const result=shadows(bg,fg,{finish});
+   assert.notDeepEqual(result,raised);
+   for(const stack of result)assert.ok(stack.match(/#[a-f0-9]{6}/g).every(c=>contrast(c,fg)>=4.5));
+  }
+ }
+ assert.deepEqual(shadows('#fff','#111',{finish:'unknown'}),[]);
+});
