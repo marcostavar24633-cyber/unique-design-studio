@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T11:15:55.632Z
+Время обновления: 2026-12-19T11:16:36.277Z
 Ветка: main
-Последний commit: 32f3e4c389d369909c5b6c338f3c26de96a2b122
-Дата коммита: 2026-12-19T15:15:25+04:00
-Сообщение: Count every design dispatch and identify incomplete provider token reports (#490)
+Последний commit: 15599e15f680910b5c1d906cc02efa6f31ac2950
+Дата коммита: 2026-12-19T15:16:20+04:00
+Сообщение: Start long browser suites first and report per-suite CI durations (#491)
 
 Последние коммиты:
+- 15599e1 · 2026-12-19 · Start long browser suites first and report per-suite CI durations (#491)
+- 99d5a5a · 2026-12-19 · docs: refresh project handoff
 - 32f3e4c · 2026-12-19 · Count every design dispatch and identify incomplete provider token reports (#490)
 - b7f1e82 · 2026-12-19 · docs: refresh project handoff
 - 3151bcc · 2026-12-19 · Bound emergency save delays and recover from invalid IndexedDB snapshots (#489)
 - c0861bb · 2026-12-19 · docs: refresh project handoff
 - 96de1d5 · 2026-12-19 · Scale directional type relief to font size and preserve palette contrast (#488)
 - b04c6e8 · 2026-12-19 · docs: refresh project handoff
-- a7e1033 · 2026-12-19 · Repair mobile leading locally and reject usability regressions in visual refinement (#487)
-- 34e1161 · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
