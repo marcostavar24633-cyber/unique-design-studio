@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T10:54:38.257Z
+Время обновления: 2026-12-19T11:12:46.550Z
 Ветка: main
-Последний commit: 144860267e673f49e556373c159d6ae254c360b7
-Дата коммита: 2026-12-19T14:54:19+04:00
-Сообщение: Update AI First state and require explicit CI and release evidence (#485)
+Последний commit: c6d75da5dca68905e7e4a9b847acb7483f50a324
+Дата коммита: 2026-12-19T15:12:29+04:00
+Сообщение: Restore UX order locally, constrain replacement keys and report per-call token ceilings (#486)
 
 Последние коммиты:
+- c6d75da · 2026-12-19 · Restore UX order locally, constrain replacement keys and report per-call token ceilings (#486)
+- 2c89f1e · 2026-12-19 · docs: refresh project handoff
 - 1448602 · 2026-12-19 · Update AI First state and require explicit CI and release evidence (#485)
 - 7e373e0 · 2026-12-19 · docs: refresh project handoff
 - 730f9ef · 2026-12-19 · Verify Worker metering for a batch of omitted sections and exhausted call budget (#484)
 - 861c03e · 2026-12-19 · docs: refresh project handoff
 - 489709a · 2026-12-19 · Scale glass transmission buffers by scene quality and compact playback (#483)
 - 7469dc9 · 2026-12-19 · docs: refresh project handoff
-- 4b34679 · 2026-12-19 · Parallelize the slow motion pass without reducing responsive coverage (#482)
-- ded6d99 · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
