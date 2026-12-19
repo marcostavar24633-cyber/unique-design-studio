@@ -72,3 +72,10 @@ test('utility-only composition does not spend an AI scene request',async()=>{
  assert.equal(result.assets.spatial.reason,'no-suitable-section');
  assert.deepEqual(result.warnings,['spatial unavailable']);
 });
+test('one asset request each receives the actual subject and bounded element targets',async()=>{
+ const prompts=[];
+ await generateEnrichedDesign(brief,{request:async(prompt,{stage})=>{prompts.push([stage,prompt]);return responses[stage];}});
+ assert.equal(prompts.filter(([s])=>s==='svg').length,1);
+ assert.match(Object.fromEntries(prompts).svg,/"subject":\["Offer"\]/);
+ assert.match(Object.fromEntries(prompts).motion,/"index":0,"role":"heading"/);
+});

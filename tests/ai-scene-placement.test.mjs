@@ -97,3 +97,14 @@ test('non-AI sources share the same semantic placement and preserve original ass
   assert.equal(JSON.stringify(spatial),before);
  }
 });
+test('custom grids reserve the entire height of spanning items',()=>{
+ const grid={sections:[section('product','Product',[
+  {...el('heading','title',1,4,1,1),style:{rowSpan:2}},el('text','detail',5,4,2,2)
+ ])]};
+ grid.sections[0].style={columns:8};
+ assert.deepEqual(planScenePlacement(grid),{status:'section',sectionId:'product',row:1,column:5,span:4,mobileOrder:3});
+ grid.sections[0].elements[0].span=5;
+ grid.sections[0].elements.pop();
+ assert.equal(planScenePlacement(grid).row,3);
+ assert.equal(planScenePlacement(grid).span,8);
+});
