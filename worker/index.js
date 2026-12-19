@@ -400,7 +400,7 @@ export default {
           svg:input.svg === true, motion:input.motion === true, scene:input.scene === true,
           variants:input.compare === true ? 10 : 1, refine:input.refine === true, signal,
           request: async (prompt, { stage, maxTokens }) => {
-            const { result } = await call(prompt, stage, 0.5, maxTokens);
+            const { result } = await call(prompt, stage, stage==='refine' ? 0.2 : 0.5, maxTokens);
             return extractJson(modelOutput(result));
           },
         });
