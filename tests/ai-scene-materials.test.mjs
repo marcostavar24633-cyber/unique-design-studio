@@ -25,3 +25,12 @@ test('new physical presets are valid and nested values are independent',()=>{
  assert.equal(sceneMaterialPreset('polishedMetal').metalness,1);
  assert.ok(sceneMaterialPreset('frostedGlass').roughness>sceneMaterialPreset('glass').roughness);
 });
+
+import {validateScene} from '../src/engine/ai-scene.js';
+test('scene preserves explicit physical overrides and rejects invalid ones',()=>{
+ const object={geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#ffffff',materialPreset:'glass'};
+ const scene=physical=>validateScene({background:'#ffffff',camera:[0,0,5],objects:[{...object,...(physical===undefined?{}:{physical})}]});
+ const defaults=scene();assert.equal(defaults.valid,true);assert.deepEqual(defaults.scene.objects[0].physical,sceneMaterialPreset('glass').physical);
+ const custom=scene({transmission:.4,ior:1.3});assert.equal(custom.valid,true);assert.deepEqual(custom.scene.objects[0].physical,{transmission:.4,ior:1.3});
+ assert.equal(scene({transmission:2}).valid,false);
+});
