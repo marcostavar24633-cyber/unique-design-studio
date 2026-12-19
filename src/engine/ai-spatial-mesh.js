@@ -5,7 +5,9 @@ import {luminance} from './color.js';
 
 // Convert the validated 2D silhouette to the existing native 3D extrusion
 // contract. The intrinsic aspect ratio is explicit, never inferred from CSS.
-export function spatialMeshScene(style,{role='section',color='#ffffff',aspect=1}={}){
+export function spatialMeshScene(style,options={}){
+ if(!options||typeof options!=='object'||Array.isArray(options))return null;
+ const {role='section',color='#ffffff',aspect=1}=options;
  const s=validateSpatialStyle(style,role);
  if(s?.type!=='surface'||!s.contour||typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)||
   typeof aspect!=='number'||!Number.isFinite(aspect)||aspect<.25||aspect>4)return null;
