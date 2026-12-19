@@ -415,7 +415,7 @@ export default {
           const {result, provider, model} = await call(prompt, 'ui', attempt ? 0.3 : 0.65);
           let parsed;
           try { parsed = extractJson(modelOutput(result)); } catch { feedback = 'Return valid JSON.'; continue; }
-          const checked = await generateAiComposition(brief, { request: async () => parsed });
+          const checked = await generateAiComposition(brief, { request: async () => parsed, honorFlat:true });
           if (checked.source !== 'ai') { feedback = checked.fallbackReason.slice(0, 1000); continue; }
           return reply({composition:checked.composition, spatialUi:checked.spatialUi, provider, model, attempts:attempt + 1},200);
         }
