@@ -2,25 +2,30 @@
 
 2026-12-19 UTC. Recheck live heads at resume. All PRs target main in marcostavar24633-cyber/unique-design-studio.
 
-## AI First integration checkpoint · 20:48 UTC
+## AI First integration · 19 December 2026 UTC
 
-Main 98399ae includes #522 (e6c9b70), #521 (ffbacfc), #520 (ad7f9e9) and #510 (head 09a61dd, CI 50536235951, Merge Engine 50537393947). Merge Engine 50536343767 merged #520. Its bot CI 50536467837 passed without a matching Pages run. Direct CI dispatch 50536908982 triggered Pages 50537267294 and release.json confirmed ad7f9e9. For #510, CI 50537442608 and Worker 50537444546 passed. Check direct CI 50537820009, subsequent Pages checkout, deploy and release.json separately. The last observed scheduled event was 50520003429 at 17:53 UTC, before #522 merged at 20:08. No confirmed quarter-hour cadence yet.
+Each revision below was verified against the public release.json at deployment. The PR head and main revision differ after squash. Earlier releases include #522 (e6c9b70), #521 (ffbacfc) and #520 (ad7f9e9, Pages 50537267294).
 
-| Open PR | Head | CI run | Scope |
-| --- | --- | --- | --- |
-| #516 | 692b613 | 50537520552 | Lighting profiles |
-| #517 | 85be0f3 | 50537555337 | Object motion |
-| #518 | 48344cd | 50531270939 | Visual selection |
-| #519 | b9a8d43 | 50531488913 | UX decisions |
-| #523 | cba611c | 50537728918 | Project replacement and unload guards |
-| #524 | 979fb08 | 50537026740 | SVG subject, element motion and responsive scene slots |
-| #525 | 7c6ac61 | 50536551953 | Structural analysis and mobile corrections |
-| #526 | 0c0701c | 50536621836 | Variant context and grid similarity |
-| #527 | b3d70b5 | 50536903125 | Screenshot critique and composition regression guard |
+| PR | Head | Main | Successful main CI | Scope |
+| --- | --- | --- | --- | --- |
+| #510 | 09a61dd | 98399ae | 50537820009 | Camera framing, fit, zoom, pinch and reset |
+| #529 | 7c01d4b | 83fe2de | 50538312920 | Owner-reviewed publication path for bot dispatch |
+| #523 | cba611c | d8b3134 | 50538780279 | Project replacement and unload guards |
+| #516 | 692b613 | d6bf0d2 | 50539321102 | Lighting profiles |
+| #517 | 85be0f3 | 75be7d8 | 50540832604 | Object motion with current camera controls |
+| #530 | 7b095a7 | 881644e | 50541352770 | Read-only startup and one retry for failed emergency reads |
+| #519 | b9a8d43 | cff0552 | 50541932017 | UX decisions |
+| #518 | 48344cd | 4e09c25 | 50542520694 | Optional visual selection hook |
+| #524 | 979fb08 | aaa39d2 | 50543096159 | SVG subject, element motion and responsive scene slots |
+| #525 | 7c6ac61 | f7e67aa | 50543647126 | Structural analysis and mobile corrections |
+| #526 | 0c0701c | 236e327 | 50544164466 | Variant context and grid similarity |
+| #527 | b3d70b5 | 641e312 | 50544687004 | Paired screenshot critique and composition regression guard |
 
-Disposable integration on 98399ae of all feature heads above passed build and 993 tests, 5 skipped, 0 failed. Both #516 and #517 now include #510 and combine cleanly with each other. #524 and #518 also merge cleanly. The integration commit is local only.
+#531 merged as 3a9049b from c2e78b2. Track main CI 50545195909 and Worker 50545197514 for deployment. In the two-layout mock with a 12-call cap, requests decreased from ten to six. Keep the explicit variant count in editor requests and test the legacy API separately. Integrated build with all feature heads passed 996 tests, 5 skipped, 0 failed.
 
-Workflow follow-up #529 (7c01d4b, CI 50537953488) requires owner review. It proposes calling the same Pages deployment from bot CI after all tests and Worker builds pass. Verify the first eligible main run after approval. Keep the protected github-pages environment and check release.json on the exact revision.
+At 22:01 UTC no schedule event after #522 appeared in GitHub history. The last observed scheduled event was 50520003429 at 17:53 UTC. All later observed Merge Engine invocations used workflow_dispatch. Check event history separately from successful publication.
+
+Bot CI now calls Pages after successful tests and Worker builds on main. Check the publish-merge-engine build and deploy jobs inside CI. For user dispatch or push, inspect the separate Pages run and checkout. #517 initially failed the storage E2E on main. The later CI published successfully after the Merge Engine timeout. #530 reproduces interrupted reads and verifies the previous backup survives.
 
 Chromium on Linux, 390/768/1280 × 800, reduced motion on/off. Element animation off under reduce, no horizontal overflow, interactive scene below mobile text and beside desktop text. With both stores unavailable, cancelling new project retained the brand and reload raised beforeunload. Direct file navigation was restricted locally. Offline exported HTML passed in memory at 390 and 1000 px. #510 passed GitHub E2E. No live model spend or provider latency measurements.
 
