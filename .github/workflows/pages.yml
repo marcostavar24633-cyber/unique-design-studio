@@ -1,5 +1,6 @@
 name: Deploy studio to GitHub Pages
 on:
+  workflow_call:
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -13,14 +14,28 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    # A reusable workflow retains the event and ref of the calling CI.
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       !(github.event.workflow_run.event == 'workflow_dispatch' &&
+         github.event.workflow_run.actor.login == 'github-actions[bot]')) ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.actor == 'github-actions[bot]' &&
+       github.ref == 'refs/heads/main' &&
+       github.workflow_ref == format('{0}/.github/workflows/ci.yml@refs/heads/main', github.repository))
     runs-on: ubuntu-latest
     outputs:
       artifact_name: ${{ steps.artifact-name.outputs.value }}
     steps:
       - uses: actions/checkout@v7
+        if: github.event_name == 'workflow_run'
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/checkout@v7
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          ref: ${{ github.sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
