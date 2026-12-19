@@ -1,13 +1,13 @@
 import {reviewAiComposition} from './ai-composition-review.js';
 import {generateCreativeDirection} from './ai-creative-direction.js';
 import {generateUxArchitecture} from './ai-ux-architecture.js';
-import {generateAiComposition} from './ai-composition.js';
+import {generateAiComposition,planSectionRepair} from './ai-composition.js';
 import {assessSpatialIntent,SPATIAL_INTENT_WARNING} from './ai-spatial-intent.js';
 export async function generateAiDesign(brief,{request,signal}={}){
  const stages=[];
- const call=stage=>async prompt=>{
+ const call=(stage,maxTokens)=>async prompt=>{
   if(signal?.aborted)throw new Error('Cancelled');
-  const response=await request(prompt,{stage,signal});
+  const response=await request(prompt,{stage,signal,...(maxTokens?{maxTokens}:{})});
   if(signal?.aborted)throw new Error('Cancelled');
   return response;
  };
@@ -19,15 +19,24 @@ export async function generateAiDesign(brief,{request,signal}={}){
  const ux=await generateUxArchitecture(brief,creative.direction,{request:call('ux')});
  if(ux.source!=='ai')return fail('ux',ux.errors);
  stages.push('ux');
+ let repair=null;
  let feedback='',safeCandidate=null,attempts=0,failureKind='stage-response',failureDetails=[];
  for(let attempt=0;attempt<2&&!signal?.aborted;attempt++){
   attempts=attempt+1;
-  const result=await generateAiComposition({...brief,creativeDirection:creative.direction,uxArchitecture:ux.architecture,correction:feedback},{request:call('ui'),recoverSpatial:true,recoverLayout:true,recoverContract:true});
+  const context={...brief,creativeDirection:creative.direction,uxArchitecture:ux.architecture,correction:feedback};
+  let draft;
+  const result=await generateAiComposition(context,{
+    request:repair?async()=>repair.merge(await call('ui',repair.maxTokens)(repair.prompt)):call('ui'),
+    inspectCandidate:value=>{draft=value;},
+    recoverSpatial:true,recoverLayout:true,recoverContract:true
+  });
+  if(!attempt&&result.source!=='ai')repair=planSectionRepair(draft,context);
   if(result.source!=='ai'){feedback=result.fallbackReason;failureKind=result.failureKind;failureDetails=result.failureDetails;continue;}
   failureDetails=[];
   const planned=ux.architecture.sections;
   const actual=result.composition.sections;
   if(actual.length!==planned.length||planned.some((s,i)=>s.id!==actual[i].id||s.contentKeys.some(k=>!actual[i].elements.some(e=>e.contentKey===k)))){
+   if(!attempt)repair=planSectionRepair(draft,context);
    feedback='Preserve planned section IDs, order and content coverage.';failureKind='architecture-mismatch';continue;
   }
   const review = reviewAiComposition(result.composition, brief);

@@ -388,16 +388,16 @@ export default {
         }
         return json({ ...data, ...accounting, budget:stats }, status, origin);
       };
-      const call = (prompt, stage, temperature) => runTextModel(env, MODEL, {
-        messages:[{role:'user', content:prompt}], max_tokens:MAX_OUTPUT_TOKENS, temperature, ...NO_THINKING,
+      const call = (prompt, stage, temperature, maxTokens=MAX_OUTPUT_TOKENS) => runTextModel(env, MODEL, {
+        messages:[{role:'user', content:prompt}], max_tokens:Math.min(MAX_OUTPUT_TOKENS,maxTokens), temperature, ...NO_THINKING,
       }, budget.forStage(stage));
 
       if (pipeline) {
         const design = await generateEnrichedDesign(brief, {
           svg:input.svg === true, motion:input.motion === true, scene:input.scene === true,
           variants:input.compare === true ? 10 : 1, refine:input.refine === true, signal,
-          request: async (prompt, { stage }) => {
-            const { result } = await call(prompt, stage, 0.5);
+          request: async (prompt, { stage, maxTokens }) => {
+            const { result } = await call(prompt, stage, 0.5, maxTokens);
             return extractJson(modelOutput(result));
           },
         });
