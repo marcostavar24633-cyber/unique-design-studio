@@ -54,3 +54,11 @@ export function applyMotionAudit(review,audit){
  const score=Object.values(scores).reduce((sum,value)=>sum+value,0);
  return {...review,scores,issues,score,passed:score>=90&&!issues.some(i=>i.severity==='critical'||i.severity==='high'),verifiedMaximum:100,motionVerified:true,motionAuditMethod:'computed-style',motionEvidenceScope:'reduced-motion-compliance',motionQualityVerified:false};
 }
+
+// Compare validated reviews of the same draft under matching capture conditions.
+export function improvesVisualReview(before, after) {
+ return after.score > before.score &&
+   after.issues.length <= before.issues.length &&
+   !after.issues.some(i=>i.severity==='critical'||i.severity==='high') &&
+   ['mobile','typography','ux'].every(key=>after.scores[key]>=before.scores[key]);
+}

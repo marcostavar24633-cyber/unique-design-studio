@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {correctTypography, improvesLayout, renderDraft, smallTouchTarget, clippedContent} from '../studio/ai-layout-review.js';
+import {leadingFix, correctTypography, improvesLayout, renderDraft, smallTouchTarget, clippedContent} from '../studio/ai-layout-review.js';
 const composition={sections:[{id:'intro',purpose:'Offer',elements:[
   {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{fontSize:64,mobileFontSize:56,lineHeight:120}}
 ]}]};
@@ -42,4 +42,16 @@ test('refinement cannot increase repeated findings while reducing total count',(
   assert.equal(improvesLayout(before,[issue,issue]),false);
   assert.equal(improvesLayout(before,[issue,{...issue,width:390}]),true);
   assert.equal(improvesLayout([issue,issue,{...issue,width:390}],[issue,issue]),true);
+});
+
+test('repair tight mobile leading without overwriting authored desktop typography',()=>{
+  const draft=structuredClone(composition);
+  const el=draft.sections[0].elements[0];
+  Object.assign(el,{role:'text',contentKey:'body',style:{lineHeight:175,mobileLineHeight:105}});
+  const edited=correctTypography(draft,[{...issue,code:'leading',fix:leadingFix(700)}]);
+  assert.deepEqual(edited.sections[0].elements[0].style,{lineHeight:175,mobileLineHeight:150});
+  assert.equal(el.style.mobileLineHeight,105);
+  assert.deepEqual(leadingFix(701),{lineHeight:150});
+  const {html}=renderDraft({composition:edited,content:{body:'Content'}});
+  assert.match(html,/--ai-mobile-leading:1\.5/);
 });

@@ -1,5 +1,5 @@
 import {inspectLayout, correctTypography, improvesLayout} from './ai-layout-review.js';
-import {validateVisualReview} from '../src/engine/ai-visual-critic.js';
+import {validateVisualReview, improvesVisualReview} from '../src/engine/ai-visual-critic.js';
 
 // Only the isolated, script-free draft is rasterized. Never capture the editor or desktop.
 async function snapshot(doc,width){
@@ -56,9 +56,7 @@ export async function checkAndRepair(draft,url,active,signal,progress){
  try{
   const after=await evaluateDraft(candidate,url,active,signal,before.images);
   if(!after)return {before};
-  const serious=r=>r.issues.some(i=>i.severity==='critical'||i.severity==='high');
-  const improved=improvesLayout(before.issues,after.issues)&&!serious(after.review)&&
-    after.review.score>before.review.score&&after.review.issues.length<=before.review.issues.length;
+  const improved=improvesLayout(before.issues,after.issues)&&improvesVisualReview(before.review,after.review);
   return {before,after,candidate:improved?candidate:null};
  }catch{return {before,failed:true};}
 }

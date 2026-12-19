@@ -1,3 +1,4 @@
+import {improvesVisualReview} from '../src/engine/ai-visual-critic.js';
 import {generateAiComposition} from '../src/engine/ai-composition.js';
 import {renderAiComposition} from '../src/engine/ai-composition-render.js';
 import {renderEnrichment} from '../src/engine/ai-enrichment-render.js';
@@ -90,8 +91,8 @@ export async function refineVisualPreview(design, brief, content, options = {}) 
       break;
     }
     const next = await reviewer.inspect({...design, composition:candidate.composition});
-    const accepted = next.source === 'ai' && !signal?.aborted && !blocking(next) && next.score > visual.score;
-    history.push({accepted, score:next.score, reason:next.reason});
+    const accepted = next.source === 'ai' && !signal?.aborted && improvesVisualReview(visual, next);
+    history.push({accepted, score:next.score, reason:next.reason ?? (accepted ? undefined : 'visual quality gate')});
     if (accepted) {
       composition = candidate.composition;
       visual = next;

@@ -111,3 +111,19 @@ test('failed composition proposal is recorded without spending another vision re
   assert.deepEqual(result.history,[{accepted:false,reason:'composition generation unavailable'}]);
   assert.equal(result.publicationApproved,false);
 });
+
+test('a higher total cannot hide worse usability in screenshot refinement',async()=>{
+ for(const key of ['mobile','typography','ux']){
+  const next=scores(20);
+  next.scores[key]--;
+  const reviews=[scores(5),next];
+  const initial=variants[0].design;
+  const result=await refineVisualPreview(initial,brief,content,{
+   ...options,maxVisionRequests:2,visionRequest:async()=>reviews.shift(),
+   request:async()=>variants[1].design.composition
+  });
+  assert.equal(result.visionRequests,2);
+  assert.equal(result.composition,initial.composition);
+  assert.equal(result.history[0].reason,'visual quality gate');
+ }
+});

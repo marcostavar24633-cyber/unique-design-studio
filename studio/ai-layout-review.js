@@ -8,6 +8,10 @@ export function smallTouchTarget(rect) {
   return rect.width < 44 || rect.height < 44;
 }
 
+export function leadingFix(width) {
+  return width <= 700 ? {mobileLineHeight:150} : {lineHeight:150};
+}
+
 export function clippedContent(box, style) {
   const clips = value => value === 'hidden' || value === 'clip';
   return box.scrollWidth > box.clientWidth + 1 ||
@@ -68,7 +72,7 @@ export async function inspectLayout(draft, measure) {
             }
           }
           if (['text','list'].includes(element.role) && parseFloat(style.lineHeight) < size * 1.3) {
-            add('leading','слишком плотные строки',{lineHeight:150});
+            add('leading','слишком плотные строки',leadingFix(width));
           }
           if (['text','list','action'].includes(element.role) && size < 16) {
             add('small', 'шрифт ' + size + ' px', mobile ? {mobileFontSize:16} : {fontSize:16});
