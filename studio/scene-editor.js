@@ -76,10 +76,11 @@ function refresh(){
  $('relief-value').textContent=Number($('relief').value).toFixed(2);
  $('part-name').value=o.part??'';
  $('edit-depth').hidden=o.geometry!=='extrusion';
+ $('edit-bevel').hidden=!['box','extrusion'].includes(o.geometry);
  $('profile-depth').value=o.depth??'';
- if(o.geometry==='extrusion'){
-  const limit=maxBevelRadius(o);
-  $('bevel-limit').textContent='Максимальный радиус для этого контура — '+limit;
+ if(!$('edit-bevel').hidden){
+  const limit=o.geometry==='box'?.25:maxBevelRadius(o);
+  $('bevel-limit').textContent='Максимальный радиус для объекта — '+limit;
   $('bevel-radius').max=limit;
   $('bevel-radius').value=o.bevelRadius??0;
   $('bevel-segments').value=o.bevelSegments??3;

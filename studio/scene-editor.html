@@ -42,7 +42,7 @@
 <p class="hint">Автономный файл включает Three.js. В обычном HTML остаётся SVG. По кнопке «Открыть в 3D» подключается Three.js с jsDelivr. Файл HDR не включается.</p>
 <label>Импорт SVG<select id="vector-mode"><option value="proxy">Примитивы</option><option value="extrude">Экструзия контуров</option></select></label>
 <div id="depth-field" hidden><label>Глубина относительно размера<input id="vector-depth" type="number" min="0.01" max="1" step="0.01" value="0.15"></label></div>
-<div id="edit-depth" hidden><label>Глубина выбранного контура<input id="profile-depth" type="number" min="0.01" max="1" step="0.01"></label>
+<div id="edit-bevel" hidden><label id="edit-depth">Глубина выбранного контура<input id="profile-depth" type="number" min="0.01" max="1" step="0.01"></label>
 <label>Радиус скругления (0 — выключено)<input id="bevel-radius" type="number" min="0" step="any"></label>
 <small id="bevel-limit"></small>
 <label>Сегменты скругления<input id="bevel-segments" type="number" min="1" max="8" step="1"></label></div>

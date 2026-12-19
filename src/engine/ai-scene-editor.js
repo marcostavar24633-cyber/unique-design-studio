@@ -20,7 +20,10 @@ export function editSceneObject(input,index,patch){
    else if(key==='geometry'&&!['box','sphere','torus','cone','cylinder','octahedron','knot',...surfaceNames,'extrusion'].includes(value))return null;
    next[key]=Array.isArray(value)?[...value]:value;
   }
-  if(next.geometry!=='extrusion'&&patch.geometry){
+  if(patch.geometry&&next.geometry!=='extrusion'){
+   delete next.profile;delete next.holes;delete next.depth;
+  }
+  if(patch.geometry&&!['extrusion','box'].includes(next.geometry)){
    delete next.bevelRadius;
    delete next.bevelSegments;
   }
