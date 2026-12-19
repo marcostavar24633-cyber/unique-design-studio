@@ -12,3 +12,16 @@ test('material presets are bounded and independent',()=>{
  assert.deepEqual(applySceneMaterialPreset(original,'chrome'),{color:'#123456',roughness:.12,metalness:1});
  assert.equal(original.roughness,1);
 });
+
+import {validatePhysicalMaterial} from '../src/engine/ai-scene-physical-materials.js';
+test('new physical presets are valid and nested values are independent',()=>{
+ for(const name of ['glass','frostedGlass','acrylic','lacquer']){
+  const preset=sceneMaterialPreset(name);
+  assert.deepEqual(validatePhysicalMaterial(preset.physical),preset.physical);
+  const original=sceneMaterialPreset(name);
+  preset.physical.opacity=0;
+  assert.deepEqual(sceneMaterialPreset(name),original);
+ }
+ assert.equal(sceneMaterialPreset('polishedMetal').metalness,1);
+ assert.ok(sceneMaterialPreset('frostedGlass').roughness>sceneMaterialPreset('glass').roughness);
+});
