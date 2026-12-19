@@ -150,6 +150,15 @@ try{
  await scene.selectOption('#vector-mode','extrude');
  await scene.setInputFiles('#vector-file',{name:'ornament.json',mimeType:'application/json',buffer:downloadedArt});
  await scene.waitForFunction(()=>document.querySelectorAll('#scene-canvas polygon').length===16);
+ await scene.fill('#bevel-radius','0.00001');
+ await scene.locator('#bevel-radius').blur();
+ await scene.fill('#bevel-segments','5');
+ await scene.locator('#bevel-segments').blur();
+ assert.equal(await scene.inputValue('#bevel-segments'),'5');
+ await scene.click('#undo');
+ assert.equal(await scene.inputValue('#bevel-segments'),'3');
+ await scene.click('#undo');
+ assert.equal(await scene.inputValue('#bevel-radius'),'0');
  await scene.fill('#profile-depth','0.35');
  await scene.locator('#profile-depth').blur();
  await scene.click('#undo');

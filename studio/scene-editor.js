@@ -1,3 +1,4 @@
+import {maxBevelRadius} from '../src/engine/scene-contour.js';
 import {mountSceneBrief} from './scene-brief.js';
 import {orbitExample} from './orbit-example.js';
 import {syncSceneRenderer} from '../src/engine/scene-render-sync.js';
@@ -76,6 +77,14 @@ function refresh(){
  $('part-name').value=o.part??'';
  $('edit-depth').hidden=o.geometry!=='extrusion';
  $('profile-depth').value=o.depth??'';
+ if(o.geometry==='extrusion'){
+  const limit=maxBevelRadius(o);
+  $('bevel-limit').textContent='Максимальный радиус для этого контура — '+limit;
+  $('bevel-radius').max=limit;
+  $('bevel-radius').value=o.bevelRadius??0;
+  $('bevel-segments').value=o.bevelSegments??3;
+  $('bevel-segments').disabled=!o.bevelRadius;
+ }
  $('geometry').value=o.geometry;$('color').value=o.color;
  ['x','y','z'].forEach((a,i)=>{$('p'+a).value=o.position[i];$('r'+a).value=o.rotation[i];});
  $('scale').value=o.scale;$('scale-value').value=Number(o.scale).toFixed(1);
@@ -99,7 +108,14 @@ function refreshDeformations(object){
  $('deformation-clear').disabled=!operations.length;
 }
 function choose(index){selected=session.select(Number(index))??0;refresh();}
-function patch(values){if(!session.update(values))refresh();}
+function patch(values){
+ if(!session.update(values)){
+  refresh();
+  if('depth' in values||'bevelRadius' in values||'bevelSegments' in values)status('Проверьте глубину, допустимый радиус и число сегментов.');
+ }
+}
+$('bevel-radius').addEventListener('change',e=>patch({bevelRadius:e.target.valueAsNumber}));
+$('bevel-segments').addEventListener('change',e=>patch({bevelSegments:e.target.valueAsNumber}));
 function updateProjects(){
  if(!store)return;const items=store.list();$('projects').innerHTML='<option value="">Выберите проект</option>'+items.map(x=>'<option value="'+x.id+'">'+x.name.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</option>').join('');
 }

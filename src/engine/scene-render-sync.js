@@ -10,7 +10,7 @@ export function syncSceneRenderer(renderer,{scene,length}){
   // Clearing a preset must also remove the previous physical material.
   if(JSON.stringify(current.objects[index].deformations)!==JSON.stringify(object.deformations))return renderer.setScene(scene);
   let updated;
-  try{updated=renderer.updateObject(index,{...object,physical:object.physical},{notify:false});}catch{updated=false;}
+  try{updated=renderer.updateObject(index,{...object,physical:object.physical,bevelRadius:object.bevelRadius,bevelSegments:object.bevelSegments},{notify:false});}catch{updated=false;}
   if(!updated){
    return renderer.setScene(scene);
   }

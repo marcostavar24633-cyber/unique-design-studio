@@ -48,7 +48,12 @@ export function baseSceneGeometry(THREE,o){
     const points=signed(ring)*signed(o.profile)>0?[...ring].reverse():ring;
     shape.holes.push(trace(new THREE.Path(),points));
    }
-   const geometry=new THREE.ExtrudeGeometry(shape,{depth:o.depth,bevelEnabled:false,steps:o.deformations?.length?12:1});
+   // Inset the caps so the wall follows the authored outline.
+   const r=o.bevelRadius??0;
+   const geometry=new THREE.ExtrudeGeometry(shape,{
+    depth:o.depth-2*r,steps:o.deformations?.length?12:1,bevelEnabled:r>0,
+    ...(r?{bevelOffset:-r,bevelSize:r,bevelThickness:r,bevelSegments:o.bevelSegments??3}:{})
+   });
    geometry.center();
    return geometry;
   }
