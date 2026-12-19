@@ -413,7 +413,13 @@ export function planSectionRepair(candidate,brief){
       contract:roleContract(brief).filter(entry=>keys.has(entry.contentKey))})
   ].join('\n');
   const maxTokens=Math.min(8192,targets.reduce((sum,s)=>sum+384+128*s.contentKeys.length,0));
-  return {prompt,maxTokens,merge(response){
+  return {prompt,maxTokens,accepts(sections){
+    // Check normalized keys after alias recovery, including keys known elsewhere on the page.
+    return targets.every(plan=>{
+      const section=sections.find(s=>s.id===plan.id);
+      return section&&section.elements.every(e=>plan.contentKeys.includes(e.contentKey));
+    });
+  },merge(response){
     const patch=typeof response==='string'?JSON.parse(response):response;
     if(!Array.isArray(patch?.sections)||patch.sections.length!==targets.length||
       targets.some((s,i)=>patch.sections[i]?.id!==s.id))return null;
