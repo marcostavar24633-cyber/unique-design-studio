@@ -1041,3 +1041,33 @@ test('cancellation before or during a design dispatch prevents retries and drops
     }
   }
 });
+
+test('Worker batches two omitted sections in one metered UI repair and enforces the dispatch limit',async()=>{
+ const content={title:'Saved headline',facts:'Facts',hours:'Hours'};
+ const brief={content,requiredKeys:Object.keys(content)};
+ const ux=JSON.parse(uxReply);
+ const patch={sections:[]};
+ for(const id of ['facts','hours']){
+  ux.sections.push({id,purpose:id,journey:'Read',mobilePriority:id,contentKeys:[id]});
+  patch.sections.push({id,purpose:id,elements:[{role:'text',contentKey:id,column:2,span:9,row:1,mobileOrder:1}]});
+ }
+ for(const maxCalls of [3,4]){
+  const env=aiReturning(directionReply,JSON.stringify(ux),uiReply,JSON.stringify(patch));
+  const response=await worker.fetch(request({...designRequest,brief,maxCalls}),env);
+  const body=await response.json();
+  assert.equal(env.calls.length,maxCalls);
+  assert.equal(body.budget.used,maxCalls);
+  assert.equal(body.usage.length,maxCalls);
+  if(maxCalls===3){
+   assert.equal(response.status,429);
+   assert.equal(body.code,'call_budget_exhausted');
+   assert.equal(body.design,undefined);
+   continue;
+  }
+  assert.equal(response.status,200);
+  assert.equal(env.calls[2].max_tokens,MAX_OUTPUT_TOKENS);
+  assert.equal(env.calls[3].max_tokens,1024);
+  assert.doesNotMatch(env.calls[3].messages[0].content,/Saved headline/);
+  assert.deepEqual(body.design.composition.sections.map(s=>s.id),['intro','facts','hours']);
+ }
+});
