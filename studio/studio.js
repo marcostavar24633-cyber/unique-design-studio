@@ -4801,6 +4801,7 @@ $('#change-preview')?.addEventListener('click', () => {
 });
 window.addEventListener('message', event => {
   if (event.origin !== window.location.origin || event.data?.type !== 'uds:apply-preview' || !event.data.raw) return;
+  if (!canReplaceCurrentProject()) return;
   load(event.data.raw, 'Предложенная версия применена в редакторе. Проверьте её перед сохранением или публикацией.');
   window.focus();
 });

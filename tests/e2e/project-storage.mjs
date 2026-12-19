@@ -147,6 +147,34 @@ try {
     'повреждённая копия помешала следующему сохранению');
   check(errors.length === 0, 'ошибки JavaScript: ' + errors.join('; '));
   await context.close();
+
+  // An edit survives cancelled replacement even if neither storage can write.
+  const failed = await browser.newContext();
+  await failed.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', { value: undefined });
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(...args) {
+      if (this === sessionStorage) return write.apply(this, args);
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    };
+  });
+  const guarded = await failed.newPage();
+  guarded.on('pageerror', error => failures.push(error.message));
+  await guarded.goto(`${base}/studio/index.html`, { waitUntil: 'networkidle' });
+  await guarded.fill('#qs-niche', 'Студия');
+  await guarded.fill('#qs-brand', 'UNSAVED');
+  await guarded.click('#quick-start [type="submit"]');
+  await guarded.waitForFunction(() => document.querySelector('#toast').textContent.includes('Скачайте JSON'));
+  const dialogs = [];
+  guarded.on('dialog', async dialog => {
+    dialogs.push(dialog.type());
+    await dialog.dismiss();
+  });
+  await guarded.evaluate(() => document.querySelector('#new').click());
+  check(await guarded.inputValue('#form [data-path="brand"]') === 'UNSAVED', 'потерян проект при отмене замены');
+  await guarded.reload({timeout:5000}).catch(() => {});
+  check(dialogs.join(',') === 'confirm,beforeunload', 'нет предупреждения о несохранённом проекте');
+  await failed.close();
 } finally {
   await browser.close();
   server.close();
