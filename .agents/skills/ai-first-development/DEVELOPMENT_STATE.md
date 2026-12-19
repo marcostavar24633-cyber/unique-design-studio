@@ -17,8 +17,8 @@
 | #480 | feat/spatial-bevel-mobile 4ba4019 | 50477400417 | Scene schema, geometry, player, SVG, editor and docs. 44 scene tests passed. WebGL checks at 390/768/1280 | a2eae37 |
 | #481 | fix/respect-spatial-direction fc82bbf | 50477555622 | ai-spatial-depth.js and default-depth tests. 38 focused passes. Honor flat intent and shared light | b0c3840 |
 | #482 | perf/e2e-schedule ea1db70 | 50477983327 | tests/e2e/layout-matrix.mjs. Two isolated motion pages, same waits and checks. 5 layout QA passes, local Chromium 470 browser checks | 4b34679 |
-| #483 | perf/glass-quality e795937 | 50478002664 | ai-scene-interactive.js, scene-player.js, interactive tests. 140 scene tests passed and WebGL rotation at 390/768/1280. Depends on #480 | CI running |
-| #484 | test/worker-section-budget 36b4bb6 | 50478110401 | tests/worker-ai.test.mjs. 79 tests passed including two missing sections in one 1024-token response and no dispatch when capped at three calls. Depends on #479 | CI running |
+| #483 | perf/glass-quality e795937 | 50478002664 | ai-scene-interactive.js, scene-player.js, interactive tests. 140 scene tests passed and WebGL rotation at 390/768/1280. Depends on #480 | 489709a |
+| #484 | test/worker-section-budget 36b4bb6 | 50478110401 | tests/worker-ai.test.mjs. 79 tests passed including two missing sections in one 1024-token response and no dispatch when capped at three calls. Depends on #479 | 730f9ef |
 
 Initial local combined trial on c1002d7 with #477–481 and #482 at 8a920fa passed build and npm test (949 passed, 5 skipped, 0 failed). Mocked AI responses only. Local repair uses the existing second UI attempt when valid sections can be retained. Without a usable subset the full retry remains bounded. Check the separate Worker release before expecting live provider behavior.
 
@@ -28,4 +28,21 @@ Pages workflow 50477660956 successfully checked out and deployed cc02924. This c
 
 Run 50477576901 on #482 at 8a920fa passed responsive but failed editor-controls after a 100ms wheel delay. Follow-up ea1db70 waits for actual scrolling with the same assertion. Local Chromium editor controls and layout order passed. The E2E command took 131s in successful run 50477983327 versus 262s in 50477203560. These two observations do not establish a stable speedup. Inspect pending runs and merge only after complete checks. Next device check is measuring glass rendering on real mobile hardware. Do not spend provider credits without an authorized budget.
 
-Queue snapshot at 10:51 UTC. #477–482 passed PR CI before merge. Main 50478316117 superseded 50478052512. Recheck #483–485 and the latest main and Pages runs on resume. The combined local build on b0c3840 plus #482–484 passed with 950 tests passed, 5 skipped and 0 failed.
+#485 merged at 1448602. Combined main CI 50478665377 passed on Node 20 and 22 (950 passed, 5 skipped each) with all 18 browser suites. Pages run 50478947054 deployed 1448602. Only PROJECT_HANDOFF.md changed in 2c89f1e.
+
+## Follow-up batch from 2c89f1e
+
+| PR | Branch and head | CI run | Scope and evidence |
+|---|---|---|---|
+| #486 | fix/ai-order-and-ownership 284c57c | 50479990333 | AI composition and design pipeline, Worker metering. Restore exact permutations in one UI call, reject unrelated replacement keys. 103 focused passes. |
+| #487 | fix/visual-review-regressions c6228bf | 50480001333 | Studio and CLI visual review. Reject typography, UX or mobile regressions. 17 focused passes with mock Vision. |
+| #488 | feat/responsive-type-light db05d8f | 50480034275 | ai-spatial-ui.js. Palette-aware relief, responsive typography and print fallback. 952 passes, 5 skips. Chromium at 390, 768 and 1280. |
+| #489 | fix/pwa-project-recovery e0cfe85 | 50480039274 | project-storage.js. Bounded backup delay, corrupt record recovery. Six focused tests and two Chromium suites passed. |
+| #490 | fix/design-usage-coverage 634c69b | 50480089553 | Preview and studio usage. Preserve up to 45 calls, report incomplete totals. Five focused passes. |
+| #491 | perf/e2e-long-first e5e7b7b | 50480261387 | E2E runner. Start two longest suites first and report sorted durations. Same suite inventory, quick browser smoke passed with system Chromium. |
+
+Local integration 9c7f5ac combined the five heads #486–490 without conflicts. Build passed and 961 tests passed, 5 skipped, 0 failed. Chromium editor controls and layout order passed for #490. The local quick E2E command needed system Chromium because the Playwright-managed browser was absent. The runner summary was verified on both failure and success. No provider credits used in tests.
+
+#486–490 passed PR CI and merged as c6d75da, a7e1033, 96de1d5, 3151bcc and 32f3e4c respectively. The resulting source, studio, Worker and test trees matched the local integration trial. Cloudflare workflow 50480357825 published c6d75da and passed the health check. The E2E command took 158s on #491 and 144s on #490. This comparison does not establish a speedup from ordering.
+
+#491 merged at 15599e1 after all checks passed. Verify the newest main CI and Pages checkout after this handover PR. The next QA target is a real-device comparison across mobile font scaling settings, with no paid inference required.
