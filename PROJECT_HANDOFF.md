@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T18:42:03.769Z
+Время обновления: 2026-12-19T18:42:31.074Z
 Ветка: main
-Последний commit: e9bd405fd5a436ee479dc7a9140ac00b389c8d6f
-Дата коммита: 2026-12-19T22:41:33+04:00
-Сообщение: Respect static motion mode in premium hover effects (#506)
+Последний commit: a7394e5f1493cc76d52eec2fa41574e105a868d6
+Дата коммита: 2026-12-19T22:42:17+04:00
+Сообщение: AI First: prevent originality regressions in visual refinement (#514)
 
 Последние коммиты:
+- a7394e5 · 2026-12-19 · AI First: prevent originality regressions in visual refinement (#514)
+- ab65695 · 2026-12-19 · docs: refresh project handoff
 - e9bd405 · 2026-12-19 · Respect static motion mode in premium hover effects (#506)
 - 5912813 · 2026-12-19 · docs: refresh project handoff
 - b4a6c33 · 2026-12-19 · Improve project-specific AI color art direction (#504)
 - f560acf · 2026-12-19 · AI First: strengthen graphics art direction and visual hierarchy (#501)
 - 5459d1d · 2026-12-19 · docs: refresh project handoff
 - 7679861 · 2026-12-19 · Report actual 3D gallery and CSS relief in ordinary HTML downloads (#499)
-- fea0447 · 2026-12-19 · docs: refresh project handoff
-- cecc587 · 2026-12-19 · Show an offline, rotatable photo gallery in eligible standard immersive exports (#498)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
