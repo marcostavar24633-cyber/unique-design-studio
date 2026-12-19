@@ -19,3 +19,19 @@ test('visual refinement rejects renamed planned sections before screenshot revie
  assert.deepEqual(result.history.map(x=>x.reason),['architecture drift','architecture drift']);
  assert.equal(result.publicationApproved,false);
 });
+
+test('cancelled refinement retains the original composition without provider calls',async()=>{
+ const composition={sections:[]};
+ const controller=new AbortController();
+ controller.abort();
+ const result=await refineVisualPreview({composition},{},{},{
+  signal:controller.signal,
+  visionRequest:async()=>{assert.fail('cancelled vision request');},
+  request:async()=>{assert.fail('cancelled generation request');}
+ });
+ assert.equal(result.cancelled,true);
+ assert.equal(result.visionRequests,0);
+ assert.deepEqual(result.composition,composition);
+ assert.deepEqual(result.history,[]);
+ assert.equal(result.publicationApproved,false);
+});
