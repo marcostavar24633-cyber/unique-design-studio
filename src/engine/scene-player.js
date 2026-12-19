@@ -77,6 +77,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    camera.position.set(...data.camera);
    camera.lookAt(0,0,0);
    renderer=new T.WebGLRenderer({antialias:true});
+   renderer.transmissionResolutionScale=compact ? .5 : 1;
    renderer.toneMapping=T.ACESFilmicToneMapping;
    renderer.toneMappingExposure=data.look?.exposure??1;
    environment=environmentFor(T,renderer,scene,RoomEnvironment);
