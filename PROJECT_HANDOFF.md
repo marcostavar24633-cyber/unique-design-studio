@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T10:38:25.986Z
+Время обновления: 2026-12-19T10:44:08.239Z
 Ветка: main
-Последний commit: cc029243f56b11c3df8b7c80914d7e19ae1fa240
-Дата коммита: 2026-12-19T14:38:06+04:00
-Сообщение: Cache npm downloads and use locked E2E dependencies (#475)
+Последний commit: 16d73b12cda1d3c25e998703d8c056a54be291d4
+Дата коммита: 2026-12-19T14:43:52+04:00
+Сообщение: Guide original UI composition with keyed UX intent and content capacity (#478)
 
 Последние коммиты:
+- 16d73b1 · 2026-12-19 · Guide original UI composition with keyed UX intent and content capacity (#478)
+- 99f9d09 · 2026-12-19 · Recover PWA editor navigation from unavailable shell storage and partial eviction (#477)
+- c1002d7 · 2026-12-19 · docs: refresh project handoff
 - cc02924 · 2026-12-19 · Cache npm downloads and use locked E2E dependencies (#475)
 - 4a1b28e · 2026-12-19 · Guard malformed AI SVG extrusion options (#474)
 - 4c26067 · 2026-12-19 · Add persistent AI First autonomous development skill (#476)
 - 3662143 · 2026-12-19 · docs: refresh project handoff
 - d3d79e6 · 2026-12-19 · Wait for actionable iframe photos after inspector and resize changes (#473)
-- c756318 · 2026-12-19 · docs: refresh project handoff
-- 93866c3 · 2026-12-19 · Support bounded extrusion bevels across AI scenes, editor and interactive export (#472)
-- a4d18cc · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
