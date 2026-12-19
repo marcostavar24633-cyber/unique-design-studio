@@ -15,10 +15,20 @@ test('refinement preserves originality and business value under comparable evide
  const before=make();
  const better=make({color:10});
  assert.equal(improvesVisualReview(before,better),true);
- for(const key of ['originality','business','mobile','typography','ux']){
+ for(const key of ['composition','originality','business','mobile','typography','ux']){
   const worse=make({color:10,[key]:scores[key]-1});
   assert.ok(worse.score>before.score);
   assert.equal(improvesVisualReview(before,worse),false,key);
  }
  assert.equal(improvesVisualReview(before,{...better,verifiedMaximum:100,motionVerified:true}),false);
+});
+test('one paired review requests concrete evidence of visual balance and hierarchy',async()=>{
+ const prompts=[];
+ const result=await reviewDesignScreenshots({}, {desktop:'wide',mobile:'compact',request:async ({prompt})=>{
+  prompts.push(prompt);
+  return {scores,issues:[]};
+ }});
+ assert.equal(result.source,'ai');
+ assert.equal(prompts.length,1);
+ assert.match(prompts[0],/focal point.*reading hierarchy.*viewport, location/);
 });
