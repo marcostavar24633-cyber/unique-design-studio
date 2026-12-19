@@ -102,11 +102,16 @@ export function testMergedTree(cwd, tree, { commands = [['npm', ['ci']], ['npm',
     // Отдельный индекс: рабочая копия и подготовленные изменения пользователя не затрагиваются.
     git(cwd, ['--work-tree', dir, 'checkout', tree, '--', '.'], { env: { GIT_INDEX_FILE: join(dir, '.merge-engine-index') } });
     const results = [];
+    // Only pass environment needed by the local build, not repository credentials.
+    const testEnv={CI:'1'};
+    for(const key of ['PATH','Path','HOME','USERPROFILE','SystemRoot','SYSTEMROOT','ComSpec','COMSPEC','PATHEXT','TEMP','TMP','TMPDIR','LANG','LC_ALL','PLAYWRIGHT_BROWSERS_PATH']){
+      if(process.env[key]!==undefined)testEnv[key]=process.env[key];
+    }
     for (const [cmd, args] of commands) {
       // Команды — фиксированные константы, не пользовательский ввод; на Windows npm запускается только через оболочку.
-      const opts = { cwd: dir, encoding: 'utf8', timeout: timeoutMs, env: { ...process.env, CI: '1' } };
+      const opts = { cwd: dir, encoding: 'utf8', timeout: timeoutMs, env: testEnv, maxBuffer: 16*1024*1024 };
       const r = process.platform === 'win32' ? spawnSync([cmd, ...args].join(' '), { ...opts, shell: true }) : spawnSync(cmd, args, opts);
-      results.push({ command: [cmd, ...args].join(' '), ok: r.status === 0, tail: `${r.stdout || ''}${r.stderr || ''}`.trim().split('\n').slice(-15).join('\n') });
+      results.push({ command: [cmd, ...args].join(' '), ok: r.status === 0, tail: `${r.stdout || ''}${r.stderr || ''}${r.error ? '\n'+r.error.message : ''}`.trim().split('\n').slice(-15).join('\n') });
       if(r.status!==0)break;
     }
     return results;
