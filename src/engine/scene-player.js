@@ -140,7 +140,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     const w=Math.max(1,box.clientWidth),h=Math.max(1,box.clientHeight);
     camera.aspect=w/h;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,w<650?1:1.5,1600/Math.max(w,h)));
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,compact||w<650?1:1.5,(compact?1000:1600)/Math.max(w,h)));
     renderer.setSize(w,h,false);
     pipeline?.resize(w,h,renderer.getPixelRatio());
     render();
