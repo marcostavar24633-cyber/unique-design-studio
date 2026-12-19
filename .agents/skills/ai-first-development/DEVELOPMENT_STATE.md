@@ -61,3 +61,9 @@ Previous release confirmed. Main CI 50481002797 passed on bb20fb7 (#492). Pages 
 Local integration a56cbd5 exercised all four branches. A mocked Worker request corrected four undersized text elements in one refinement stage with a 1280-token ceiling, preserved the original 12-column spans and global lighting and omitted the clean section from the refinement prompt. The structural score improved from 88 to 100. No live provider inference or cost measurement.
 
 #493, #494 and #495 passed CI and merged at feff0f1, de56828 and abfe756. Local combined build passed, 966 tests passed, 5 skipped, 0 failed on a56cbd5. The additional tests/worker-local-refinement.test.mjs fixture passed on abfe756. #496 initially failed in the subsequent publish settings test (editor-controls.mjs line 740) following a delayed brand change. Check the latest head and full editor suite before merging.
+
+## Standard HTML and AI preview
+
+#496 merged at bf983df after synchronizing the editor test with the persisted brand value (d91ae1b). #497 merged at 4ed50c0. Combined CI 50511756148 passed with 967 successful tests and five skips on each Node version, plus 18 browser suites. Pages run 50512117989 deployed that revision. Cloudflare run 50511268279 deployed abfe756.
+
+#498 feat/immersive-photo-3d 8299ba8 (CI 50513756293) adds a rotatable projection using project pictures in normal renderSite output. The pinned Three.js bundle includes texture and plane exports. At 390 and 1280 pixels the ordinary export showed a WebGL canvas and keyboard input changed its rendered image. Local CSS fallback verified at 320 pixels. The two download controls and production report now identify the actual exported effect. No user photographs or exported pages belong in repository fixtures.
