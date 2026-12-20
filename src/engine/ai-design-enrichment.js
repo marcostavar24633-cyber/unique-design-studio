@@ -47,7 +47,7 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
   .map(e=>brief.content?.[e.contentKey])).filter(t=>typeof t==='string').slice(0,4).map(t=>t.slice(0,120));
  const sceneBrief=typeof brief.sceneBrief==='string'?brief.sceneBrief.trim().slice(0,1000):'';
  const candidates=scene?scenePlacementCandidates(design.composition):[];
- const [graphic,animation,requestedSpatial]=await Promise.all([
+ const [requestedGraphic,animation,requestedSpatial]=await Promise.all([
   svg==='procedural'?generateVectorArt(JSON.stringify(brief)??''):svg?generateDecorativeSvg({...context,subject},{request:call('svg')}):{source:'disabled',svg:null},
   motion?generateMotionPlan({...context,targets},ids,{request:call('motion')}):{source:'disabled',effects:[]},
   // Default to local brief-derived geometry without extra provider calls; explicit modes remain supported.
@@ -56,6 +56,9 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
   scene?(candidates.length?generateScene({...context,...(sceneBrief?{sceneBrief}:{})},{request:call('scene'),sectionCandidates:candidates}):{source:'unavailable',scene:null,valid:false,reason:'no-suitable-section'}):{source:'disabled',scene:null}
  ]);
  if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
+ const graphic=svg===true&&(!requestedGraphic.scene||requestedGraphic.source==='unavailable')
+  ?generateVectorArt(JSON.stringify({subject,direction:design.direction}).slice(0,2000))
+  :requestedGraphic;
  const spatial=scene===true&&(!requestedSpatial.scene||requestedSpatial.valid===false)
   ?generateProceduralScene(sceneBrief||String(brief.content?.title??design.direction.concept).slice(0,1000))
   :requestedSpatial;
