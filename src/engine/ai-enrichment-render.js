@@ -39,7 +39,7 @@ export function renderEnrichment(rendered,composition,assets={},{interactive=fal
    const target=index===undefined?'':' > .ai-element:nth-child('+(index+1)+')';
    const selector='#ai-'+e.sectionId+target+(e.trigger==='hover'?':hover':'');
    if(!/^[a-z0-9-]{1,40}$/.test(e.sectionId))return '';
-   return '@keyframes '+name+'{from{opacity:'+e.opacity+';transform:translateY('+e.translateY+'px) scale('+e.scale+')}to{opacity:1;transform:none}}'+selector+'{animation:'+name+' '+e.duration+'ms ease-out '+e.delay+'ms}'+'@media(max-width:700px){@keyframes '+name+'{from{opacity:'+Math.max(.7,e.opacity)+';transform:translateY('+Math.max(-12,Math.min(12,e.translateY))+'px)}to{opacity:1;transform:none}}'+selector+'{animation-duration:'+Math.min(450,e.duration)+'ms;animation-delay:'+Math.min(100,e.delay)+'ms}}';
+   return '@keyframes '+name+'{from{opacity:'+e.opacity+';transform:translateY('+e.translateY+'px) scale('+e.scale+')}to{opacity:1;transform:none}}'+selector+'{animation:'+name+' '+e.duration+'ms ease-out '+e.delay+'ms}'+'@media(max-width:700px){@keyframes '+name+'{from{opacity:'+Math.max(.7,e.opacity)+';transform:translateY('+Math.max(-12,Math.min(12,e.translateY))+'px)}to{opacity:1;transform:none}}'+selector+'{animation-duration:'+Math.min(450,e.duration)+'ms;animation-delay:'+Math.min(100,e.delay)+'ms}}'+(e.trigger==='hover'?'@media(hover:none){'+selector+'{animation:none}}':'');
   }).join('')+'}';
  }
  if(['ai','procedural','project','assembly'].includes(assets.spatial?.source)){
