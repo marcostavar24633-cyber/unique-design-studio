@@ -155,7 +155,7 @@ export async function generateAiPreview(input, options = {}) {
       const finish=design=>completeDepth(design,options.spatialDepth??project.passthrough.surfaceDepth??true);
       result=finish(result);
       if(result.alternatives)result.alternatives=result.alternatives.map(finish);
-      if(options.scene==='procedural'){
+      if(options.scene==='procedural'||!result.assets?.spatial?.scene){
         const {generateProceduralScene}=await import('./procedural-scene.js');
         const text=options.sceneBrief?.trim()||[project.title,project.visualDirection].filter(Boolean).join(', ')||project.brand;
         const spatial=generateProceduralScene(text.slice(0,1000),{mobile:options.mobile===true,mode:'cinematic'});
