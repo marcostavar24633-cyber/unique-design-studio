@@ -25,12 +25,24 @@ const paints=[
 const paint=text=>text.match(/#[a-f0-9]{6}(?![a-f0-9])/)?.[0]??paints.find(([pattern])=>pattern.test(text))?.[1];
 function surface(text,fallback){
  const color=paint(text)??fallback;
- if(/стекл|glass/.test(text))return {color,roughness:.12,metalness:0,physical:{transmission:.83,ior:1.5,thickness:.45}};
+ const glass=/стекл|glass/.test(text);
+ const acrylic=/акрил|\bacrylic\b/.test(text);
  const metal=/золот|серебр|металл|хром|metal|gold|silver|chrome/.test(text);
  const matte=/матов|matte/.test(text);
- const preset=metal?(matte?'brushedMetal':'chrome'):(matte?'matte':'ceramic');
- const physical=/глян|лак|gloss/.test(text)?{physical:{clearcoat:1,clearcoatRoughness:.12}}:{};
- return {color,...sceneMaterialPreset(preset),...physical};
+ const frosted=/моро[зж]|сатинир|\bfrosted\b/.test(text);
+ const brushed=/шлифован|браширован|\bbrushed\b/.test(text);
+ const polished=/полирован|\bpolished\b/.test(text);
+ const gloss=/глян|лак|gloss/.test(text);
+ if(acrylic)return {color,...sceneMaterialPreset('acrylic')};
+ if(glass){
+  const diffuse=matte||frosted;
+  const material=sceneMaterialPreset(diffuse?'frostedGlass':'glass');
+  return {color,...material,roughness:diffuse?material.roughness:.12,
+   physical:{...material.physical,transmission:diffuse?material.physical.transmission:.83,thickness:.45}};
+ }
+ const preset=metal?(matte||brushed?'brushedMetal':polished?'polishedMetal':'chrome'):
+  matte?'matte':gloss?'lacquer':'ceramic';
+ return {color,...sceneMaterialPreset(preset)};
 }
 
 function parse(text){
