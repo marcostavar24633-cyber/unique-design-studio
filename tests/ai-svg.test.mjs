@@ -68,3 +68,18 @@ test('AI masks reuse local geometry and rotate around an explicit pivot',async()
  for(const ref of [-1,1,0.5,'0','https://example.org'])assert.throws(()=>renderDecorativeSvg({...art,shapes:[{...scene.shapes[0],mask:ref}]}));
  for(const masks of [[{type:'image'}],Array(17).fill(mask),[{...mask,transform:{rotate:1,origin:[0,'" onload="']}}],new Array(1)])assert.throws(()=>renderDecorativeSvg({...art,masks}));
 });
+
+test('scene-space gradient strokes also work on horizontal rules with zero bounding height',async()=>{
+ const input={...scene,gradients:[{type:'linear',space:'scene',x1:0,x2:1,stops:[{offset:0,color:'#00ffaa'},{offset:1,color:'#aa00ff'}]}],
+  shapes:[{type:'line',x1:0,y1:30,x2:200,y2:30,strokeGradient:0,strokeWidth:4,strokeDasharray:[8,4],strokeDashoffset:-2}]};
+ let prompt;
+ const {svg}=await generateDecorativeSvg({}, {request:async p=>{prompt=p;return input;}});
+ assert.match(prompt,/strokeGradient/);
+ assert.match(svg,/gradientUnits="userSpaceOnUse" x1="0%" x2="100%"/);
+ assert.match(svg,/stroke="url\(#uds-gradient-0\)"/);
+ assert.match(svg,/stroke-dashoffset="-2"/);
+ for(const patch of [{strokeGradient:1},{strokeGradient:'0'},{strokeGradient:-1},{strokeDashoffset:Infinity},{strokeDashoffset:'2"'}]){
+  assert.throws(()=>renderDecorativeSvg({...input,shapes:[{...input.shapes[0],...patch}]}));
+ }
+ assert.throws(()=>renderDecorativeSvg({...input,gradients:[{...input.gradients[0],space:'url'}]}));
+});
