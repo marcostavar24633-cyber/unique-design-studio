@@ -1,5 +1,33 @@
 # Development state
 
+## 20 December 2026 UTC · AI First release queue
+
+Started at 745c313. The open PR API returned 23 entries. See docs/PR_AUDIT_RU.md for the 12 superseded branches and old test results. No source branch was deleted during duplicate cleanup.
+
+| PR | Head | PR CI | Scope |
+| --- | --- | --- | --- |
+| #509 | 5cb2d52 | 50573721093 | Delay individual motions by 0–3 seconds in the exported player |
+| #532 | a234891 | 50573806776 | Mobile list width, action span, small labels and tight leading |
+| #533 | 07704cd | 50573953489 | Gradient strokes in scene coordinates and dash offsets |
+| #503 | 0d6c9d4 | 50573918261 | Select all six lighting profiles in the editor |
+| #451 | bc0f8fa | 50574022520 | Recheck main immediately before Worker dispatch |
+| #381 | 3efc303 | 50574512398 | Enforce reduced motion and constrain bloom in generated scenes |
+| #331 | a0754bd | 50574175279 | Preserve section roles, content ownership and lighting during visual repair |
+| #324 | 855697d | 50574286992 | Capture a selected lower section on both viewports |
+| #330 | b517eb0 | 50574404497 | Validate mobileSequence and focalPoint against local keys |
+| #315 | ea06a8a | 50574421350 | Recover omitted mobile positions from unambiguous sequences |
+| #322 | f6decd1 | 50574560855 | Validate optional navigation destinations |
+| #320 | 95d214a | 50574641261 | Swap occupied mobile positions atomically in the editor |
+| #534 | af4aff4 | 50575039303 | Detect equivalent CSS ordering and pass bounded mobile rhythm to later concepts |
+
+Main CI 50574107390 and Worker 50574108853 succeeded for bfc7056 (#509). Main CI 50574544128 and Worker 50574545485 succeeded for 733e293 (#532). Public release.json matched each revision in sequence. #533 merged as 026e23d. Worker 50574978912 succeeded. CI 50574977530 succeeded and release.json matched 026e23d. The owner review label was present on #451 before guarded dispatch 50575027742. Check the actual merge and release independently.
+
+Integrated the first twelve heads in a disposable worktree based on 733e293 containing #509 and #532. Build passed with 1008 tests passing, 6 skipped, 0 failing. Chromium 156 on Linux passed 15 selected browser and ranking tests. At 320 and 390 px the repaired heading, list and link measured 22, 14 and 14 px. At 768 and 1280 px the same elements retained 32, 12 and 16 px. A horizontal SVG rule produced red and blue pixels at opposite ends. Managed Chromium blocked file URL navigation. The downloaded standalone HTML loaded in memory offline with daylight lighting, keyboard rotation, camera fit and reduced motion at 390 and 1000 px. Use CI for direct file navigation.
+
+Adding af4aff4 and the measurement adapter 7070db6 to the same integration tree passed all 1018 tests with 0 failures and 0 skips. Build passed. Both UDS_BROWSER_MOTION_TEST and UDS_OFFLINE_TRANSITION_TEST were enabled with system Chromium 156. The exported 390 px scene changed after activation and reset to the original canvas when reduced motion was enabled. See docs/concept-measurements.md for the two fixed-budget series.
+
+Provider tests used mocks. The mobile fixture used two provider requests before local correction and zero after. The production Worker health endpoint returned 200 and diagnostics confirmed Workers AI binding. No paid inference or artistic quality score was inferred from these checks. Next verify merged heads, then compare distinct concepts on fixed briefs under an agreed inference budget.
+
 2026-12-19 UTC. Recheck live heads at resume. All PRs target main in marcostavar24633-cyber/unique-design-studio.
 
 ## AI First integration · 19 December 2026 UTC
