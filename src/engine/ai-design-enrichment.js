@@ -8,7 +8,7 @@ import {generateDecorativeSvg} from './ai-svg.js';
 import {generateMotionPlan} from './ai-motion.js';
 import {generateScene} from './ai-scene.js';
 import {scenePlacementCandidates} from './ai-scene-placement.js';
-export async function generateEnrichedDesign(brief,{request,signal,svg=true,motion=true,scene=false,variants=1,refine=false,selectVisual}={}){
+export async function generateEnrichedDesign(brief,{request,signal,svg=true,motion=true,scene='procedural',variants=1,refine=false,selectVisual}={}){
  let design;
  let ranking,variant,alternatives,selectionMethod;
  if(variants>1){
@@ -50,7 +50,7 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
  const [graphic,animation,spatial]=await Promise.all([
   svg==='procedural'?generateVectorArt(JSON.stringify(brief)??''):svg?generateDecorativeSvg({...context,subject},{request:call('svg')}):{source:'disabled',svg:null},
   motion?generateMotionPlan({...context,targets},ids,{request:call('motion')}):{source:'disabled',effects:[]},
-  // Explicit opt-in only: arbitrary sites never receive decorative geometry by default.
+  // Default to local brief-derived geometry without extra provider calls; explicit modes remain supported.
   scene==='assembly'?compileSceneAssembly(brief.sceneAssembly??{}):
   scene==='procedural'?generateProceduralScene(String(brief.sceneBrief??brief.content?.title??design.direction.concept).slice(0,1000)):
   scene?(candidates.length?generateScene({...context,...(sceneBrief?{sceneBrief}:{})},{request:call('scene'),sectionCandidates:candidates}):{source:'unavailable',scene:null,valid:false,reason:'no-suitable-section'}):{source:'disabled',scene:null}
