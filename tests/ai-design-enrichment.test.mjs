@@ -81,7 +81,8 @@ test('utility-only composition does not spend an AI scene request',async()=>{
  assert.equal(result.source,'ai');
  assert.deepEqual(stages,['creative','ux','ui']);
  assert.equal(result.assets.spatial.source,'procedural');
- assert.deepEqual(result.warnings,['spatial unavailable']);
+ assert.ok(result.assets.spatial.scene.objects.length>0);
+ assert.deepEqual(result.warnings,[]);
 });
 
  test('visual selection is optional and cannot override structural checks with an unknown variant',async()=>{
