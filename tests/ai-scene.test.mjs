@@ -71,3 +71,15 @@ test('AI generates compound scenes with inherited transforms',async()=>{
  assert.equal(result.source,'ai');assert.equal(result.valid,true);assert.deepEqual(result.scene.objects[0].position,[2,0,0]);assert.equal(result.scene.objects[0].part,'Frame');
  const invalid=await generateScene({}, {request:async()=>({...scene,assemblies:[]})});assert.equal(invalid.valid,false);
 });
+
+test('scene art direction receives brand palette and material guidance',async()=>{
+ const brief={palette:['#123456','#abcdef'],subject:'Ceramic vessel'};
+ const result=await generateScene(brief,{request:async prompt=>{
+  assert.match(prompt,/coherent material palette/);
+  assert.match(prompt,/contrasting roughness/);
+  assert.match(prompt,/Ceramic vessel/);
+  assert.match(prompt,/#abcdef/);
+  return scene;
+ }});
+ assert.equal(result.source,'ai');
+});
