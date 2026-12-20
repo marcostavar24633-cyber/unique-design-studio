@@ -18,6 +18,15 @@ export async function generateMotionPlan(brief,sectionIds,{request}={}){
  try{
   const raw=await request('Design restrained original motion. JSON only: effects array with sectionId, trigger enter or hover, duration 100–1200 ms, delay 0–500 ms, translateY -40–40 px, opacity 0–1, scale 0.95–1.05. Use optional zero-based elementIndex from targets for individual elements. One effect per target. Follow mobile reading order and avoid delaying actions. Reduced motion disables effects. Data: '+JSON.stringify({brief,sectionIds}));
   const checked=validateMotionPlan(typeof raw==='string'?JSON.parse(raw):raw,sectionIds);
+  if(checked.valid){
+   const targets=Array.isArray(brief?.targets)?brief.targets:[];
+   checked.effects=checked.effects.map(effect=>{
+    const section=targets.find(s=>s.id===effect.sectionId);
+    const elements=Array.isArray(section?.elements)?section.elements:[];
+    const action=effect.elementIndex===undefined?elements.some(e=>e.role==='action'):elements.some(e=>e.index===effect.elementIndex&&e.role==='action');
+    return action&&effect.trigger==='enter'?{...effect,delay:0,opacity:1,translateY:0,scale:1}:effect;
+   });
+  }
   return {...checked,source:checked.valid?'ai':'unavailable'};
  }catch{return {source:'unavailable',effects:[],errors:['Motion generation failed']};}
 }
