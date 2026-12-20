@@ -152,15 +152,19 @@ export async function generateAiPreview(input, options = {}) {
   if (result.source === 'ai') {
     try {
       const {completeDepth}=await import('./ai-spatial-depth.js');
-      const finish=design=>completeDepth(design,options.spatialDepth??project.passthrough.surfaceDepth??true);
+      const {generateProceduralScene}=await import('./procedural-scene.js');
+      const depth=options.spatialDepth??project.passthrough.surfaceDepth??true;
+      const sceneBrief=options.sceneBrief?.trim();
+      const finish=(design,variant=0)=>{
+        const completed=completeDepth(design,depth);
+        if(options.scene!=='procedural'&&completed.assets?.spatial?.scene)return completed;
+        const direction=variant?design.direction?.concept||project.visualDirection:project.visualDirection;
+        const text=sceneBrief||[project.title,direction].filter(Boolean).join(', ')||project.brand;
+        const spatial=generateProceduralScene(text.slice(0,1000),{variant,mobile:options.mobile===true,mode:'cinematic'});
+        return {...completed,assets:{...completed.assets,spatial}};
+      };
       result=finish(result);
-      if(result.alternatives)result.alternatives=result.alternatives.map(finish);
-      if(options.scene==='procedural'||!result.assets?.spatial?.scene){
-        const {generateProceduralScene}=await import('./procedural-scene.js');
-        const text=options.sceneBrief?.trim()||[project.title,project.visualDirection].filter(Boolean).join(', ')||project.brand;
-        const spatial=generateProceduralScene(text.slice(0,1000),{mobile:options.mobile===true,mode:'cinematic'});
-        result.assets={...result.assets,spatial};
-      }
+      if(result.alternatives)result.alternatives=result.alternatives.map(design=>finish(design,design.variant));
       const base=renderAiComposition(result.composition,content);
       const rendered=result.assets?(await import('./ai-enrichment-render.js')).renderEnrichment(base,result.composition,result.assets,{interactive:options.interactive===true}):base;
       return {...result,...rendered,...diagnostics,warnings:[...(result.warnings??[]),...(rendered.warnings??[])],review:reviewAiComposition(result.composition,modelBrief),project,content};
