@@ -10,9 +10,9 @@ test('one asset request each receives the actual subject and bounded element tar
  assert.match(Object.fromEntries(prompts).svg,/"subject":\["Offer"\]/);
  assert.match(Object.fromEntries(prompts).motion,/"index":0,"role":"heading"/);
 });
-test('optional failure preserves core design',async()=>{
+test('AI scene failure recovers procedural geometry and preserves core design',async()=>{
  const result=await generateEnrichedDesign(brief,{scene:true,request:async(_, {stage})=>{if(stage==='scene')throw Error('offline');return responses[stage];}});
- assert.equal(result.source,'ai');assert.equal(result.assets.graphic.source,'ai');assert.equal(result.assets.animation.source,'ai');assert.deepEqual(result.warnings,['spatial unavailable']);
+ assert.equal(result.source,'ai');assert.equal(result.assets.graphic.source,'ai');assert.equal(result.assets.animation.source,'ai');assert.equal(result.assets.spatial.source,'procedural');assert.ok(result.assets.spatial.scene.objects.length>0);assert.deepEqual(result.warnings,[]);
 });
 test('pre-cancelled pipeline never calls provider',async()=>{
  const controller=new AbortController();controller.abort();let calls=0;
@@ -76,7 +76,7 @@ test('utility-only composition does not spend an AI scene request',async()=>{
  }});
  assert.equal(result.source,'ai');
  assert.deepEqual(stages,['creative','ux','ui']);
- assert.equal(result.assets.spatial.reason,'no-suitable-section');
+ assert.equal(result.assets.spatial.source,'procedural');
  assert.deepEqual(result.warnings,['spatial unavailable']);
 });
 
