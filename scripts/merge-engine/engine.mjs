@@ -164,6 +164,9 @@ export async function verifyAfterMerge(gh, { mergeSha, dispatchDeploy = true, sl
   if (dispatchDeploy && out.mainMatches) {
     out.deployDispatched = await dispatch();
     try {
+      if ((await gh.getBranch(BASE)).commit.sha !== mergeSha) {
+        throw new Error('main изменился перед запуском Worker');
+      }
       await gh.dispatchWorkflow('deploy-worker.yml', BASE);
       out.workerDeployDispatched = true;
     } catch (e) {

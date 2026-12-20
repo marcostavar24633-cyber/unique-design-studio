@@ -395,3 +395,14 @@ test('release polling stops at elapsed time budget', async () => {
   assert.deepEqual(sleeps, [15000, 5000]);
   assert.equal(result.deploy, 'unknown');
 });
+
+test('Worker dispatch rechecks main after triggering CI', async () => {
+  const sha='m'.repeat(40);
+  const {gh,calls}=fakeGitHub({runs:[]});
+  gh.getBranch=async()=>({commit:{sha:calls.some(c=>c.url.includes('ci.yml/dispatches'))?'b'.repeat(40):sha}});
+  const result=await verifyAfterMerge(gh,{mergeSha:sha,sleep:noSleep,attempts:1});
+  assert.equal(result.deployDispatched,true);
+  assert.equal(result.workerDeployDispatched,false);
+  assert.match(result.workerDeployError,/main/);
+  assert.ok(!calls.some(c=>c.url.includes('deploy-worker.yml/dispatches')));
+});
