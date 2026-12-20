@@ -83,3 +83,21 @@ test('scene art direction receives brand palette and material guidance',async()=
  }});
  assert.equal(result.source,'ai');
 });
+
+test('generated scenes report material and base color fit without another model call',async()=>{
+ let calls=0;
+ const result=await generateScene({sceneBrief:'frosted glass sculpture and matte metal base'},{
+  request:async()=>{
+   calls++;
+   return {...scene,objects:[{...object,color:scene.background,materialPreset:'chrome'}]};
+  }
+ });
+ assert.equal(calls,1);
+ assert.equal(result.source,'ai');
+ assert.deepEqual(result.materialReview.issues,[
+  {kind:'missing-material',intent:'glass'},
+  {kind:'missing-finish',intent:'matte'},
+  {kind:'low-base-color-contrast',index:0}
+ ]);
+ assert.equal(result.scene.objects[0].metalness,1);
+});
