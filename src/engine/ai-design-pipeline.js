@@ -2,6 +2,7 @@ import {reviewAiComposition} from './ai-composition-review.js';
 import {generateCreativeDirection} from './ai-creative-direction.js';
 import {generateUxArchitecture} from './ai-ux-architecture.js';
 import {generateAiComposition,planSectionRepair,validateAiComposition} from './ai-composition.js';
+import {completeDepth} from './ai-spatial-depth.js';
 import {assessSpatialIntent} from './ai-spatial-intent.js';
 export async function generateAiDesign(brief,{request,signal}={}){
  const stages=[];
@@ -63,6 +64,9 @@ export async function generateAiDesign(brief,{request,signal}={}){
     feedback = blocking.map(issue => issue.message).join('; ');
     failureKind='structural-review';
     continue;
+  }
+  if(attempt===1&&creative.direction.spatialIntent.mode==='relief'&&!assessSpatialIntent(result.composition,creative.direction.spatialIntent)?.applied){
+   Object.assign(result,completeDepth({...result,direction:creative.direction},true));
   }
   const spatialIntent=assessSpatialIntent(result.composition,creative.direction.spatialIntent);
   const candidate={...result,review,direction:creative.direction,architecture:ux.architecture,stages,spatialIntent};
