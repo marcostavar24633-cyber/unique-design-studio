@@ -5640,13 +5640,14 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  const interactiveScene=document.createElement('input');
  interactiveScene.type='checkbox';
  interactiveScene.id='ai-webgl-export';
+ interactiveScene.checked=true;
  interactiveLabel.append(interactiveScene,' Интерактивное 3D в HTML');
  const offlineLabel=document.createElement('label');
  const offlineScene=document.createElement('input');
  offlineScene.type='checkbox';
  offlineScene.id='ai-offline-3d';
  offlineScene.checked=false;
- offlineLabel.hidden=true;
+ offlineLabel.hidden=!interactiveScene.checked;
  offlineLabel.append(offlineScene,' Встроить Three.js для 3D без сети. Если отключить, библиотека загрузится с jsDelivr.');
  interactiveScene.addEventListener('change',()=>{offlineLabel.hidden=!interactiveScene.checked;});
  sceneFile.onchange=async()=>{
