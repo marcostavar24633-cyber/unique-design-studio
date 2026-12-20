@@ -39,7 +39,7 @@ function createInspector(brief, content, options, maximum) {
       if (seen.has(key)) return unavailable('duplicate render');
       seen.add(key);
       const visual = await reviewAiPreview(rendered, brief, {
-        capture, motionAudit, signal,
+        capture, motionAudit, signal, sectionId:options.sectionId,
         request(payload, context) {
           if (!available()) throw new Error('Vision unavailable');
           calls++;
