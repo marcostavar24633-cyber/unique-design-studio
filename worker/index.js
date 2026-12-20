@@ -400,7 +400,7 @@ export default {
 
       if (pipeline) {
         const design = await generateEnrichedDesign(brief, {
-          svg:input.svg === true, motion:input.motion === true, scene:input.scene === true,
+          svg:input.svg === true, motion:input.motion === true, scene:input.scene === true ? true : 'procedural',
           variants:input.compare === true ? (input.variantCount === 2 ? 2 : 10) : 1, refine:input.refine === true, signal,
           request: async (prompt, { stage, maxTokens }) => {
             const { result } = await call(prompt, stage, stage==='refine' ? 0.2 : 0.5, maxTokens);

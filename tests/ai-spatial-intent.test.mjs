@@ -6,7 +6,7 @@ import {refineAiDesign} from '../src/engine/ai-design-refinement.js';
 import {validateCreativeDirection} from '../src/engine/ai-creative-direction.js';
 import {generateAiComposition} from '../src/engine/ai-composition.js';
 import {renderAiComposition} from '../src/engine/ai-composition-render.js';
-import {assessSpatialIntent,SPATIAL_INTENT_WARNING} from '../src/engine/ai-spatial-intent.js';
+import {assessSpatialIntent} from '../src/engine/ai-spatial-intent.js';
 
 const brief={content:{title:'Sculptural product',cta:{href:'#ai-hero',label:'Explore'},body:'Details'},requiredKeys:['title','cta','body']};
 const baseDirection={concept:'Original',audience:'Readers',visualLanguage:'Sculptural',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']};
@@ -45,24 +45,21 @@ test('AI chooses intent and UI creates original contour and relief automatically
  assert.deepEqual(result.composition.sections[0].elements[1].style.spatial.contour,shape);
 });
 
-test('flat direction stays flat without imposing a contour or extra AI call',async()=>{
+test('flat direction is normalized and repaired within the existing budget',async()=>{
  const calls=[];
- const r=await generateAiDesign(brief,{request:provider('flat',[flat()],calls)});
+ const r=await generateAiDesign(brief,{request:provider('flat',[flat(),sculpted()],calls)});
  assert.equal(r.source,'ai');assert.equal(r.attempts,1);
- assert.deepEqual(r.spatialUi,{surfaces:0,extrusions:0,contours:0});
+ assert.ok(r.spatialUi.surfaces+r.spatialUi.extrusions>0);
  assert.equal(r.spatialIntent.applied,true);
  assert.equal(calls.length,3);
 });
 
-test('failed optional correction retains the valid site and explains missing spatial intent',async()=>{
+test('failed mandatory correction rejects the incomplete site',async()=>{
  for(const second of [flat(),null]){
   const calls=[];
   const r=await generateEnrichedDesign(brief,{request:provider('contour',[flat(),second],calls),svg:false,motion:false,scene:false});
-  assert.equal(r.source,'ai');assert.equal(r.attempts,2);
-  assert.equal(r.spatialIntent.applied,false);
-  assert.ok(r.warnings.includes(SPATIAL_INTENT_WARNING));
-  assert.equal(r.spatialUi.contours,0);assert.equal(calls.length,4);
-  assert.equal(r.composition.sections[0].elements[1].role,'action');
+  assert.equal(r.source,'unavailable');
+  assert.equal(r.composition,null);assert.equal(calls.length,4);
  }
 });
 
@@ -83,7 +80,7 @@ test('legacy direction remains valid and malformed optional intent is not treate
  }
 });
 
-test('flat direction removes generated relief without spending another UI call or touching source data',async()=>{
+test('legacy flat direction preserves generated relief without touching source data',async()=>{
  const input=sculpted(),calls=[];
  input.lighting={angle:195};
  input.sections[0].style={gap:32,spatial:{type:'surface',depth:6}};
@@ -92,11 +89,21 @@ test('flat direction removes generated relief without spending another UI call o
  const result=await generateAiDesign(brief,{request:provider('flat',[input],calls)});
  assert.deepEqual(calls.map(c=>c.stage),['creative','ux','ui']);
  assert.equal(result.spatialIntent.applied,true);
- assert.deepEqual(result.spatialUi,{surfaces:0,extrusions:0,contours:0});
+ assert.deepEqual(result.spatialUi,{surfaces:2,extrusions:1,contours:1});
  assert.deepEqual(result.composition.lighting,{angle:195});
  assert.equal(result.composition.sections[0].style.gap,32);
  assert.equal(result.composition.sections[0].elements[0].style.fontSize,44);
  assert.deepEqual(input,original);
  const strict=await generateAiComposition({...brief,creativeDirection:direction('flat')},{request:async()=>input});
  assert.equal(strict.spatialUi.contours,1);
+});
+
+test('missing relief is recovered locally without a UI retry',async()=>{
+ const calls=[];
+ const result=await generateAiDesign(brief,{request:provider('relief',[flat(),flat()],calls)});
+ assert.equal(result.source,'ai');
+ assert.equal(result.attempts,1);
+ assert.equal(result.spatialIntent.applied,true);
+ assert.ok(result.spatialUi.extrusions+result.spatialUi.surfaces>0);
+ assert.deepEqual(calls.map(c=>c.stage),['creative','ux','ui']);
 });
