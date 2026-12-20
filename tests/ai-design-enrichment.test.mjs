@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import {generateEnrichedDesign} from '../src/engine/ai-design-enrichment.js';
 const brief={content:{title:'Offer'},requiredKeys:['title']};
 const responses={creative:{concept:'Original',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']},ux:{sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]},ui:{sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]},svg:{width:100,height:100,shapes:[{type:'circle',cx:50,cy:50,r:20,fill:'#123456'}]},motion:{effects:[]}};
+test('one asset request each receives the actual subject and bounded element targets',async()=>{
+ const prompts=[];
+ await generateEnrichedDesign(brief,{request:async(prompt,{stage})=>{prompts.push([stage,prompt]);return responses[stage];}});
+ assert.equal(prompts.filter(([s])=>s==='svg').length,1);
+ assert.match(Object.fromEntries(prompts).svg,/"subject":\["Offer"\]/);
+ assert.match(Object.fromEntries(prompts).motion,/"index":0,"role":"heading"/);
+});
 test('optional failure preserves core design',async()=>{
  const result=await generateEnrichedDesign(brief,{scene:true,request:async(_, {stage})=>{if(stage==='scene')throw Error('offline');return responses[stage];}});
  assert.equal(result.source,'ai');assert.equal(result.assets.graphic.source,'ai');assert.equal(result.assets.animation.source,'ai');assert.deepEqual(result.warnings,['spatial unavailable']);
@@ -12,3 +19,76 @@ test('pre-cancelled pipeline never calls provider',async()=>{
  const result=await generateEnrichedDesign(brief,{signal:controller.signal,request:async()=>{calls++;}});
  assert.equal(result.source,'unavailable');assert.equal(calls,0);
 });
+
+test('procedural option builds vector art from the brief without a graphics request',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign(brief,{svg:'procedural',request:async(_, {stage})=>{stages.push(stage);return responses[stage];}});
+ assert.equal(result.assets.graphic.source,'procedural');
+ assert.equal(stages.includes('svg'),false);
+});
+
+test('procedural spatial option uses scene brief without a scene provider request',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign({...brief,sceneBrief:'2 золотых кольца'},{scene:'procedural',request:async(_, {stage})=>{stages.push(stage);return responses[stage];}});
+ assert.equal(result.assets.spatial.source,'procedural');
+ assert.equal(result.assets.spatial.scene.objects.length,2);
+ assert.equal(stages.includes('scene'),false);
+});
+
+test('AI scene stage receives explicit description and generates original compound assets only when enabled',async()=>{
+ const stageCalls=[];
+ const request=async(prompt,{stage})=>{
+  stageCalls.push(stage);
+  if(stage!=='scene')return responses[stage];
+  assert.match(prompt,/custom modular frame/);
+  assert.match(prompt,/return assemblies instead of objects/);
+  return {background:'#ffffff',camera:[0,0,8],assemblies:[{part:'Frame',children:[{geometry:'box'},{geometry:'torus',position:[1,0,0]}]}]};
+ };
+ const described={...brief,sceneBrief:'custom modular frame'};
+ const disabled=await generateEnrichedDesign(described,{request});
+ assert.equal(disabled.assets.spatial.source,'disabled');assert.equal(stageCalls.includes('scene'),false);
+ const enabled=await generateEnrichedDesign(described,{request,scene:true});
+ assert.equal(enabled.source,'ai');assert.equal(enabled.assets.spatial.source,'ai');
+ assert.equal(enabled.assets.spatial.scene.objects.length,2);
+ assert.deepEqual(enabled.assets.spatial.scene.objects.map(o=>o.part),['Frame','Frame']);
+ assert.deepEqual(enabled.warnings,[]);
+});
+
+test('scene stage receives allowed section metadata and returns validated placement without another call',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign(brief,{svg:false,motion:false,scene:true,request:async(prompt,{stage})=>{
+  stages.push(stage);
+  if(stage!=='scene')return responses[stage];
+  assert.match(prompt,/"sectionId":"intro"/);
+  return {background:'#ffffff',camera:[0,0,8],assemblies:[{geometry:'box'}],placement:{sectionId:'intro'}};
+ }});
+ assert.deepEqual(stages,['creative','ux','ui','scene']);
+ assert.deepEqual(result.assets.spatial.placement,{sectionId:'intro'});
+});
+
+test('utility-only composition does not spend an AI scene request',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign(brief,{svg:false,motion:false,scene:true,request:async(_, {stage})=>{
+  stages.push(stage);
+  if(stage==='ux')return {sections:[{...responses.ux.sections[0],id:'contact',purpose:'Contact details'}]};
+  if(stage==='ui')return {sections:[{...responses.ui.sections[0],id:'contact',purpose:'Contact details'}]};
+  return responses[stage];
+ }});
+ assert.equal(result.source,'ai');
+ assert.deepEqual(stages,['creative','ux','ui']);
+ assert.equal(result.assets.spatial.reason,'no-suitable-section');
+ assert.deepEqual(result.warnings,['spatial unavailable']);
+});
+
+ test('visual selection is optional and cannot override structural checks with an unknown variant',async()=>{
+  for(const mode of ['unknown','failure','valid']){
+   let ui=0,called=0;
+   const result=await generateEnrichedDesign(brief,{variants:2,svg:false,motion:false,request:async(_, {stage})=>{
+    if(stage==='ui'){ui++;return {sections:[{...responses.ui.sections[0],elements:[{...responses.ui.sections[0].elements[0],span:ui===1?12:10}]}]};}
+    return responses[stage];
+   },selectVisual:async candidates=>{called++;if(mode==='failure')throw Error('offline');return mode==='valid'?candidates.at(-1).variant:999;}});
+   assert.equal(result.source,'ai');assert.equal(called,1);
+   assert.equal(result.selectionMethod,mode==='valid'?'visual':'structural');
+   assert.equal(result.alternatives.some(c=>c.variant===result.variant),false);
+  }
+ });

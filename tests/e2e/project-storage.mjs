@@ -27,9 +27,15 @@ try {
   const context = await browser.newContext();
   await context.addInitScript(() => {
     const original = Storage.prototype.setItem;
-    Storage.prototype.setItem = function(key, value) {
+    // Seed a readable primary snapshot before simulating a full storage area.
+    if (location.pathname === '/studio/index.html' && location.search === '?full') {
+      const newer = JSON.parse(sessionStorage.getItem('fixture'));
+      localStorage.setItem('uds:studio:v1', JSON.stringify(newer));
+    }
+
+    Storage.prototype.setItem = function() {
+      if (this === sessionStorage) return original.apply(this, arguments);
       throw new DOMException('Quota exceeded', 'QuotaExceededError');
-      return original.call(this, key, value);
     };
   });
   const page = await context.newPage();
@@ -62,6 +68,27 @@ try {
   });
   check(backupBeforeReload === 'BACKUP E2E', 'резервная копия была перезаписана до перезагрузки: ' + backupBeforeReload);
 
+  // The first emergency read can abort during navigation. Preserve the same
+  // revision through a successful retry and a completely unreadable startup.
+  await page.addInitScript(() => {
+    const original = IDBFactory.prototype.open;
+    let failures = location.search === '?unreadable' ? 2 : 1;
+    IDBFactory.prototype.open = function(name, ...args) {
+      if (name === 'uds-emergency-project-backup' && failures-- > 0) {
+        throw new DOMException('Interrupted read', 'AbortError');
+      }
+      return original.call(this, name, ...args);
+    };
+  });
+  const revision = await page.evaluate(async () =>
+    (await (await import('/studio/project-storage.js')).loadEmergencyBackup()).savedAt);
+  await page.goto(base + '/studio/index.html?unreadable', {waitUntil:'networkidle'});
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+  await page.goto(base + '/studio/index.html', {waitUntil:'networkidle'});
+  const restored = await page.evaluate(async () =>
+    (await (await import('/studio/project-storage.js')).loadEmergencyBackup()));
+  check(restored.savedAt === revision && restored.state.raw.brand === 'BACKUP E2E',
+    'startup replaced an unreadable backup or advanced its revision');
   await page.reload({ waitUntil: 'networkidle' });
   try {
     await page.waitForFunction(() => document.querySelector('#form [data-path="brand"]')?.value === 'BACKUP E2E', null, { timeout: 15000 });
@@ -83,8 +110,92 @@ try {
     throw new Error('Восстановление после перезагрузки не завершилось: ' + JSON.stringify(debug) + '; ' + error.message);
   }
   check(await page.locator('#form [data-path="brand"]').inputValue() === 'BACKUP E2E', 'после перезагрузки не восстановлен бренд из IndexedDB');
+  await page.evaluate(async () => {
+    const { loadEmergencyBackup } = await import('/studio/project-storage.js');
+    const { state, savedAt } = await loadEmergencyBackup();
+    state.raw.brand = 'NEWER LOCAL';
+    sessionStorage.setItem('fixture', JSON.stringify({ ...state, _udsSavedAt: savedAt + 60000 }));
+  });
+  await page.goto(base + '/studio/index.html?full', { waitUntil: 'networkidle' });
+  check(await page.locator('#form [data-path="brand"]').inputValue() === 'NEWER LOCAL',
+    'при переполнении устаревшая копия IndexedDB заменила более свежий локальный проект');
+  await page.locator('#form [data-path="brand"]').evaluate(input => {
+    input.value = 'LAST EDIT';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.evaluate(async () => {
+    const { loadEmergencyBackup } = await import('/studio/project-storage.js');
+    for (let i = 0; i < 100; i++) {
+      if ((await loadEmergencyBackup())?.state.raw.brand === 'LAST EDIT') return;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    throw new Error('Последняя правка не записана в IndexedDB');
+  });
+  const session = await context.newCDPSession(page);
+  const crashed = page.waitForEvent("crash");
+  session.send("Page.crash").catch(() => {});
+  await crashed;
+  await page.close();
+  const reopened = await context.newPage();
+  reopened.on('pageerror', error => errors.push(error.message));
+  await reopened.goto(base + '/studio/index.html', { waitUntil: 'networkidle' });
+  check(await reopened.locator('#form [data-path="brand"]').inputValue() === 'LAST EDIT',
+    'в новой вкладке не восстановлена последняя подтверждённая правка из IndexedDB');
+  // Corruption must neither restore an invalid project nor fence off future writes.
+  await reopened.evaluate(async () => {
+    const { loadEmergencyBackup, scheduleEmergencyBackup, flushPending } = await import('/studio/project-storage.js');
+    const { state, savedAt } = await loadEmergencyBackup();
+    await new Promise((resolve, reject) => {
+      const open = indexedDB.open('uds-emergency-project-backup', 1);
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction('state', 'readwrite');
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error);
+        tx.objectStore('state').put({ id: 'latest', savedAt: savedAt + 60000, state: {raw: []} });
+        db.close();
+      };
+    });
+    if (await loadEmergencyBackup()) throw Error('Повреждённая копия принята');
+    state.raw.brand = 'RECOVERED';
+    const write = scheduleEmergencyBackup(state, savedAt + 1);
+    flushPending();
+    await write;
+  });
+  await reopened.reload({ waitUntil: 'networkidle' });
+  check(await reopened.locator('#form [data-path="brand"]').inputValue() === 'RECOVERED',
+    'повреждённая копия помешала следующему сохранению');
   check(errors.length === 0, 'ошибки JavaScript: ' + errors.join('; '));
   await context.close();
+
+  // An edit survives cancelled replacement even if neither storage can write.
+  const failed = await browser.newContext();
+  await failed.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', { value: undefined });
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(...args) {
+      if (this === sessionStorage) return write.apply(this, args);
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    };
+  });
+  const guarded = await failed.newPage();
+  guarded.on('pageerror', error => failures.push(error.message));
+  await guarded.goto(`${base}/studio/index.html`, { waitUntil: 'networkidle' });
+  await guarded.fill('#qs-niche', 'Студия');
+  await guarded.fill('#qs-brand', 'UNSAVED');
+  await guarded.click('#quick-start [type="submit"]');
+  await guarded.waitForFunction(() => document.querySelector('#toast').textContent.includes('Скачайте JSON'));
+  const dialogs = [];
+  guarded.on('dialog', async dialog => {
+    dialogs.push(dialog.type());
+    await dialog.dismiss();
+  });
+  await guarded.evaluate(() => document.querySelector('#new').click());
+  check(await guarded.inputValue('#form [data-path="brand"]') === 'UNSAVED', 'потерян проект при отмене замены');
+  await guarded.reload({timeout:5000}).catch(() => {});
+  check(dialogs.join(',') === 'confirm,beforeunload', 'нет предупреждения о несохранённом проекте');
+  await failed.close();
 } finally {
   await browser.close();
   server.close();

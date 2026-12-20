@@ -6,3 +6,4 @@ tests/e2e/screenshots/
 
 # Журнал и блокировка Merge Engine (локальное состояние)
 .merge-engine/
+/build/android/

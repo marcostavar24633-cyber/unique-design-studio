@@ -320,7 +320,7 @@ try {
   await addedImage.waitFor({ state: 'visible', timeout: 10000 });
   await addedImage.scrollIntoViewIfNeeded();
   await page.click('#canvas-inspector-close');
-  await addedImage.locator('img').click({ force: true });
+  await addedImage.locator('img').click();
   await page.click('#canvas-options-trigger');
   await page.waitForFunction(() => [...document.querySelector('#canvas-element-style')?.options || []].some(option => option.value === 'polaroid'));
   const photoResizeHandle = preview.locator('.uds-resize-handle');
@@ -338,7 +338,7 @@ try {
   await waitForFrameSourceChange(beforePhotoResize);
   const resizedPhoto = await addedImage.locator('img').evaluate(node => ({ width: Number.parseFloat(getComputedStyle(node).width), height: Number.parseFloat(getComputedStyle(node).height), frameWidth: Number.parseFloat(getComputedStyle(node.closest('figure')).width), objectFit: getComputedStyle(node).objectFit }));
   check(resizedPhoto.width >= 40 && resizedPhoto.height >= 24 && Math.abs(resizedPhoto.width - resizedPhoto.frameWidth) < 2 && resizedPhoto.objectFit === 'cover', `размер фото оторвался от рамки: ${JSON.stringify(resizedPhoto)}`);
-  await addedImage.locator('img').click({ force: true });
+  await addedImage.locator('img').click();
   await page.click('#canvas-options-trigger');
   const beforePhotoRotation = await currentFrameSource();
   await page.locator('#canvas-rotation').evaluate(input => { input.value = '18'; input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })); });
@@ -357,6 +357,7 @@ try {
   const beforePhotoStyle = await currentFrameSource();
   await page.selectOption('#canvas-element-style', 'polaroid');
   await waitForFrameSourceChange(beforePhotoStyle);
+  await addedImage.locator('[data-uds-canvas-style="polaroid"]').waitFor({ state: "attached" });
   check(await addedImage.locator('[data-uds-canvas-style="polaroid"]').count() === 1, 'стиль фото «Полароид» не сохранился на выбранном элементе');
   const rectangleImageStyle = await addedImage.locator('img').evaluate(node => ({ radius: getComputedStyle(node).borderRadius, fit: getComputedStyle(node).objectFit }));
   check(rectangleImageStyle.radius !== '50%' && rectangleImageStyle.fit === 'cover', `фото должно оставаться прямоугольным со скруглением: ${JSON.stringify(rectangleImageStyle)}`);
@@ -500,7 +501,10 @@ try {
     const panelScrollBefore = await editorPanel.evaluate(node => node.scrollTop);
     await page.mouse.move(point.x, point.y);
     await page.mouse.wheel(0, 360);
-    await page.waitForTimeout(100);
+    // Playwright dispatches the wheel event before asynchronous scrolling completes.
+    await page.waitForFunction(before => document.querySelector('.panel')?.scrollTop > before, panelScrollBefore, { timeout: 5000 }).catch(error => {
+      if (error.name !== 'TimeoutError') throw error; // Retain the detailed assertion below.
+    });
     const scrollState = await editorPanel.evaluate(panel => ({ panelTop: panel.scrollTop, panelHeight: panel.clientHeight, panelScrollHeight: panel.scrollHeight }));
     check(scrollState.panelTop > panelScrollBefore,
       `колесо над вариантами геометрии не прокрутило панель: ${JSON.stringify({ panelScrollBefore, ...scrollState })}`);
@@ -581,6 +585,7 @@ try {
     if(route.request().method()==='OPTIONS') return route.fulfill({status:204,headers});
     const body=route.request().postDataJSON();
     const elements=body.brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1}));
+    elements.find(e=>e.role==='heading').style={mobileFontSize:64,fontSize:48,lineHeight:120};
     return route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({composition:{sections:[{id:'intro',purpose:'Intro',elements}]}})});
   });
   await page.getByRole('button',{name:'ИИ: индивидуальная композиция (предпросмотр)'}).click();
@@ -588,7 +593,142 @@ try {
   await aiFrame.waitFor({state:'visible',timeout:15000});
   check((await aiFrame.getAttribute('srcdoc')).includes('Версия после изменений E2E'),'AI preview lost project title');
   check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'AI preview modified main project');
+  await page.getByRole('button',{name:'Сохранить ИИ-композицию',exact:true}).click();
+  await page.getByRole('button',{name:'Восстановить ИИ-композицию',exact:true}).click();
+  await page.getByText('Сохранённая ИИ-композиция восстановлена.',{exact:true}).waitFor();
+  check((await aiFrame.getAttribute('srcdoc')).includes('Версия после изменений E2E'),'Restored AI preview lost content');
+  await page.getByLabel('Фон секции',{exact:true}).fill('#eeeeee');
+  await page.getByRole('button',{name:'Применить оформление секции',exact:true}).click();
+  await page.getByText('Композиция обновлена. Основной проект не изменён.',{exact:true}).waitFor();
+  check((await aiFrame.getAttribute('srcdoc')).includes('#eeeeee'),'AI editor did not apply background');
+  check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'AI editor modified main project');
+  let reviews=0;
+  await page.route('https://example.test/api/visual-review',async route=>{
+    const headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type'};
+    if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+    const body=route.request().postDataJSON();
+    check(Object.keys(body).length===2,'Only images may leave the editor');
+    for(const [key,w,h] of [['desktop',768,480],['mobile',312,640]]){
+      const png=Buffer.from(body[key].split(',')[1],'base64');
+      check(png.readUInt32BE(16)===w&&png.readUInt32BE(20)===h,'Wrong screenshot dimensions');
+    }
+    reviews++;
+    const scores={originality:20,composition:15,business:15,typography:reviews===2?10:4,color:10,imagery:10,mobile:10,ux:5,motion:0};
+    await route.fulfill({status:200,headers,json:{review:{scores,issues:[]}}});
+  });
+  const critic=page.getByRole('button',{name:'Оценить экраны и исправить типографику'});
+  await critic.click();
+  await page.waitForFunction(()=>!document.querySelector('.ai-layout-review button:not([hidden]):disabled')&&document.querySelector('#visual-review-status').textContent.includes('/95'),null,{timeout:10000});
+  check(reviews===2&&(await aiFrame.getAttribute('srcdoc')).includes('--ai-mobile-size:28px'),'Visual repair was not verified');
+  await page.getByRole('button',{name:'Отменить исправление',exact:true}).click();
+  check((await aiFrame.getAttribute('srcdoc')).includes('--ai-mobile-size:64px'),'Visual undo failed');
+  await critic.click();
+  await page.waitForFunction(()=>document.querySelector('#visual-review-status').textContent.includes('Черновик не изменён.'),null,{timeout:10000});
+  check(reviews===4&&(await aiFrame.getAttribute('srcdoc')).includes('--ai-mobile-size:64px'),'Equal AI scores must preserve original');
+  const repairType = page.getByRole('button',{name:'Исправить типографику',exact:true});
+  await repairType.click({timeout:8000});
+  const undoType = page.getByRole('button',{name:'Отменить исправление',exact:true});
+  await undoType.waitFor({timeout:8000});
+  check((await aiFrame.getAttribute('srcdoc')).includes('--ai-mobile-size:28px'),'Mobile correction missing');
+  await undoType.click();
+  check((await aiFrame.getAttribute('srcdoc')).includes('--ai-mobile-size:64px'),'Undo lost original typography');
+  await repairType.click();
+  await undoType.waitFor();
+  check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'Review changed main project');
+  const photoReview = await page.evaluate(async () => {
+    const {inspectLayout,widths} = await import('/studio/ai-layout-review.js');
+    const canvas = document.createElement('canvas');
+    canvas.width = 80;
+    canvas.height = 10;
+    const elements = [{role:'image',contentKey:'photo',row:1,column:1,span:12,mobileOrder:1,style:{imageRatio:'1/1'}}];
+    const draft = {composition:{sections:[{id:'image',purpose:'Фото',elements}]},
+      content:{photo:{src:canvas.toDataURL(),alt:''}}};
+    const {compareDirections} = await import('/studio/ai-ranking.js');
+    const [review] = await compareDirections(draft,[{composition:draft.composition}],()=>true);
+    if (widths.join(',') !== '320,375,390,768,1024,1280,1440' ||
+        review.before !== 2*widths.length+1 || review.issues.length !== widths.length+1 ||
+        review.candidate.composition.sections[0].elements[0].style.imageFit !== 'contain') {
+      throw new Error('Photo correction was not measured before and after');
+    }
+    return inspectLayout(draft);
+  });
+  check(photoReview.filter(i=>i.code==='photo').length===14,'Missing crop or resolution warning');
+  check(photoReview.filter(i=>i.code==='alt').length===1,'Missing image description warning');
+  const beforeDirections = await aiFrame.getAttribute('srcdoc');
+  await page.getByRole('button',{name:'Сравнить 10 вариантов дизайна'}).click();
+  const options = page.locator('.ai-directions article');
+  await options.nth(9).waitFor({timeout:120000});
+  const firstCard = options.first();
+  check(await firstCard.locator('canvas').getAttribute('width')==='1280','Desktop snapshot missing');
+  await firstCard.getByText('Показать на телефоне').click();
+  check(await firstCard.locator('canvas').getAttribute('width')==='390','Mobile snapshot missing');
+  check(await firstCard.locator('canvas').evaluate(canvas=>canvas.getBoundingClientRect().width <= canvas.parentElement.clientWidth+1),'Snapshot too wide');
+  check(await options.count() === 10,'Expected ten directions');
+  check(await aiFrame.getAttribute('srcdoc') === beforeDirections,'Comparison changed draft');
+  await page.getByRole('button',{name:'Применить · Компактный'}).click();
+  check((await aiFrame.getAttribute('srcdoc')).includes('--ai-gap:12px'),'Compact direction not applied');
+  check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'Direction modified project');
+  await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
+  check(await aiFrame.getAttribute('srcdoc') === beforeDirections,'Undo lost original composition');
+  const draftHeading = page.locator('.draft-copy textarea');
+  const applyCopy = page.getByRole('button',{name:'Применить текст',exact:true});
+  await draftHeading.fill('Новая версия <тест>');
+  await applyCopy.click();
+  check((await aiFrame.getAttribute('srcdoc')).includes('Новая версия &lt;тест&gt;'),'Draft text was not escaped');
+  await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
+  check((await draftHeading.inputValue())==='Версия после изменений E2E','Undo lost previous title');
+  await page.getByRole('button',{name:'Повторить правку',exact:true}).click();
+  check((await draftHeading.inputValue())==='Новая версия <тест>','Redo lost edited title');
+  await page.getByRole('button',{name:'Сохранить ИИ-композицию',exact:true}).click();
+  await page.getByRole('button',{name:'Восстановить ИИ-композицию',exact:true}).click();
+  await page.getByText('Сохранённая ИИ-композиция восстановлена.',{exact:true}).waitFor();
+  check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'Content edits modified main project');
+  await page.route('https://example.test/api/generate-landing',route=>route.abort());
+  await page.getByRole('button',{name:'ИИ: индивидуальная композиция (предпросмотр)'}).click();
+  await aiFrame.waitFor({state:'visible', timeout:10000});
+  check(await draftHeading.inputValue()==='Новая версия <тест>', 'Failed regeneration discarded draft');
+  const [aiDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button',{name:'Скачать ИИ-сайт (HTML)',exact:true}).click()
+  ]);
+  const aiHtml = readFileSync(await aiDownload.path(),'utf8');
+  check(aiHtml.includes('--ai-mobile-size:28px') && aiHtml.includes('--ai-font:48px'),'Export lost responsive typography');
+  check(aiHtml.includes('<title>Новая версия &lt;тест&gt;</title>') && aiHtml.includes('<h1>Новая версия &lt;тест&gt;</h1>') && aiHtml.includes('#eeeeee'), 'AI HTML lost title or edited style');
   await page.unroute('https://example.test/api/generate-landing');
+  const namedProject=JSON.parse(readFileSync(join(root,'studio/showcase/orbit.json'),'utf8'));
+  for(const object of namedProject.scene.objects.slice(0,2))object.part='Корпус';
+  await page.setInputFiles('#ai-scene-file',{name:'assembly.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(namedProject))});
+  await page.getByText('Сцена добавлена. В предпросмотре показана SVG-проекция.',{exact:true}).waitFor();
+  const scenePreview=await aiFrame.evaluate(frame=>frame.srcdoc);
+  check(scenePreview.includes('ai-scene-fallback')&&!scenePreview.includes('<script'),'3D draft must remain a script-free SVG preview');
+  await page.check('#ai-webgl-export');
+  const [interactiveDownload]=await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button',{name:'Скачать ИИ-сайт (HTML)',exact:true}).click()
+  ]);
+  const interactiveHtml=readFileSync(await interactiveDownload.path(),'utf8');
+  check(interactiveHtml.includes('data-uds-player')&&interactiveHtml.includes('fill-rule="evenodd"'),'3D export lost scene player or SVG holes');
+  const exportedSite=await page.context().newPage();
+  try{
+    await exportedSite.route('**/*',route=>route.abort());
+    await exportedSite.setContent(interactiveHtml);
+    const part=exportedSite.getByRole('checkbox',{name:'Корпус',exact:true});
+    await part.check();
+    await exportedSite.locator('[data-uds-player] button').click();
+    await exportedSite.getByText('3D недоступно.',{exact:false}).waitFor();
+    check(await part.isChecked(),'Offline fallback lost grouped selection');
+    check(await exportedSite.locator('[data-uds-player] svg').isVisible(),'Offline export lost SVG');
+  }finally{await exportedSite.close();}
+  await page.check('#ai-offline-3d');
+  const [embedded]=await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button',{name:'Скачать ИИ-сайт (HTML)',exact:true}).click()
+  ]);
+  const standalone=readFileSync(await embedded.path(),'utf8');
+  check(standalone.includes('data:text/javascript;base64,')&&!standalone.includes('cdn.jsdelivr.net/npm/three'),'Missing standalone Three.js');
+  check(standalone.includes('three.js authors'),'Missing Three.js license');
+  await page.uncheck('#ai-webgl-export');
+  await (await import('./design-pipeline.mjs')).testDesignPipeline(page);
   await page.click('#ptab-editor');
 
   // Publish Manager только подготавливает команду и ведёт локальную историю: реальный deploy не запускается.
