@@ -46,7 +46,12 @@ export function renderEnrichment(rendered,composition,assets={},{interactive=fal
   try{
    const placement=planScenePlacement(composition,assets.spatial.placement?.sectionId);
    if(placement.status==='no-fit'){
-    warnings.push('No suitable section for spatial scene');
+    if(assets.spatial.source==='procedural'){
+     const markup=interactive?scenePlayerMarkup(assets.spatial.scene):'<div class="ai-scene-fallback" aria-hidden="true">'+renderSceneFallback(assets.spatial.scene,{thumbnail:true})+'</div>';
+     if(!html.includes('</main>'))throw new Error('Spatial appendix target missing');
+     html=html.replace('</main>',()=>'<section class="ai-spatial-appendix" aria-label="3D">'+markup+'</section></main>');
+     css+='.ai-spatial-appendix{width:100%;max-width:640px;margin:24px auto;min-width:0}.ai-spatial-appendix svg,.ai-spatial-appendix [data-uds-player]{display:block;width:100%;max-width:100%;height:auto}';
+    }else warnings.push('No suitable section for spatial scene');
    }else{
     const markup=interactive?scenePlayerMarkup(assets.spatial.scene):
      '<div class="ai-scene-fallback" aria-hidden="true">'+renderSceneFallback(assets.spatial.scene,{thumbnail:true})+'</div>';
