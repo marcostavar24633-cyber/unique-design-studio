@@ -9,6 +9,10 @@ test('one asset request each receives the actual subject and bounded element tar
  assert.equal(prompts.filter(([s])=>s==='svg').length,1);
  assert.match(Object.fromEntries(prompts).svg,/"subject":\["Offer"\]/);
  assert.match(Object.fromEntries(prompts).motion,/"index":0,"role":"heading"/);
+ for(const stage of ["svg","motion"]){
+  assert.match(Object.fromEntries(prompts)[stage],/"visualConsistency"/);
+  assert.match(Object.fromEntries(prompts)[stage],/preserve text contrast/);
+ }
 });
 test('AI scene failure recovers procedural geometry and preserves core design',async()=>{
  const result=await generateEnrichedDesign(brief,{scene:true,request:async(_, {stage})=>{if(stage==='scene')throw Error('offline');return responses[stage];}});
