@@ -97,3 +97,13 @@ test('legacy flat direction preserves generated relief without touching source d
  const strict=await generateAiComposition({...brief,creativeDirection:direction('flat')},{request:async()=>input});
  assert.equal(strict.spatialUi.contours,1);
 });
+
+test('missing relief is recovered locally after the bounded UI retry',async()=>{
+ const calls=[];
+ const result=await generateAiDesign(brief,{request:provider('relief',[flat(),flat()],calls)});
+ assert.equal(result.source,'ai');
+ assert.equal(result.attempts,2);
+ assert.equal(result.spatialIntent.applied,true);
+ assert.ok(result.spatialUi.extrusions+result.spatialUi.surfaces>0);
+ assert.deepEqual(calls.map(c=>c.stage),['creative','ux','ui','ui']);
+});
