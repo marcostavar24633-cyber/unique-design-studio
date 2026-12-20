@@ -4,7 +4,7 @@ import {sceneLightingProfile,sceneLightingNames} from './ai-scene-lighting.js';
 import {validProfile,maxBevelRadius} from './scene-contour.js';
 import {graphicsDirection,graphicsDirectionPrompt} from './ai-graphics-director.js';
 import {validatePhysicalMaterial} from './ai-scene-physical-materials.js';
-import {sceneMaterialPreset,sceneMaterialNames} from './ai-scene-materials.js';
+import {reviewSceneMaterials,sceneMaterialPreset,sceneMaterialNames} from './ai-scene-materials.js';
 const finite=(v,min,max)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
 const vector=(v,min,max)=>Array.isArray(v)&&v.length===3&&[0,1,2].every(i=>Object.hasOwn(v,i)&&finite(v[i],min,max));
 const color=v=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v);
@@ -61,6 +61,7 @@ export async function generateScene(brief,{request,graphicsMode,deviceOptions,se
  if(direction&&result.valid&&result.scene.objects.length>direction.maxObjects)return {valid:false,scene:null,source:'unavailable'};
  const preferred=input?.placement?.sectionId;
  const placement=result.valid&&ids.has(preferred)?{sectionId:preferred}:undefined;
- return {...result,...(placement?{placement}:{}),source:result.valid?'ai':'unavailable'};
+ const materialReview=result.valid?reviewSceneMaterials(result.scene,brief?.sceneBrief):undefined;
+ return {...result,...(placement?{placement}:{}),...(materialReview?{materialReview}:{}),source:result.valid?'ai':'unavailable'};
  }catch{return {valid:false,scene:null,source:'unavailable'};}
 }
