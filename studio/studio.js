@@ -5439,7 +5439,13 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    visualStatus.textContent='Оценка остановлена. Черновик не изменён.';
  });
  visualStop.hidden=true;
- reviewPanel.append(visualNotice,visualButton,visualStop,visualStatus,visualList);
+ const scopeLabel=document.createElement('label');
+ const sectionOnly=document.createElement('input');
+ sectionOnly.type='checkbox';
+ scopeLabel.append(sectionOnly,' Проверить и исправить только выбранную секцию');
+ sectionOnly.addEventListener('change',resetVisual);
+ aiSectionSelect.addEventListener('change',resetVisual);
+ reviewPanel.append(scopeLabel,visualNotice,visualButton,visualStop,visualStatus,visualList);
  function visualEndpoint(){
    const endpoint=($('#auto-endpoint')?.value||getDefaultAiEndpoint()).trim();
    try{
@@ -5451,7 +5457,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  function refreshNotice(){
    const url=visualEndpoint();
    visualNotice.dataset.endpoint=url;
-   visualNotice.textContent=url?'По кнопке на '+new URL(url).host+' отправятся изображения первого экрана черновика (1280 и 390 px), включая видимый текст и встроенные фото. До двух запросов к ИИ. Внешние фото и анимация не оцениваются.':'Для оценки нужен HTTPS-адрес Worker с /api/generate-landing.';
+   visualNotice.textContent=url?'По кнопке на '+new URL(url).host+' отправятся изображения '+(sectionOnly.checked?'начала выбранной секции':'первого экрана черновика')+' (1280 и 390 px), включая видимый текст и встроенные фото. До двух запросов к ИИ. Внешние фото и анимация не оцениваются.':'Для оценки нужен HTTPS-адрес Worker с /api/generate-landing.';
    visualButton.disabled=!url||!!visualRun;
  }
  function resetVisual(){
@@ -5470,24 +5476,27 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    if(!url||!currentDraft(draft))return;
    if(visualNotice.dataset.endpoint!==url){refreshNotice();return;}
    const run=visualRun=new AbortController();
-   const active=()=>visualRun===run&&currentDraft(draft)&&!dirtyCopy&&visualEndpoint()===url;
+   const sectionId=sectionOnly.checked?aiSectionSelect.value:undefined;
+   if(sectionOnly.checked&&!sectionId){resetVisual();return;}
+   const scope=sectionId?'Выбранная секция':'Первый экран';
+   const active=()=>(!sectionId||aiSectionSelect.value===sectionId)&&visualRun===run&&currentDraft(draft)&&!dirtyCopy&&visualEndpoint()===url;
    visualButton.disabled=true;
    visualStop.hidden=false;
    visualList.replaceChildren();
-   visualStatus.textContent='Проверяем первый экран на компьютере и телефоне…';
+   visualStatus.textContent=scope+' · Проверяем на компьютере и телефоне…';
    const timer=setTimeout(()=>run.abort(),120000);
    try{
      const {checkAndRepair}=await import('./visual-review.js');
      const {before,after,candidate,failed}=await checkAndRepair(draft,url,active,run.signal,()=>{
        if(active())visualStatus.textContent='Сравниваем исправленный вариант с исходным…';
-     });
+     },sectionId);
      if(!active()||run.signal.aborted)return;
      const review=candidate?after.review:before.review;
      if(candidate){
        repairVersion=candidate;
        commitDraft(candidate,{issues:after.issues});
      }
-     visualStatus.textContent='Первый экран · '+before.review.score+'/95'+(after?' → '+after.review.score+'/95':'')+
+     visualStatus.textContent=scope+' · '+before.review.score+'/95'+(after?' → '+after.review.score+'/95':'')+
        (candidate?' · Типографика исправлена.':failed?' · Повторная оценка недоступна. Сохранён исходный вариант.':' · Черновик не изменён.');
      for(const issue of review.issues){
        const item=document.createElement('li');

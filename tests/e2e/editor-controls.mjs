@@ -625,6 +625,12 @@ try {
   await critic.click();
   await page.waitForFunction(()=>document.querySelector('#visual-review-status').textContent.includes('Черновик не изменён.'),null,{timeout:10000});
   check(reviews===4&&(await aiFrame.getAttribute('srcdoc')).includes('--ai-mobile-size:64px'),'Equal AI scores must preserve original');
+  const sectionScope=page.getByLabel('Проверить и исправить только выбранную секцию');
+  await sectionScope.check();
+  await critic.click();
+  await page.waitForFunction(()=>document.querySelector('#visual-review-status').textContent.includes('Выбранная секция · '),null,{timeout:10000});
+  check(reviews===6,'Missing comparison for the selected section');
+  await sectionScope.uncheck();
   const repairType = page.getByRole('button',{name:'Исправить типографику',exact:true});
   await repairType.click({timeout:8000});
   const undoType = page.getByRole('button',{name:'Отменить исправление',exact:true});

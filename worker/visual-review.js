@@ -31,7 +31,7 @@ export async function visualReview(request,env,model,parse){
  }catch{return {status:400};}
  if(!screenshot(body?.desktop,768,480)||!screenshot(body.mobile,312,640))return {status:400};
  let failure='provider';
- const review=await reviewDesignScreenshots({scope:'First viewport, desktop then mobile. Give actionable feedback in Russian.'},{
+ const review=await reviewDesignScreenshots({scope:'Visible excerpt of a page or an individual section, desktop then mobile. Judge only what is shown. Do not penalize content outside the excerpt. Give actionable feedback in Russian.'},{
   desktop:body.desktop,mobile:body.mobile,
   request:async({prompt,images})=>{
    const content=[{type:'text',text:prompt+' Return only {"scores":{"originality":0,"composition":0,"business":0,"typography":0,"color":0,"imagery":0,"mobile":0,"ux":0,"motion":0},"issues":[{"severity":"high","message":"Мелкий текст"}]}. Replace sample scores with actual integer points, not percentages. Keep motion at zero. Use 0 to 5 short issues in Russian.'},
