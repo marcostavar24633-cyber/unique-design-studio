@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createSceneAutosave} from '../src/engine/ai-scene-autosave.js';
+const scene={background:'#ffffff',camera:[0,0,5],objects:[{geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#123456',roughness:.5,metalness:.2}]};
+function clock(){let id=0;const jobs=new Map();return {setTimer(fn){const key=++id;jobs.set(key,fn);return key;},clearTimer(key){jobs.delete(key);},run(){const current=[...jobs.values()];jobs.clear();current.forEach(fn=>fn());},size:()=>jobs.size};}
+test('debounces repeated edits and persists only latest valid snapshot',()=>{const c=clock(),saved=[];const a=createSceneAutosave({save:s=>saved.push(s),setTimer:c.setTimer,clearTimer:c.clearTimer});a.schedule(scene);a.schedule({...scene,background:'#000000'});assert.equal(c.size(),1);c.run();assert.equal(saved.length,1);assert.equal(saved[0].background,'#000000');assert.equal(a.getState().dirty,false);});
+test('flush persists immediately and invalid scenes are rejected',()=>{const c=clock(),saved=[];const a=createSceneAutosave({save:s=>saved.push(s),setTimer:c.setTimer,clearTimer:c.clearTimer});assert.equal(a.schedule({...scene,objects:[]}),false);assert.equal(a.schedule(scene),true);assert.equal(a.flush(),true);assert.equal(c.size(),0);assert.equal(saved.length,1);});
+test('save failures remain dirty and disposal blocks future schedules',()=>{const c=clock(),a=createSceneAutosave({save:()=>false,setTimer:c.setTimer,clearTimer:c.clearTimer});a.schedule(scene);assert.equal(a.flush(),false);assert.equal(a.getState().dirty,true);a.dispose();assert.equal(a.schedule(scene),false);});
+test('cancel removes pending persistence',()=>{const c=clock();let count=0;const a=createSceneAutosave({save:()=>count++,setTimer:c.setTimer,clearTimer:c.clearTimer});a.schedule(scene);a.cancel();c.run();assert.equal(count,0);});

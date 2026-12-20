@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
+import { checkPages } from './site-pages.mjs';
 import { root } from '../helpers.mjs';
 
 let chromium;
@@ -58,6 +59,16 @@ try {
   check(expandedNav.columns.split(' ').length === 2, 'мобильное меню не отображается в две колонки');
   await menuToggle.click();
   check(await menuToggle.getAttribute('aria-expanded') === 'false', 'мобильная навигация не сворачивается повторным нажатием');
+
+  await page.click('#ws-health');
+  check(await page.locator('.dash-right').isVisible(), 'не открылась диагностика на телефоне');
+  await page.keyboard.press('Escape');
+  await page.click('#ws-find');
+  await page.fill('#ws-query','Мои проекты');
+  await page.keyboard.press('Enter');
+  check(!await page.locator('#quick-start').isVisible(), 'раздел проектов не открылся');
+  await page.click('.dash-brand');
+  check(await page.locator('#quick-start').isVisible(), 'возврат на главную не сработал');
 
   // Контрольные ширины главной панели: телефон, узкий телефон, планшет и компактный ноутбук.
   for (const width of [320, 375, 390, 768, 1024]) {
@@ -116,14 +127,27 @@ try {
   // Регрессия мобильной рабочей области: панель действий прокручивается по горизонтали,
   // вкладки не обрезаются, а полноэкранная кнопка находится внизу предпросмотра.
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('.sizes button[data-w="1280"]');
+  const fitted = await page.locator("#frame").evaluate(frame => [frame.offsetWidth, frame.getBoundingClientRect().width, frame.parentElement.clientWidth]);
+  check(fitted[0] === 1280 && fitted[1] <= fitted[2]+1, "desktop preview should fit the phone without changing its layout width: " + fitted);
+  await page.uncheck("#preview-scale");
+  check(await page.locator("#frame").evaluate(frame => frame.getBoundingClientRect().width === 1280), "actual size preview");
+  await page.check("#preview-scale");
+  await page.click('.sizes button[data-w=""]');
+  for (const jump of ['audit', 'publish', 'editor', 'preview']) {
+    await page.click('[data-jump="' + jump + '"]');
+    const target = jump === 'editor' ? '#ptab-editor' : '#tab-' + jump;
+    check(await page.locator(target).getAttribute('aria-selected') === 'true', 'переход не сработал ' + jump);
+  }
+  await page.click('#ptab-ai');
   const mobileToolbar = await page.locator('body:not(.dashboard-mode) > .top .top__actions').evaluate(node => ({
     overflowX: getComputedStyle(node).overflowX,
     scrollWidth: node.scrollWidth,
     clientWidth: node.clientWidth,
   }));
   check(['auto', 'scroll'].includes(mobileToolbar.overflowX), 'мобильная панель действий не поддерживает горизонтальную прокрутку');
-  check(await page.locator('#ai-usage').evaluate(node => parseFloat(getComputedStyle(node).maxWidth) <= 145),
-    'счётчик AI Neurons занимает слишком много места на мобильном экране');
+  check(await page.locator('#ai-usage').evaluate(node => node.getBoundingClientRect().width <= 145),
+    'счётчик без данных занимает слишком много места на мобильном экране');
   const ownTab = await page.locator('#ptab-own').evaluate(node => ({
     whiteSpace: getComputedStyle(node).whiteSpace,
     height: node.getBoundingClientRect().height,
@@ -270,6 +294,27 @@ try {
   check(!await page.evaluate(() => document.body.classList.contains('dashboard-mode')), '«Открыть редактор» не открыл рабочую область');
   await page.click('#dashboard-back');
 
+  await page.click('#dash-projects [data-star]');
+  check(await page.locator('#dash-projects [data-star]').getAttribute('aria-pressed') === 'true', 'проект не отмечен избранным');
+  await page.click('#library-stars');
+  await page.selectOption('#library-order','name');
+  await page.click('#dash-projects [data-peek]');
+  const frame = page.frameLocator('#library-preview iframe');
+  await frame.locator('body').waitFor();
+  check(await frame.locator('script').count() === 0, 'просмотр содержит скрипты');
+  await page.click('#library-phone');
+  check((await page.locator('#library-preview iframe').boundingBox()).width <= 390, 'не включена мобильная ширина');
+  const [backup] = await Promise.all([page.waitForEvent('download'),page.click('#library-json')]);
+  check(JSON.parse(readFileSync(await backup.path(),'utf8')).brand === 'LUMEN E2E', 'скачан другой проект');
+  await page.keyboard.press('Escape');
+  await page.click('#ws-list');
+  check(await page.locator('#dash-projects.ws-rows').count() === 1, 'не включён список проектов');
+  await page.keyboard.press('Control+k');
+  await page.fill('#ws-query','LUMEN');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  check(!await page.locator('#dashboard').isVisible(), 'поиск не открыл проект');
+  await page.click('#dashboard-back');
   // Поиск главной панели должен находить сохранённые проекты без демо-карточек.
   await page.fill('#dash-search', 'LUMEN');
   check((await page.textContent('#dash-projects')).includes('LUMEN E2E'), 'поиск не нашёл сохранённый проект');
@@ -282,6 +327,7 @@ try {
   // Перезагрузка должна восстановить проект и реестр из localStorage.
   await page.reload({ waitUntil: 'networkidle' });
   await page.waitForFunction(() => document.querySelector('#dash-project-count').textContent === '1');
+  check(await page.locator('#dash-projects [data-star]').getAttribute('aria-pressed') === 'true', 'избранное потеряно при перезагрузке');
   check((await page.textContent('#dash-projects')).includes('LUMEN E2E'), 'проект или реестр потерян после перезагрузки');
 
   // Повторное открытие записи должно вернуть рабочую область с тем же проектом.
@@ -296,7 +342,7 @@ try {
   check(exported.brand === 'LUMEN E2E' || exported.niche === 'Тестовая студия интерьерного света', 'экспорт JSON не содержит текущий проект');
   check(exported.__udsAnalysis?.data?.segments?.[0]?.name === 'Дизайнеры', 'экспорт JSON потерял AI-анализ аудитории');
   // Импортируем тот же файл и проверяем, что анализ не теряется при повторном экспорте.
-  await page.locator('#file').setInputFiles({ name: 'analysis-roundtrip.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(exported)) });
+  await page.locator('#file').setInputFiles({ name: 'analysis-roundtrip.json', mimeType: 'application/json', buffer: Buffer.from('\uFEFF' + JSON.stringify(exported)) });
   await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Импортирован проект'));
   const [roundtripDownload] = await Promise.all([page.waitForEvent('download'), page.click('.top-more summary').then(() => page.click('#export'))]);
   const roundtripPath = await roundtripDownload.path();
@@ -318,6 +364,18 @@ try {
     await page.waitForFunction(text => document.querySelector('#toast').textContent.includes(text), expected);
     check(await storedBrand() === brandBeforeImports, `импорт ${name} изменил текущий проект`);
   }
+
+  const [instant] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => {
+    const brand = document.querySelector('#form [data-path="brand"]');
+    brand.value = 'Instant edit';
+    brand.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('#export').click();
+    brand.value = 'Background edit';
+    brand.dispatchEvent(new Event('input', { bubbles: true }));
+    window.dispatchEvent(new Event('pagehide'));
+  })]);
+  check(JSON.parse(readDownloaded(await instant.path(), 'utf8')).brand === 'Instant edit', 'Экспорт потерял последнее изменение');
+  check(await storedBrand() === 'Background edit', 'Сворачивание потеряло последнее изменение');
 
   // Переполнение хранилища: «сохранён в реестр» нельзя показывать, если запись не удалась.
   await page.evaluate(() => {
@@ -349,6 +407,17 @@ try {
 
   check(errors.length === 0, `ошибки браузерного JavaScript: ${errors.join('; ')}`);
   await context.close();
+
+  const siteContext = await browser.newContext({acceptDownloads:true});
+  const project = await siteContext.newPage();
+  project.on('pageerror',error => failures.push(error.message));
+  await project.goto(base+'/studio/index.html',{waitUntil:'networkidle'});
+  await project.fill('#qs-niche','Тестовая студия интерьерного света');
+  await project.fill('#qs-brand','LUMEN E2E');
+  await project.click('#quick-start [type="submit"]');
+  await project.waitForFunction(()=>document.querySelector('#auto-status').textContent.includes('Готово'));
+  await checkPages(project);
+  await siteContext.close();
 } finally {
   await browser.close();
   server.close();

@@ -18,7 +18,7 @@ export function isNvidiaFallbackEnabled(env = {}) {
   return !isFreeAiMode(env) && env.NVIDIA_NIM_ENABLED === 'true' && Boolean(env.NVIDIA_API_KEY);
 }
 
-async function runNvidia(env, options) {
+async function runNvidia(env, options, signal) {
   if (!isNvidiaFallbackEnabled(env)) {
     throw new Error('NVIDIA NIM отключён: бесплатный режим не допускает внешний резервный API');
   }
@@ -41,7 +41,7 @@ async function runNvidia(env, options) {
         temperature: options.temperature,
         stream: false,
       }),
-      signal: AbortSignal.timeout(120_000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
     });
   } catch (error) {
     throw new Error(`Сеть NVIDIA NIM недоступна: ${error?.message || 'network error'}`);
@@ -68,13 +68,14 @@ async function runNvidia(env, options) {
  * development/testing; never use them as an automatic public-production fallback.
  * A separately licensed non-free deployment must explicitly opt in.
  */
-export async function runTextModel(env, primaryModel, options, { preferNvidia = false } = {}) {
-  if (preferNvidia) return runNvidia(env, options);
+export async function runTextModel(env, primaryModel, options, { preferNvidia = false, signal, invoke = (_provider, _model, run) => run() } = {}) {
+  const nvidia = () => invoke('nvidia', env.NVIDIA_MODEL || DEFAULT_NVIDIA_MODEL, () => runNvidia(env, options, signal));
+  if (preferNvidia) return nvidia();
   if (!env.AI || typeof env.AI.run !== 'function') throw new Error('Workers AI binding AI не настроен');
   let gatewayError;
   if (isGatewayConfigured(env)) {
     try {
-      return await runViaGateway(env, primaryModel, options);
+      return await invoke('gateway', primaryModel, () => runViaGateway(env, primaryModel, options, signal));
     } catch (error) {
       // Шлюз недоступен или все его маршруты исчерпаны — прямой Workers AI остаётся запасным путём.
       // Причина возвращается в ответе студии (без секретов), чтобы обход шлюза был виден.
@@ -82,12 +83,14 @@ export async function runTextModel(env, primaryModel, options, { preferNvidia = 
     }
   }
   try {
-    const result = await env.AI.run(primaryModel, options);
-    return { result, provider: 'cloudflare', model: primaryModel, route: 'direct', ...(gatewayError ? { gatewayError } : {}) };
+    return await invoke('cloudflare', primaryModel, async () => {
+      const result = await env.AI.run(primaryModel, options);
+      return { result, provider: 'cloudflare', model: primaryModel, route: 'direct', ...(gatewayError ? { gatewayError } : {}) };
+    });
   } catch (error) {
     if (!isQuotaError(error) || !isNvidiaFallbackEnabled(env)) throw error;
     try {
-      return await runNvidia(env, options);
+      return await nvidia();
     } catch (fallbackError) {
       throw new Error(`Workers AI исчерпал квоту; резервный NVIDIA NIM не сработал: ${fallbackError?.message || 'unknown error'}`);
     }

@@ -65,6 +65,29 @@ try {
   check(await metricPage.locator('#ai-usage-count').innerText() === '—', 'верхний счётчик AI ошибочно показал null как нулевой расход');
   check((await metricPage.locator('#ai-usage-details').innerText()).includes('нет данных'), 'верхний счётчик не обозначил отсутствие Neurons');
   check(metricErrors.length === 0, 'ошибки JavaScript в AI Usage: ' + metricErrors.join('; '));
+  await metricPage.route('https://example.test/api/usage?range=*', route => route.fulfill({
+    json:{neurons:1234567.89,range:'30d',requests:15}
+  }));
+  await metricPage.evaluate(()=>document.body.classList.remove('dashboard-mode'));
+  await metricPage.selectOption('#ai-usage-range','30d');
+  await metricPage.waitForFunction(()=>document.querySelector('#ai-usage-count').textContent.endsWith(',89'));
+  check((await metricPage.locator('#ai-usage').getAttribute('title')).includes('Вход: нет данных'), 'неизвестный расход токенов показан как известный');
+  for (const width of [320,375,390,424,768,1024,1280,1440]) {
+    await metricPage.setViewportSize({width,height:844});
+    const layout = await metricPage.evaluate(()=>{
+      const rect = selector=>document.querySelector(selector).getBoundingClientRect();
+      const count = document.querySelector('#ai-usage-count');
+      const brand = rect('.top__brand'), usage = rect('#ai-usage'), range = rect('#ai-usage-range');
+      return {
+        full:count.scrollWidth <= count.clientWidth+1 && count.getBoundingClientRect().right <= range.left+1,
+        separate:brand.right <= usage.left+1 || brand.bottom <= usage.top+1,
+        visible:usage.right <= innerWidth+1 && range.right <= usage.right+1,
+        header:getComputedStyle(document.querySelector('.top')).position
+      };
+    });
+    check(layout.full && layout.separate && layout.visible, 'счётчик при '+width+'px '+JSON.stringify(layout));
+    if (width <= 900) check(layout.header === 'relative','шапка перекрывает поля при '+width);
+  }
   await metricContext.close();
 } finally {
   await browser.close();

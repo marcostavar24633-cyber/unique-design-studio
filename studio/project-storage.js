@@ -8,18 +8,32 @@ let pendingSnapshot = null;
 let pendingWaiters = [];
 let pendingTimer = null;
 
+function usableSnapshot(record) {
+  const raw = record?.state?.raw;
+  return Number.isSafeInteger(record?.savedAt) && record.savedAt > 0 &&
+    raw && typeof raw === 'object' && !Array.isArray(raw);
+}
+
 function openDatabase() {
   if (!globalThis.indexedDB) return Promise.reject(new Error('IndexedDB недоступен'));
   return new Promise((resolve, reject) => {
+    let blocked = false;
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       if (!request.result.objectStoreNames.contains(STORE_NAME)) {
         request.result.createObjectStore(STORE_NAME, { keyPath: 'id' });
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      // A blocked request can still succeed after its caller has given up.
+      if (blocked) request.result.close();
+      else resolve(request.result);
+    };
     request.onerror = () => reject(request.error || new Error('Не удалось открыть резервное хранилище'));
-    request.onblocked = () => reject(new Error('Резервное хранилище заблокировано другой вкладкой'));
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error('Резервное хранилище заблокировано другой вкладкой'));
+    };
   });
 }
 
@@ -38,7 +52,7 @@ async function writeSnapshot(snapshot) {
       current.onsuccess = () => {
         const existing = current.result;
         // An older asynchronous save must never overwrite a newer project snapshot.
-        if (existing && Number(existing.savedAt) > snapshot.savedAt) {
+        if (usableSnapshot(existing) && existing.savedAt > snapshot.savedAt) {
           committedAt = existing.savedAt;
           return;
         }
@@ -55,7 +69,9 @@ async function writeSnapshot(snapshot) {
   }
 }
 
-function flushPending() {
+export function flushPending() {
+  if (!pendingSnapshot) return;
+  clearTimeout(pendingTimer);
   const snapshot = pendingSnapshot;
   const waiters = pendingWaiters;
   pendingSnapshot = null;
@@ -70,14 +86,16 @@ function flushPending() {
 export function scheduleEmergencyBackup(state, savedAt = Date.now()) {
   let snapshot;
   try {
-    snapshot = { savedAt: Number(savedAt) || Date.now(), state: cloneState(state) };
+    snapshot = { savedAt, state: cloneState(state) };
+    if (!usableSnapshot(snapshot)) throw new Error('Недопустимая резервная копия проекта');
   } catch (error) {
     return Promise.reject(error);
   }
-  pendingSnapshot = snapshot;
+  // A delayed caller must not replace a newer snapshot before the timer fires.
+  if (!pendingSnapshot || snapshot.savedAt >= pendingSnapshot.savedAt) pendingSnapshot = snapshot;
   const promise = new Promise((resolve, reject) => pendingWaiters.push({ resolve, reject }));
-  if (pendingTimer !== null) clearTimeout(pendingTimer);
-  pendingTimer = setTimeout(flushPending, 350);
+  // Keep the first deadline so continuous edits cannot starve the backup.
+  if (pendingTimer === null) pendingTimer = setTimeout(flushPending, 350);
   return promise;
 }
 
@@ -89,7 +107,7 @@ export async function loadEmergencyBackup() {
       const request = tx.objectStore(STORE_NAME).get(RECORD_ID);
       request.onsuccess = () => {
         const record = request.result;
-        resolve(record && Number.isFinite(record.savedAt) && record.state && typeof record.state === 'object' ? record : null);
+        resolve(usableSnapshot(record) ? record : null);
       };
       request.onerror = () => reject(request.error || new Error('Не удалось прочитать резервную копию'));
       tx.onerror = () => reject(tx.error || new Error('Ошибка чтения резервной копии'));
