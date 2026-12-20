@@ -122,3 +122,15 @@ test('procedural geometry has a responsive appendix when no semantic slot exists
   if(!interactive)assert.doesNotMatch(result.html,/<script/);
  }
 });
+
+test('SVG occupies a semantic slot only when no 3D asset competes for it',()=>{
+ const base=renderAiComposition(layout,content);
+ const graphic={source:'ai',scene:{width:100,height:100,shapes:[{type:'circle',cx:50,cy:50,r:20}]}};
+ const alone=renderEnrichment(base,layout,{graphic});
+ assert.deepEqual(alone.warnings,[]);
+ assert.match(alone.html,/data-ai-spatial-section="product"[^>]*><div class="ai-decoration"/);
+ const combined=renderEnrichment(base,layout,{graphic,spatial:scene});
+ assert.deepEqual(combined.warnings,[]);
+ assert.equal((combined.html.match(/data-ai-spatial-section=/g)||[]).length,1);
+ assert.equal((combined.html.match(/class="ai-decoration"/g)||[]).length,1);
+});
