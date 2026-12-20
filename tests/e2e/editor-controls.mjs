@@ -628,7 +628,7 @@ try {
   const sectionScope=page.getByLabel('Проверить и исправить только выбранную секцию');
   await sectionScope.check();
   await critic.click();
-  await page.waitForFunction(()=>document.querySelector('#visual-review-status').textContent.includes('Выбранная секция · '),null,{timeout:10000});
+  await page.waitForFunction(()=>document.querySelector('#visual-review-status').textContent.match(/Выбранная секция · [0-9]+\/95/),null,{timeout:10000});
   check(reviews===6,'Missing comparison for the selected section');
   await sectionScope.uncheck();
   const repairType = page.getByRole('button',{name:'Исправить типографику',exact:true});
