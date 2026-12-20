@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {generateEnrichedDesign} from '../src/engine/ai-design-enrichment.js';
 const brief={content:{title:'Offer'},requiredKeys:['title']};
-const responses={creative:{concept:'Original',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']},ux:{sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]},ui:{sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]},svg:{width:100,height:100,shapes:[{type:'circle',cx:50,cy:50,r:20,fill:'#123456'}]},motion:{effects:[]}};
+const responses={creative:{concept:'Original',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']},ux:{sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]},ui:{sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{spatial:{type:'extrusion',depth:4}}}]}]},svg:{width:100,height:100,shapes:[{type:'circle',cx:50,cy:50,r:20,fill:'#123456'}]},motion:{effects:[]}};
 test('one asset request each receives the actual subject and bounded element targets',async()=>{
  const prompts=[];
  await generateEnrichedDesign(brief,{request:async(prompt,{stage})=>{prompts.push([stage,prompt]);return responses[stage];}});
@@ -45,7 +45,7 @@ test('AI scene stage receives explicit description and generates original compou
   return {background:'#ffffff',camera:[0,0,8],assemblies:[{part:'Frame',children:[{geometry:'box'},{geometry:'torus',position:[1,0,0]}]}]};
  };
  const described={...brief,sceneBrief:'custom modular frame'};
- const disabled=await generateEnrichedDesign(described,{request});
+ const disabled=await generateEnrichedDesign(described,{request,scene:false});
  assert.equal(disabled.assets.spatial.source,'disabled');assert.equal(stageCalls.includes('scene'),false);
  const enabled=await generateEnrichedDesign(described,{request,scene:true});
  assert.equal(enabled.source,'ai');assert.equal(enabled.assets.spatial.source,'ai');
@@ -92,3 +92,12 @@ test('utility-only composition does not spend an AI scene request',async()=>{
    assert.equal(result.alternatives.some(c=>c.variant===result.variant),false);
   }
  });
+
+test('default enrichment creates validated procedural geometry without a scene request',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign(brief,{svg:false,motion:false,request:async(_, {stage})=>{stages.push(stage);return responses[stage];}});
+ assert.equal(result.source,'ai');
+ assert.equal(result.assets.spatial.source,'procedural');
+ assert.ok(result.assets.spatial.scene.objects.length>0);
+ assert.deepEqual(stages,['creative','ux','ui']);
+});
