@@ -144,16 +144,24 @@ export async function deleteHeadBranch(gh, pr, number) {
  * Упавшую публикацию запускаем заново (до deployRetries раз) отдельным запуском workflow: «Re-run» того же
  * запуска не помогает — GitHub видит в нём два артефакта github-pages и снова падает.
  */
-export async function verifyAfterMerge(gh, { mergeSha, dispatchDeploy = true, sleep, attempts = 20, intervalMs = 15000, deployRetries = 1 }) {
+export async function verifyAfterMerge(gh, { mergeSha, dispatchDeploy = true, sleep, attempts = 60, intervalMs = 15000, deployRetries = 1, maxWaitMs = 10 * 60 * 1000, now = Date.now }) {
   const out = { mainSha: null, mainMatches: false, deploy: 'unknown', deployRetries: 0, failedRuns: [] };
   const main = await gh.getBranch(BASE);
   out.mainSha = main.commit.sha;
   out.mainMatches = main.commit.sha === mergeSha;
   const dispatch = async () => {
-    try { await gh.dispatchWorkflow('pages.yml', BASE); return true; } catch (e) { out.deployError = e.message; return false; }
+    try {
+      if ((await gh.getBranch(BASE)).commit.sha !== mergeSha) {
+        out.deployError = 'main изменился: не запускаем CI для другой ревизии';
+        return false;
+      }
+      // Pages listens for successful CI, so explicitly dispatch CI, not Pages.
+      await gh.dispatchWorkflow('ci.yml', BASE);
+      return true;
+    } catch (e) { out.deployError = e.message; return false; }
   };
-  // Слияние токеном GITHUB_TOKEN не запускает workflow по push — публикации запускаем явно.
-  if (dispatchDeploy) {
+  // GITHUB_TOKEN squash does not trigger push CI. Run the full CI; Pages follows on success.
+  if (dispatchDeploy && out.mainMatches) {
     out.deployDispatched = await dispatch();
     try {
       await gh.dispatchWorkflow('deploy-worker.yml', BASE);
@@ -164,15 +172,27 @@ export async function verifyAfterMerge(gh, { mergeSha, dispatchDeploy = true, sl
     }
   }
   const failed = new Set();
-  for (let i = 0; i < attempts; i++) {
+  const deadline = now() + maxWaitMs;
+  for (let i = 0; i < attempts && now() < deadline; i++) {
     const runs = await gh.workflowRuns('pages.yml', `&branch=${BASE}`).catch(() => []);
     // Самый свежий запуск для коммита слияния, кроме уже признанных неудачными.
     const run = runs.filter(r => r.head_sha === mergeSha && !failed.has(r.id))
       .sort((a, b) => Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0) || (b.id || 0) - (a.id || 0))[0];
+    // workflow_run's head SHA can differ from the artifact's checked-out commit.
+    // The deployed release manifest is the final proof of the exact revision.
+    out.publishedSha = await gh.publishedRelease(mergeSha).catch(() => null);
+    if (out.publishedSha === mergeSha) {
+      if (run?.conclusion === 'success') out.deployRun = run.html_url;
+      const current = await gh.getBranch(BASE);
+      out.mainSha = current.commit.sha;
+      out.mainMatches = out.mainSha === mergeSha;
+      out.deploy = 'deployed';
+      return out;
+    }
     if (run) {
       out.deployRun = run.html_url;
       if (run.status !== 'completed') out.deploy = 'in-progress';
-      else if (run.conclusion === 'success') { out.deploy = 'deployed'; return out; }
+      else if (run.conclusion === 'success') out.deploy = 'awaiting-release';
       else {
         out.deploy = `failed (${run.conclusion})`;
         out.failedRuns.push(run.html_url);
@@ -182,7 +202,7 @@ export async function verifyAfterMerge(gh, { mergeSha, dispatchDeploy = true, sl
         out.deploy = 'retrying';
       }
     }
-    if (i < attempts - 1) await sleep(intervalMs);
+    if (i < attempts - 1 && now() < deadline) await sleep(Math.min(intervalMs, deadline - now()));
   }
   return out; // не подтверждено — так и сообщаем, сайт не считается опубликованным
 }

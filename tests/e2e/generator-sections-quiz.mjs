@@ -51,14 +51,65 @@ try {
   await page.waitForFunction(() => document.querySelector('#form [data-demo-fill]'), null, { timeout: 20000 });
   await page.locator('#ptab-editor').click();
   await page.locator('[data-demo-fill]').click();
-  await page.waitForFunction(() => {
-    const html = document.querySelector('#frame')?.getAttribute('srcdoc') || '';
-    return html.includes('id="pricing"') && html.includes('id="cases"') && html.includes('data-uds-quiz');
-  }, null, { timeout: 20000 });
-  let html = await page.locator('#frame').getAttribute('srcdoc');
-  assert.match(html, /демонстрац/i, 'пример явно отмечен как демонстрационный');
-  assert.match(html, /15 000 ₽/, 'демо-тариф показан в сгенерированной странице');
-  assert.doesNotMatch(html, /class="uds-testimonial"/, 'пример не создаёт фиктивные отзывы');
+  await page.locator('[data-demo-ack]').waitFor();
+  await page.waitForFunction(()=>document.querySelector('#frame')?.srcdoc.includes('E2E'));
+  const unwanted=/id="(?:beforeAfter|calculator|pricing|cases|metrics|comparisons|team|stats)"|data-uds-quiz|15 000 ₽|демонстрационные ставки|Иллюстративная схема|demo@example.invalid/;
+  assert.doesNotMatch(await page.locator('#frame').getAttribute('srcdoc'),unwanted);
+  const compare = page.locator('[data-compare-design]');
+  const choices = page.locator('.design-comparison');
+  const original = await page.locator('#frame').getAttribute('srcdoc');
+  await compare.click();
+  await choices.waitFor();
+  assert.equal(await choices.locator('iframe[sandbox=""]').count(),10);
+  await choices.locator('.design-shot span').first().waitFor({state:'detached'});
+  for(const frame of await choices.locator('iframe').all()) await frame.contentFrame().locator('h1').first().waitFor({state:'visible'});
+  for (const width of [320,375,390,768,1024,1280,1440]) {
+    await page.setViewportSize({width,height:844});
+    assert.ok(await choices.evaluate(el=>el.scrollWidth <= el.clientWidth+1),'comparison overflow '+width);
+  }
+  await choices.locator('[data-size="390"]').click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.design-shot iframe')].every(frame=>
+    frame.contentWindow && frame.offsetWidth===390 && Math.abs(frame.getBoundingClientRect().width-frame.parentElement.clientWidth)<2));
+  await choices.locator('[data-size="1280"]').click();
+  assert.equal(await choices.locator('iframe').first().evaluate(frame=>frame.offsetWidth),1280);
+  await page.keyboard.press('Escape');
+  await choices.waitFor({state:'detached'});
+  assert.equal(await page.locator('#frame').getAttribute('srcdoc'),original);
+  await compare.click();
+  const pick = choices.getByRole('button',{name:/^Применить вариант/}).first();
+  const chosen = Number(await pick.getAttribute('data-variant'));
+  await pick.click();
+  await page.waitForFunction(id=>JSON.parse(localStorage.getItem('uds:studio:v1'))?.raw?.designVariant===id,chosen);
+  const applied = await page.locator('#frame').getAttribute('srcdoc');
+  assert.notEqual(applied,original);
+  assert.match(applied,/E2E/);
+  await page.locator('#canvas-undo').evaluate(el=>el.click());
+  assert.equal(await page.locator('#frame').getAttribute('srcdoc'),original);
+  await page.locator('#canvas-redo').evaluate(el=>el.click());
+  assert.equal(await page.locator('#frame').getAttribute('srcdoc'),applied);
+  await page.setViewportSize({width:1280,height:720});
+  const legacy=JSON.parse(readFileSync(root+'tests/fixtures/legacy-interior.json','utf8'));
+  await page.locator('#file').setInputFiles({name:'legacy.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({...legacy,id:'legacy',niche:'Дизайн интерьера',brand:'Архив',title:'Проект из архива'}))});
+  await page.waitForFunction(()=>document.querySelector('#frame')?.srcdoc.includes('Проект из архива'));
+  assert.doesNotMatch(await page.locator('#frame').getAttribute('srcdoc'),unwanted);
+  await page.click('#ptab-editor');
+  await page.locator('[data-demo-fill]').click();
+  await page.waitForFunction(()=>document.querySelector('#frame')?.srcdoc.includes('Общий свет'));
+  assert.doesNotMatch(await page.locator('#frame').getAttribute('srcdoc'),unwanted);
+
+  // A second business in the same session must not inherit the interior demo.
+  await page.locator('#file').setInputFiles({name:'cafe.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({id:'cafe-demo',niche:'кофейня',brand:'Маяк',title:'Кофе на набережной',
+      contacts:{email:'cafe@example.org'},fieldStates:{process:'hidden'}}))});
+  await page.waitForFunction(()=>document.querySelector('#form [data-path="brand"]')?.value==='Маяк');
+  await page.click('#ptab-editor');
+  await page.locator('[data-demo-fill]').click();
+  await page.waitForFunction(()=>document.querySelector('#frame')?.srcdoc.includes('Кофе и напитки'));
+  const cafe = await page.locator('#frame').getAttribute('srcdoc');
+  assert.match(cafe,/Кофе на набережной/);
+  assert.match(cafe,/cafe@example.org/);
+  assert.doesNotMatch(cafe,/Планировка|ремонт квартир|Дизайн-проект|м² · пример|15 000 ₽|id="process"/i);
 
   const frame = page.frameLocator('#frame');
   const publishedPreview = await browser.newPage();
@@ -70,6 +121,26 @@ try {
   await site.evaluate(form => form.requestSubmit());
   assert.equal(await site.locator('[data-uds-quiz-result]').isVisible(), true, 'квиз показывает результат без внешнего сервиса');
   assert.ok((await site.locator('[data-uds-quiz-result]').innerText()).length > 10);
+  // Check standalone HTML, including the narrowest screens and a long description.
+  const cards = Array.from({length:6},(_,i)=>['Позиция '+(i+1),'Подробное описание','250 ₽']);
+  cards[4][1] = 'Подробное описание '.repeat(4);
+  const generated = generate({geometryVersion:1,brand:'Маяк',niche:'кофейня',title:'Меню',
+    cta:'Посмотреть меню',ctaUrl:'#items',services:cards});
+  await publishedPreview.setContent(generated.html,{waitUntil:'domcontentloaded'});
+  for (const width of [320,375,768,1280]) {
+    await publishedPreview.setViewportSize({width,height:800});
+    const result = await publishedPreview.evaluate(()=>{
+      const list = document.querySelector('#items .items');
+      const boxes = [...list.querySelectorAll('.item')].map(el=>el.getBoundingClientRect());
+      return {overflow:document.documentElement.scrollWidth-innerWidth,
+        fraction:boxes[4].width/list.clientWidth,first:boxes[0].width/list.clientWidth,
+        button:document.querySelector('main [data-cta=primary]')?.getBoundingClientRect().height};
+    });
+    assert.ok(result.overflow<=1,'horizontal overflow at '+width);
+    assert.ok(result.button>=44,'small primary action at '+width);
+    if(width<=375) assert.ok(result.fraction>0.95,'long text needs a full row');
+    if(width===375) assert.ok(result.first<0.6,'short entries should share a row in this design');
+  }
   await publishedPreview.close();
   assert.deepEqual(errors, [], 'в редакторе не должно быть ошибок JavaScript');
   console.log('Generator sections and optional quiz E2E passed.');

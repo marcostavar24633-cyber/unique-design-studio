@@ -1,6 +1,22 @@
+import {exportDepthStatus} from './export-depth.js';
+import {SURFACE_DEPTH_MODES,resolveSurfaceDepth} from '../src/engine/site-depth.js';
+import {compareDesigns} from './design-comparison.js';
+import {mountSitePageManager} from './site-page-manager.js';
+import {pageDraft,pageSession,projectFromPages} from './site-page-project.js';
+import {generateMultipageSite} from '../src/engine/multipage-site.js';
+import { createSiteZip } from '../src/engine/site-zip.js';
+import { createSeoArtifacts } from '../src/engine/seo-artifacts.js';
+import { demoFields } from './demo-fields.js';
+import { compareDirections } from './ai-ranking.js';
+import { directions } from './ai-directions.js';
+import { changeContent, createDraftHistory } from './ai-draft.js';
+import { createSpatialControls } from './ai-spatial-controls.js';
+import { selectProjects, previewDocument } from './project-library.js';
+import { setupWorkspace } from './workspace.js';
 // Веб-студия: редактор проекта, живой предпросмотр, концепция, проверка и реестр проектов.
+import { inspectLayout, correctTypography, improvesLayout, renderDraft, widths } from './ai-layout-review.js';
 import { listProjectVersions, saveProjectVersion, getProjectVersion, deleteProjectVersion, compareProjectSnapshots } from './project-history.js';
-import { scheduleEmergencyBackup, loadEmergencyBackup } from './project-storage.js';
+import { flushPending as flushEmergencyBackup, scheduleEmergencyBackup, loadEmergencyBackup } from './project-storage.js';
 import { STYLE_PRESETS } from '../src/style-presets.js';
 import { ARCHETYPES, LEGACY_LABELS, LIBRARY_KEY, TIERS, MECHANICS, MASKS, TEXT_EFFECTS, WEB_FONT_PAIRS, GRAPHIC_DIRECTIONS, ART_DIRECTION_PRESETS, NAV_LABELS, autopilot, buildConcept, buildSpec, fromAiLanding, buildPrompt, exportProject, generate, normalizeLibrary, normalizeProject, referencesFor, similarity, qualityReport, qualityStageStatus, fixAndRecheck, QUALITY_CATEGORIES, SEVERITY_LABELS, imageSlots, GALLERY_FRAMES, CASE_IMAGE_LIMIT, slotBrief, imageTaskPackage, applyApprovedDesignPatch, photoPrompt, loadPromptRegistry, activePrompt, reviewGeneratedContent, listVisualIdentityOptions, CINEMATIC_PRESETS, describeCinematicLayers, TRANSITION_LIMITS, describeTransition, CARD_SHAPES, REVEALS, BUTTONS, CARD_EFFECTS, HERO_EFFECTS, describeEffects, TYPE_STYLES, SECTION_LAYOUTS, TEXT_ANIMATIONS, BUTTON_ANIMATIONS, canvasFanPlacements } from '../src/engine/index.js';
 
@@ -72,13 +88,15 @@ function renderAiUsageStats(data, error = '') {
   }
   $('#ai-usage-count').textContent = Number(data.neurons).toLocaleString('ru-RU', { maximumFractionDigits: 2 });
   const neurons = Number(data.neurons);
+  const metric = value => value == null || value === '' || !Number.isFinite(Number(value))
+    ? 'нет данных' : Number(value).toLocaleString('ru-RU');
   const share = data.range === '24h' ? ' (' + Math.round(neurons / WORKERS_AI_FREE_NEURONS * 100) + '% от ~' + WORKERS_AI_FREE_NEURONS.toLocaleString('ru-RU') + ' бесплатных в сутки — ориентир по документации Cloudflare)' : '';
   setDashStatus('neurons', neurons > WORKERS_AI_FREE_NEURONS * 0.8 && data.range === '24h' ? 'warn' : 'ok', neurons.toLocaleString('ru-RU', { maximumFractionDigits: 0 }) + ' Neurons · ' + Number(data.requests || 0).toLocaleString('ru-RU') + ' запросов' + share);
   const details = $('#ai-usage-details');
-  if (details) details.textContent = 'Neurons · ' + Number(data.requests || 0).toLocaleString('ru-RU') + ' запросов · ' +
-    Number(data.totalTokens || 0).toLocaleString('ru-RU') + ' токенов';
-  node.title = 'Cloudflare AI · ' + data.range + '. Вход: ' + Number(data.inputTokens || 0).toLocaleString('ru-RU') +
-    ' токенов; выход: ' + Number(data.outputTokens || 0).toLocaleString('ru-RU') +
+  if (details) details.textContent = 'Запросы: ' + Number(data.requests).toLocaleString('ru-RU') + ' · Токены: ' +
+    metric(data.totalTokens);
+  node.title = 'Cloudflare AI · ' + data.range + ' · Токены. Вход: ' + metric(data.inputTokens) +
+    '. Выход: ' + metric(data.outputTokens) +
     '. Neurons: ' + Number(data.neurons || 0).toLocaleString('ru-RU') +
     '. Данные аналитики могут поступать с задержкой.';
 }
@@ -120,7 +138,7 @@ async function refreshAiUsage() {
     if (!hasRequests || !Number.isFinite(Number(payload.neurons)) || !Number.isFinite(Number(payload.requests))) {
       throw new Error('Cloudflare не вернул полную статистику Neurons и запросов');
     }
-    renderAiUsageStats(payload);
+    renderAiUsageStats({ ...payload, range });
   } catch (error) {
     renderAiUsageStats(null, error.name === 'AbortError' ? 'тайм-аут: Worker не ответил за 12 секунд' : error.message);
   } finally {
@@ -170,17 +188,19 @@ let userStartedProject = false;
 let contentPrompt = () => '';
 
 let localSavedAt = 0;
-let localStorageWritable = true;
-try {
-  const probeKey = 'uds:storage-probe';
-  localStorage.setItem(probeKey, '1');
-  localStorage.removeItem(probeKey);
-} catch { localStorageWritable = false; }
+// Quota limits writes, but a readable local snapshot can still be the newest.
+function validSnapshot(saved) {
+  if (!saved?.raw || typeof saved.raw !== 'object' || Array.isArray(saved.raw)) return false;
+  try {
+    if (Object.hasOwn(saved.raw,'sitePages')) pageSession(saved.raw);
+    return true;
+  } catch { return false; }
+}
 try {
   const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
-  if (saved && saved.raw) {
+  if (validSnapshot(saved)) {
     state = { raw: saved.raw, library: Array.isArray(saved.library) ? saved.library : [], analysis: saved.analysis || null };
-    localSavedAt = localStorageWritable ? (Number(saved._udsSavedAt) || 0) : 0;
+    localSavedAt = Number.isSafeInteger(saved._udsSavedAt) ? Math.max(0, saved._udsSavedAt) : 0;
   }
 } catch { /* хранилище недоступно — попробуем восстановить IndexedDB */ }
 // Если localStorage переполнен, изменения сохраняются в отдельной резервной базе IndexedDB.
@@ -214,13 +234,13 @@ const persist = () => {
     persistBackupFailed = false;
     backupNoticeShown = false;
     scheduleEmergencyBackup(state, savedAt).then(backup => {
-      if (backup.savedAt >= savedAt && backup.savedAt >= localSavedAt) {
-        persistFailed = false;
-        persistBackupFailed = false;
-        if (!backupNoticeShown) {
-          backupNoticeShown = true;
-          toast('Основное хранилище заполнено. Изменения сохранены в резервной базе IndexedDB.');
-        }
+      if (revision !== persistRevision) return;
+      if (backup.savedAt !== savedAt) throw new Error('В IndexedDB уже есть более свежая копия');
+      persistFailed = false;
+      persistBackupFailed = false;
+      if (!backupNoticeShown) {
+        backupNoticeShown = true;
+        toast('Основное хранилище заполнено. Изменения сохранены в резервной базе IndexedDB.');
       }
     }).catch(() => {
       if (revision !== persistRevision || savedAt < localSavedAt) return;
@@ -236,15 +256,33 @@ function schedulePersist() {
   if ('requestIdleCallback' in window) persistIdleRequest = requestIdleCallback(() => { persistIdleRequest = 0; persist(); }, { timeout: 1200 });
   else persistTimeout = setTimeout(() => { persistTimeout = 0; persist(); }, 350);
 }
-function flushScheduledPersist() { if (persistIdleRequest || persistTimeout) persist(); }
+function flushScheduledPersist() {
+  // The form already updated state.raw, even if rendering is still debounced.
+  if (timer || persistIdleRequest || persistTimeout) persist();
+  flushEmergencyBackup();
+}
+function canReplaceCurrentProject() {
+  flushScheduledPersist();
+  return !persistFailed || window.confirm(
+    (persistBackupFailed ? PERSIST_ERROR : PERSIST_PENDING) +
+    '\nОткрыть другой проект с риском потерять текущие изменения?'
+  );
+}
+window.addEventListener('beforeunload', event => {
+  flushScheduledPersist();
+  if (!persistFailed) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
 window.addEventListener('pagehide', flushScheduledPersist);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushScheduledPersist(); });
 let emergencyRestorePromise;
 function restoreEmergencyBackupIfNewer() {
   if (!emergencyRestorePromise) emergencyRestorePromise = (async () => {
     try {
-      const backup = await loadEmergencyBackup();
-      if (!backup || backup.savedAt <= localSavedAt || !backup.state?.raw) return false;
+      // A connection can abort during a navigation. Retry a failed read once.
+      const backup = await loadEmergencyBackup().catch(() => loadEmergencyBackup());
+      if (!backup || backup.savedAt <= localSavedAt || !validSnapshot(backup.state)) return false;
       state = {
         raw: backup.state.raw,
         library: Array.isArray(backup.state.library) ? backup.state.library : [],
@@ -409,10 +447,12 @@ function projectCard(item) {
   const cover = image
     ? '<img src="' + esc(image) + '" alt="">'
     : '<span class="dash-cover-type" style="color:' + esc(text) + '">' + esc(name.slice(0, 1).toUpperCase()) + '</span>';
+  const favorite = '<button type="button" class="library-star" data-star="' + item.index + '" aria-label="Избранное — ' + esc(name) + '" aria-pressed="' + Boolean(item.favorite) + '">' + (item.favorite ? '★' : '☆') + '</button>';
+  const preview = '<button type="button" data-peek="' + item.index + '">Просмотр</button>';
   const action = '<button type="button" data-open-project="' + item.index + '">Открыть</button>';
-  return '<article class="dash-project-card"><div class="dash-project-image" style="background:linear-gradient(135deg,' + esc(bg) + ',' + esc(bg) + ' 55%,' + esc(accent) + ')">' + cover + swatches(look) + '</div>' +
+  return '<article class="dash-project-card"><div class="dash-project-image" style="background:linear-gradient(135deg,' + esc(bg) + ',' + esc(bg) + ' 55%,' + esc(accent) + ')">' + cover + swatches(look) + '</div>' + favorite +
     '<div class="dash-project-info"><b>' + esc(name) + '</b><small>' + esc(p.niche || 'Коммерческий сайт') + '</small>' +
-    (look ? '<small class="dash-arch">' + esc(look.archetype) + '</small>' : '') + action + '</div></article>';
+    (look ? '<small class="dash-arch">' + esc(look.archetype) + '</small>' : '') + '<div class="library-actions">' + preview + action + '</div></div></article>';
 }
 // Карточка «Продолжить работу»: текущий проект рабочей области, если он не пустой.
 function renderContinue() {
@@ -496,10 +536,10 @@ function renderConnections() {
   const mode = $('#qs-mode');
   if (!ai) {
     setDashStatus('ai', 'off', 'Сервер не задан — работает локальный автопилот');
-    if (mode) mode.textContent = 'AI-сервер не подключён: сайт соберёт локальный автопилот — анализ, стартовые тексты, концепция и проверка.';
+    if (mode) mode.textContent = 'Опишите бизнес. Локальный автопилот соберёт сайт без подключения к AI.';
   } else pingHealth(ai).then(ok => {
     setDashStatus('ai', ok ? 'ok' : 'warn', ok ? 'Cloudflare Workers AI подключён' : 'Сервер не ответил — будет локальный автопилот');
-    if (mode) mode.textContent = ok ? 'Тексты и структуру пишет AI по вашему брифу, затем студия собирает и проверяет сайт.' : 'AI-сервер сейчас не отвечает: сайт соберёт локальный автопилот.';
+    if (mode) mode.textContent = ok ? 'Опишите бизнес. AI подготовит структуру, тексты и дизайн.' : 'AI-сервер сейчас не отвечает: сайт соберёт локальный автопилот.';
   });
   refreshGatewayStatus(ai);
   if (!analyzer) setDashStatus('analyzer', 'off', 'Не подключён — настройка в «Анализ сайтов и шаблоны»');
@@ -507,16 +547,16 @@ function renderConnections() {
 }
 function renderDashboard() {
   const root = $('#dash-projects'); if (!root) return;
-  const saved = state.library.map((item, index) => ({ raw: item.raw, analysis: item.analysis || null, index, kind: 'saved' }));
-  const entries = saved;
-  const q = dashboardQuery.trim().toLowerCase();
-  const shown = entries.filter(item => {
-    const p = normalizeProject(item.raw);
-    return !q || [p.brand, p.niche, p.title].some(value => String(value || '').toLowerCase().includes(q));
-  });
+  const saved = state.library;
+  const starred = $('#library-stars').getAttribute('aria-pressed') === 'true';
+  const shown = selectProjects(saved, dashboardQuery, starred, $('#library-order').value);
+  $('#library-tools').hidden = !saved.length;
+  $('#library-stars span').textContent = saved.filter(item => item.favorite).length;
+  $('#library-count').textContent = shown.length === saved.length ? '' : 'Найдено ' + shown.length + ' из ' + saved.length;
   $('#dash-project-count').textContent = String(saved.length);
-  const empty = q ? '<b>Ничего не найдено</b><p>Измените поисковый запрос.</p>'
-    : '<b>Здесь появятся ваши сайты</b><p>Соберите сайт выше и нажмите «В реестр» в рабочей области. Проект сохранится в этом браузере, а новые сайты будут сверяться с ним на непохожесть.</p>';
+  const empty = dashboardQuery.trim() ? '<b>Ничего не найдено</b><p>Измените запрос или сбросьте фильтр.</p>'
+    : starred && saved.length ? '<b>В избранном пока нет проектов</b><p>Нажмите звезду на обложке проекта.</p>'
+    : '<b>Пока нет сохранённых проектов</b><p>Нажмите «В реестр» в редакторе, чтобы сайт появился здесь.</p>';
   root.innerHTML = shown.length ? shown.map(projectCard).join('') : '<div class="dash-empty">' + empty + '</div>';
   renderContinue();
   renderStorage();
@@ -574,13 +614,94 @@ function openWorkspace(section = 'create') {
   if (section === 'projects') selectTab($('#tab-registry'));
 
 }
+function showDashboardSection(section) {
+  const projects = section === 'projects';
+  dashboardQuery = '';
+  $('#library-stars').setAttribute('aria-pressed', 'false');
+  $('#dash-search').value = '';
+  $('#dashboard').classList.toggle('ws-library', projects);
+  $('#workspace-title').textContent = projects ? 'Проекты' : 'Главная';
+  document.querySelectorAll('.dash-nav [data-dash]').forEach(button => button.classList.toggle('is-active',button.dataset.dash === section));
+  $('.dash-main').scrollTop = 0;
+  window.scrollTo(0,0);
+  renderDashboard();
+}
+function openSavedProject(index) {
+  const item = state.library[index];
+  if (!item || !canReplaceCurrentProject()) return;
+  state.analysis = item.analysis ? { projectId: item.raw.id, data: item.analysis } : null;
+  load(item.raw, 'Проект открыт из главной панели');
+  openWorkspace('editor');
+}
+setupWorkspace({
+  projects: () => state.library,
+  openProject: openSavedProject,
+  section: () => {
+    $('.dash-sidebar').classList.remove('is-menu-open');
+    $('#dash-menu-toggle').setAttribute('aria-expanded','false');
+  },
+  importFile: () => $('#file').click()
+});
 $('#dashboard-back')?.addEventListener('click', () => {
   document.body.classList.add('dashboard-mode');
-  renderDashboard();
+  showDashboardSection('home');
   renderConnections();
-  $('#dash-search')?.focus({ preventScroll: true });
+  $('#ws-find').focus({preventScroll:true});
 });
+$('#library-order').addEventListener('change', renderDashboard);
+$('#library-stars').addEventListener('click', event => {
+  const button = event.currentTarget;
+  button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+  renderDashboard();
+});
+const savedPreview = $('#library-preview');
+const savedFrame = savedPreview.querySelector('iframe');
+let previewItem = null;
+$('#library-close').onclick = () => savedPreview.close();
+savedPreview.addEventListener('close', () => {
+  savedFrame.removeAttribute('srcdoc');
+  previewItem = null;
+});
+$('#library-phone').onclick = event => {
+  const narrow = savedPreview.classList.toggle('phone-width');
+  event.currentTarget.setAttribute('aria-pressed', String(narrow));
+};
+$('#library-edit').onclick = () => {
+  const index = state.library.indexOf(previewItem);
+  savedPreview.close();
+  if (index >= 0) openSavedProject(index);
+};
+$('#library-json').onclick = () => {
+  if (!previewItem) return;
+  const {raw, analysis} = previewItem;
+  const data = {...raw, __udsAnalysis:analysis ? {data:analysis} : null};
+  download(raw.id + '.json', JSON.stringify(data,null,2) + '\n', 'application/json');
+};
 $('#dashboard')?.addEventListener('click', async e => {
+  const star = e.target.closest('[data-star]');
+  if (star) {
+    const item = state.library[Number(star.dataset.star)];
+    if (!item) return;
+    item.favorite = !item.favorite;
+    persist();
+    renderDashboard();
+    (document.querySelector('[data-star="' + star.dataset.star + '"]') || $('#library-stars')).focus({preventScroll:true});
+    return;
+  }
+  const peek = e.target.closest('[data-peek]');
+  if (peek) {
+    const index = Number(peek.dataset.peek);
+    const item = state.library[index];
+    if (!item) return;
+    try {
+      const site = generate(item.raw, {registry: registry().slice(0,index)});
+      savedFrame.srcdoc = previewDocument(site.html);
+      $('#library-title').textContent = site.project.brand || site.project.niche;
+      previewItem = item;
+      savedPreview.showModal();
+    } catch { toast('Не удалось подготовить просмотр проекта.'); }
+    return;
+  }
   const menuToggle = e.target.closest('#dash-menu-toggle');
   if (menuToggle) {
     const sidebar = menuToggle.closest('.dash-sidebar');
@@ -589,14 +710,13 @@ $('#dashboard')?.addEventListener('click', async e => {
     return;
   }
   const project = e.target.closest('[data-open-project]');
-  if (project) { const item = state.library[Number(project.dataset.openProject)]; if (item) { state.analysis = item.analysis ? { projectId: item.raw.id, data: item.analysis } : null; load(item.raw, 'Проект открыт из главной панели'); openWorkspace('editor'); } return; }
+  if (project) { openSavedProject(Number(project.dataset.openProject)); return; }
   if (e.target.closest('[data-journal-clear]')) { try { localStorage.removeItem(AI_JOURNAL_KEY); } catch { /* нет хранилища */ } renderAiJournal(); return; }
   if (e.target.closest('[data-continue="download"]')) { $('#download').click(); return; }
   const action = e.target.closest('[data-dash]')?.dataset.dash;
-  if (action === 'projects') {
-    renderDashboard();
-    $('#dash-projects-head')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    document.querySelectorAll('.dash-nav [data-dash]').forEach(button => button.classList.toggle('is-active', button.dataset.dash === 'projects'));
+  if (action === 'home' || action === 'projects') {
+    e.preventDefault();
+    showDashboardSection(action);
     return;
   }
   if (action && action !== 'home') openWorkspace(action);
@@ -607,6 +727,7 @@ $('#quick-start')?.addEventListener('submit', e => {
   const niche = $('#qs-niche').value.trim();
   if (!niche) { $('#qs-niche').focus(); return; }
   userStartedProject = true;
+  resetDesignSource();
   $('#auto-niche').value = niche;
   $('#auto-brand').value = $('#qs-brand').value.trim();
   $('#auto-tier').value = $('#qs-tier').value;
@@ -645,6 +766,7 @@ const GROUPS = [
     ['@hideCTA', 'Скрыть главную кнопку вручную', 'hideCTA', 'Состояние сохраняется между пересборками.'],
     ['seoTitle', 'SEO-заголовок (title)', 'text', 'Необязательно. 30–60 символов. Если пусто — «Заголовок — Бренд»'],
     ['seoDescription', 'SEO-описание (meta description)', 'area', 'Необязательно. 120–160 символов. Если пусто — описание предложения'],
+    ['canonicalUrl', 'Основной URL страницы (canonical)', 'text', 'Полный HTTPS-адрес опубликованной страницы без параметров и якоря. Оставьте пустым, если адрес ещё неизвестен.'],
   ]],
   ['Общие настройки сайта', false, [
     ['site.logo', 'Логотип сайта (URL изображения)', 'text', 'Общий логотип шапки для страниц сайта.'],
@@ -671,6 +793,7 @@ const GROUPS = [
     ['@revealEffect', 'Появление блоков', 'revealEffect', '25 вариантов: выезд с краёв, масштаб, размытие, шторка, поворот и объёмный вход. Ручной выбор включает появление. При «уменьшить движение» контент виден сразу'],
     ['revealSpeed', 'Скорость появления блоков', 'motionSpeed', '50% — медленно и плавно, 100% — стандартная скорость, 200% — быстро. Учитывается системная настройка уменьшения движения.'],
     ['textRevealSpeed', 'Скорость появления текста', 'motionSpeed', 'Отдельная скорость для анимированных заголовков. 50% — медленно, 100% — стандартно, 200% — быстро.'],
+    ['@surfaceDepth', 'Пространственный дизайн (3D)', 'surfaceDepth', 'Четыре режима глубины заголовков, кнопок, карточек, галереи и секций. Индивидуальные стили ИИ сохраняются.'],
     ['@buttonStyle', 'Стиль кнопок', 'buttonStyle', '15 стилей: капсула, градиент, свечение, объём, выезжающая заливка, стрелка, стекло, неон и другие. Цвета — из палитры, контраст сохраняется'],
     ['@typeStyle', 'Стиль типографики', 'typeStyle', '15 стилей оформления заголовков поверх выбранных шрифтов: плотный, воздушный, прописные с разрядкой, курсив, крупный, капитель, маркер, нумерация и другие. Цвета не меняются'],
     ['@sectionLayout', 'Раскладка секций', 'sectionLayout', '15 раскладок: журнальная, смещённая, рамки, центр, липкий заголовок, чередование сторон, полосы, колонки, панели, рельс, узкая, широкая, номер секции, карточки-секции'],
@@ -852,7 +975,7 @@ function writeCrop(role, index, viewport, axis, value) {
 
 const VISUAL_PREVIEW_CONTROLS = new Set([
   'stylePreset', 'arch', 'navStyle', 'palette', 'imageMask', 'visualIdentityPalette', 'visualIdentityShape',
-  'cinematicLayers', 'sectionLayout', 'buttonStyle', 'cardEffect', 'heroEffect', 'motionStyle', 'effectMode',
+  'cinematicLayers', 'sectionLayout', 'surfaceDepth', 'buttonStyle', 'cardEffect', 'heroEffect', 'motionStyle', 'effectMode',
   'artDirectionPreset', 'graphicDirection', 'textEffect', 'fontPair', 'typeStyle', 'revealEffect', 'mechanic',
 ]);
 let visualPreviewFrame = null;
@@ -1050,9 +1173,10 @@ function buildForm() {
   const p = normalizeProject(state.raw);
   const effectMode = state.raw.effectMode || (state.raw.cardEffect || state.raw.heroEffect ? 'mixed' : 'auto');
   const autoEffectsAvailable = effectMode === 'auto' || (effectMode === 'mixed' && (!state.raw.cardEffect || !state.raw.heroEffect));
-  const quickActions = `<section class="editor-quick-actions" aria-label="Быстрые действия"><strong>Быстрые действия</strong><small>Автозаполнение добавляет примеры только в пустые поля и сохраняет уже созданные фото и кейсы.</small><button type="button" data-demo-fill title="Заполнит только пустые поля явно помеченными примерами">Дополнить пустые поля примерами</button>${state.raw.demoContent ? '<button type="button" data-demo-ack>Я заменил примеры на проверенные данные</button>' : ''}<button type="button" data-refresh-design>Новый вариант дизайна</button><button type="button" data-refresh-effects${autoEffectsAvailable ? '' : ' disabled'} title="${autoEffectsAvailable ? 'Обновить автоматически подобранные эффекты' : 'Переключите режим эффектов на «Авто» или «Смешанный»'}">Новый вариант эффектов</button></section>`;
+  const quickActions = `<section class="editor-quick-actions" aria-label="Быстрые действия"><strong>Быстрые действия</strong><small>Дополняются только пустые поля по нише. Контакты, тарифы, калькулятор и фото «До и после» задаются вручную.</small><button type="button" data-demo-fill title="Сохранит заполненные поля и фотографии">Дополнить пустые поля примерами</button>${state.raw.demoContent ? '<button type="button" data-demo-ack>Я заменил примеры на проверенные данные</button>' : ''}<button type="button" data-compare-design>Сравнить 10 вариантов</button><button type="button" data-refresh-design>Новый вариант дизайна</button><button type="button" data-refresh-effects${autoEffectsAvailable ? '' : ' disabled'} title="${autoEffectsAvailable ? 'Обновить автоматически подобранные эффекты' : 'Переключите режим эффектов на «Авто» или «Смешанный»'}">Новый вариант эффектов</button></section>`;
   const editorNavigation = `<div class="editor-navigation"><label for="editor-section-select">Раздел редактора</label><div class="editor-navigation__controls"><select id="editor-section-select" data-editor-category aria-label="Раздел редактора"><option value="all"${editorSectionFilter === 'all' ? ' selected' : ''}>Все разделы</option>${GROUPS.map(([title]) => `<option value="${esc(title)}"${editorSectionFilter === title ? ' selected' : ''}>${esc(title)}</option>`).join('')}</select><input type="search" data-editor-search value="${esc(editorFieldQuery)}" placeholder="Найти настройку…" aria-label="Найти настройку"></div><small data-editor-nav-status aria-live="polite"></small></div>`;
-  const html = editorNavigation + quickActions + GROUPS.map(([title, open, fields]) => `<details class="group"${open ? ' open' : ''}><summary>${title}</summary><div class="fields">${fields.map(([path, label, type = 'text', hint = '']) => {
+  const pagesPanel = '<details class="site-pages"><summary>Страницы сайта · ' + esc(state.raw.sitePages?.activePath || '/') + '</summary><small>Для новой страницы введите адрес и название. После добавления выберите её в списке. Бренд, стили, шапка и подвал общие. Для ZIP укажите корневой HTTPS-адрес на главной.</small></details>';
+  const html = editorNavigation + pagesPanel + quickActions + GROUPS.map(([title, open, fields]) => `<details class="group"${open ? ' open' : ''}><summary>${title}</summary><div class="fields">${fields.map(([path, label, type = 'text', hint = '']) => {
     const id = 'f-' + path.replace(/[^a-z]/gi, '-');
     const small = hint ? `<small id="${id}-h">${hint}</small>` : '';
     const d = hint ? ` aria-describedby="${id}-h"` : '';
@@ -1111,6 +1235,7 @@ function buildForm() {
     else if (type === 'layout') control = layoutControl(id);
     else if (type === 'revealEffect') control = `<select id="${id}" data-special="revealEffect"${d}><option value="">Авто — по плану движения</option>${Object.entries(REVEALS).map(([k, v]) => `<option value="${k}"${state.raw.revealEffect === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
     else if (type === 'motionSpeed') { const value = Math.min(200, Math.max(50, Number(state.raw[path]) || 100)); control = `<label for="${id}">Скорость: <output id="${id}-out">${value}%</output></label><input id="${id}" type="range" min="50" max="200" step="10" value="${value}" data-special="${path}">`; }
+    else if (type === 'surfaceDepth') control = `<select id="${id}" data-special="surfaceDepth"${d}>${Object.entries(SURFACE_DEPTH_MODES).map(([mode,entry])=>`<option value="${mode}"${resolveSurfaceDepth(state.raw.surfaceDepth)===mode?' selected':''}>${esc(entry.label)}</option>`).join('')}</select>`;
     else if (type === 'buttonStyle') control = `<select id="${id}" data-special="buttonStyle"${d}><option value="">Авто — по архитектуре и классу</option>${Object.entries(BUTTONS).map(([k, v]) => `<option value="${k}"${state.raw.buttonStyle === k ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
     else if (type === 'cinematicLayers') control = `<select id="${id}" data-special="cinematicLayers"${d}><option value="">Авто — по направлению графики</option>${Object.entries(CINEMATIC_PRESETS).map(([k, v]) => `<option value="${k}"${state.raw.cinematicLayers === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}</select>`;
     else if (type === 'graphicDirection') control = `<select id="${id}" data-special="graphicDirection"${d}><option value="">Авто</option>${Object.entries(GRAPHIC_DIRECTIONS).map(([k, v]) => `<option value="${k}"${state.raw.graphicDirection === k ? ' selected' : ''}>${esc(v.ru)}</option>`).join('')}</select>`;
@@ -1130,7 +1255,25 @@ function buildForm() {
   // Раскрытые группы и прокрутка сохраняются: пересборка после перестановки не должна сворачивать панель.
   const openGroups = new Set([...$('#form').querySelectorAll('details.group[open]>summary')].map(n => n.textContent));
   const scrollTop = $('#form').scrollTop;
+  const pagesOpen = $('#form .site-pages')?.open;
   $('#form').innerHTML = html;
+  const panel = $('#form .site-pages');
+  panel.open = Boolean(pagesOpen);
+  panel.addEventListener('input', event => event.stopPropagation());
+  panel.addEventListener('change', event => event.stopPropagation());
+  const mountPages = () => mountSitePageManager(panel, {
+    session:pageSession(state.raw),
+    readDraft:() => pageDraft(state.raw),
+    createPageDraft:title => ({title:title || 'Новая страница',niche:state.raw.niche}),
+    onChange:snapshot => {
+      const next = projectFromPages(snapshot,state.raw);
+      document.dispatchEvent(new Event('uds-project-changed'));
+      load(next,'Страницы обновлены');
+      $('#form .site-pages select').focus();
+    }
+  });
+  if (panel.open) mountPages();
+  else panel.addEventListener('toggle', () => { if (panel.open) mountPages(); }, {once:true});
   enhanceVisualOptionControls();
   if (openGroups.size) $('#form').querySelectorAll('details.group').forEach(d => { if (openGroups.has(d.querySelector('summary').textContent)) d.open = true; });
   $('#form [data-editor-category]').value = editorSectionFilter;
@@ -1157,7 +1300,7 @@ function updateChangePreviewButton() {
   button.disabled = !available;
   button.title = available ? 'Открыть сравнение в отдельной вкладке' : 'Сначала внесите изменение в текущий проект';
 }
-function run() {
+function run(saveChanges = true) {
   const previousResult = result;
   const previousRaw = lastRenderedRaw;
   let changedPreview = null;
@@ -1179,13 +1322,16 @@ function run() {
     };
   }
   result = nextResult;
+  if (previousResult && previousResult.project.id !== result.project.id) {
+    document.dispatchEvent(new Event('uds-project-changed'));
+  }
   lastRenderedRaw = JSON.parse(JSON.stringify(state.raw));
   if (changedPreview) pendingDesignPreview = { ...changedPreview, afterRaw: lastRenderedRaw };
   $('#frame').srcdoc = previewHtml(result.html);
   renderSpec(); renderConcept(); renderAudit(); renderProduction(); renderRegistry();
   renderPublishManager();
   updateChangePreviewButton();
-  schedulePersist();
+  if (saveChanges) schedulePersist();
 }
 
 // ---------- Publish Manager: local deployment history only ---------- 
@@ -1244,7 +1390,7 @@ function renderPublishManager() {
   host.innerHTML = '<section class="publish-manager"><header class="pm-head"><div><span class="pm-eyebrow">PRODUCTION CONTROL</span><h2>Центр публикации</h2><p>Подготовка проекта, проверка аудита и локальная история фактических deployment.</p></div><span class="pm-state ' + (ready ? 'is-ready' : 'is-blocked') + '">' + (ready ? 'Готов к передаче' : 'Требует внимания') + '</span></header>' +
     '<div class="pm-checks"><div><b>' + (result.html ? '✓' : '!') + ' HTML сформирован</b><small>Текущий проект: ' + publishEscape(result.project.id) + '</small></div><div><b>' + (result.audit?.ok ? '✓' : '!') + ' Аудит ' + (result.audit?.ok ? 'пройден' : 'не пройден') + '</b><small>' + (result.audit?.errors?.length || 0) + ' ошибок · ' + (result.audit?.warnings?.length || 0) + ' предупреждений</small></div></div>' +
     '<div class="pm-settings"><label>Cloudflare Pages project name<input id="pm-project-name" value="' + publishEscape(projectName) + '" maxlength="63" autocomplete="off"></label><label>Ветка deployment<select id="pm-branch"><option value="production"' + (branch === 'production' ? ' selected' : '') + '>production</option><option value="preview/review"' + (branch === 'preview/review' ? ' selected' : '') + '>preview/review</option><option value="preview/staging"' + (branch === 'preview/staging' ? ' selected' : '') + '>preview/staging</option></select></label></div>' +
-    '<div class="pm-actions"><button type="button" id="pm-save-settings">Сохранить настройки</button><button type="button" id="pm-download-json">Скачать JSON проекта</button><button type="button" id="pm-download-html">Скачать HTML</button><button type="button" id="pm-copy-command" ' + (ready ? '' : 'disabled') + '>Копировать команду</button></div>' +
+    '<div class="pm-actions"><button type="button" id="pm-save-settings">Сохранить настройки</button><button type="button" id="pm-download-json">Скачать JSON проекта</button><button type="button" id="pm-download-html">Скачать HTML</button><button type="button" id="pm-download-zip">Скачать ZIP сайта</button><button type="button" id="pm-copy-command" ' + (ready ? '' : 'disabled') + '>Копировать команду</button></div>' +
     '<div class="pm-command"><b>Команда для локального терминала</b><code>' + publishEscape(command) + '</code><p>Скачайте JSON под именем <code>uds-project.json</code>, поместите его в корень локальной копии репозитория. Нужны Node.js 20+, созданный Pages project и авторизация <code>npx wrangler login</code>. Команда остановится, если аудит проекта не пройден.</p></div>' +
     '<p class="pm-note">Панель не подключается к Cloudflare и не публикует сайт сама. URL можно добавить в историю только после успешного завершения Wrangler и отдельного подтверждения ниже. История хранится только в localStorage этого браузера.</p>' +
     '<section class="pm-history"><h3>История публикаций</h3><p>До 50 записей. Проверка URL выполняется из браузера; CORS и сетевые ограничения отображаются как «ответ не прочитан», а не как отказ сайта.</p>' +
@@ -1269,7 +1415,45 @@ $('#view-publish')?.addEventListener('click', async event => {
     const exported = {...(result.exported || result.project), __udsAnalysis: currentAnalysis() ? {data:currentAnalysis()} : null};
     download('uds-project.json', JSON.stringify(exported,null,2)+'\n', 'application/json'); return;
   }
-  if (button.id === 'pm-download-html') { download((result.project.id || 'site')+'.html',result.html,'text/html'); return; }
+  if (button.id === 'pm-download-zip') {
+    try {
+      renderPendingChanges();
+      const files = {'index.html': result.html};
+      const pages = state.raw.sitePages ? pageSession(state.raw).snapshot().pages : null;
+      const home = pages ? pages.find(page => page.path === '/').project : state.raw;
+      const configured = String(home.canonicalUrl || '').trim();
+      let origin;
+      if (configured) {
+        const url = new URL(configured);
+        if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash || url.username || url.password) throw new Error('Для ZIP главной страницы укажите корневой HTTPS-адрес сайта.');
+        origin = url.origin;
+        if (!pages) Object.assign(files, createSeoArtifacts({origin: url.origin}).files);
+      }
+      if (pages) {
+        const site = generateMultipageSite({origin,pages},{registry:registry()});
+        download((result.project.id || 'site') + '.zip',createSiteZip(site.files),'application/zip');
+        if (!site.ok) {
+          const report = document.createElement('div');
+          report.setAttribute('role','status');
+          report.textContent = 'ZIP скачан. Страниц с ошибками аудита: ' + site.pages.filter(page=>!page.audit.ok).length;
+          for (const issue of site.linkIssues) {
+            const row = document.createElement('p');
+            row.textContent = issue.path + ' — ' + (issue.href || 'Размер страницы превышает лимит проверки');
+            report.append(row);
+          }
+          report.className = 'pm-note site-link-report';
+          $('#view-publish .site-link-report')?.remove();
+          button.closest('.pm-actions').after(report);
+          toast('ZIP скачан. Проверьте отчёт под кнопкой экспорта.');
+        }
+        return;
+      }
+      download((result.project.id || 'site') + '.zip', createSiteZip(files), 'application/zip');
+      if (!result.audit.ok) toast('ZIP скачан, но аудит сайта не пройден.');
+    } catch (error) { toast('Не удалось создать ZIP: ' + error.message); }
+    return;
+  }
+  if (button.id === 'pm-download-html') { download((result.project.id || 'site')+'.html',result.html,'text/html'); toast(exportDepthStatus(result.html)); return; }
   if (button.id === 'pm-copy-command') {
     const name = String($('#pm-project-name')?.value || '').trim().toLowerCase();
     const branch = String($('#pm-branch')?.value || 'production');
@@ -1662,7 +1846,7 @@ function renderProduction() {
     ['Анализ', a ? 'done' : 'manual', a ? (a.source === 'ai' ? 'AI-генерация по брифу' : 'Локальный автопилот') : 'Проект из редактора: анализ не запускался. Используйте автопилот.'],
     ['Design DNA', 'done', `${esc(arch.name)} — ${esc(result.concept.homepage.heroComposition)}`],
     ['Визуальный бриф', photos ? 'done' : 'input', photos ? `Фотографий: ${photos}` : 'Фото не загружены: на странице абстрактный мотив. Задание для съёмки — во вкладке «Проверка».'],
-    ['HTML', 'done', `Самодостаточная страница, ${kb} КБ`],
+    ['HTML', 'done', `Самодостаточная страница, ${kb} КБ. ${exportDepthStatus(result.html)}`],
     ['Аудит', result.audit.errors.length ? 'attention' : result.audit.warnings.length ? 'review' : 'done', `Ошибок: ${result.audit.errors.length}, предупреждений: ${result.audit.warnings.length}`],
     ['Контроль качества', qualityStageStatus(q), `Critical ${q.counts.critical} · High ${q.counts.high} · Medium ${q.counts.medium} · Low ${q.counts.low}`],
     ['Design Director', director.length ? 'attention' : 'done', director.length ? `Рекомендаций: ${director.length}. Применяются только вручную.` : 'Рекомендаций нет'],
@@ -1706,7 +1890,7 @@ function readTemplateLibrary() {
 function renderLibraryHint() {
   const hint = $('#auto-library-h'); if (!hint) return;
   const mode = $('#auto-library').value;
-  const library = readTemplateLibrary();
+  const library = mode === 'off' ? [] : readTemplateLibrary();
   const filled = library.filter(t => t.status !== 'source-saved');
   const select = $('#auto-library-profile');
   const field = $('#auto-library-profile-field');
@@ -1717,23 +1901,24 @@ function renderLibraryHint() {
   field.hidden = mode !== 'specific';
   select.disabled = !filled.length;
   const link = '<a href="templates.html">Открыть библиотеку</a>';
-  if (mode === 'off') hint.innerHTML = 'Концепция строится только по нише и контенту. ' + link;
+  if (mode === 'off') hint.innerHTML = 'Студия создаст дизайн по вашему брифу без профилей библиотеки. ' + link;
   else if (mode === 'specific') {
     const selected = filled.find(t => t.id === select.value);
     hint.innerHTML = selected ? 'Будут переосмыслены структурные и UX-принципы профиля «' + esc(selected.name) + '»; композиция страницы останется самостоятельной. ' + link
       : filled.length ? 'Выберите заполненный профиль для генерации. ' + link : 'Сначала добавьте и заполните профиль в библиотеке. ' + link;
-  } else hint.innerHTML = filled.length ? 'Заполненных профилей: ' + filled.length + '. Движок выберет подходящие и переосмыслит их принципы. ' + link
+  } else hint.innerHTML = filled.length ? 'Профили используются один раз. Заполненных профилей: ' + filled.length + '. Движок выберет подходящие и переосмыслит их принципы. ' + link
     : 'В библиотеке пока нет заполненных профилей. ' + link;
 }
-try {
-  const mode = localStorage.getItem('uds:use-library');
-  $('#auto-library').value = ['off', 'specific'].includes(mode) ? mode : 'auto';
-} catch {}
-$('#auto-library').addEventListener('change', () => { try { localStorage.setItem('uds:use-library', $('#auto-library').value); } catch {} renderLibraryHint(); });
+// Library consent applies to one generation, never to the next project.
+function resetDesignSource() {
+  $('#auto-library').value = 'off';
+  renderLibraryHint();
+}
+$('#auto-library').addEventListener('change', renderLibraryHint);
 $('#auto-library-profile').addEventListener('change', () => { try { localStorage.setItem('uds:selected-template-profile', $('#auto-library-profile').value); } catch {} renderLibraryHint(); });
 window.addEventListener('storage', e => { if (e.key === LIBRARY_KEY) renderLibraryHint(); });
-window.addEventListener('pageshow', renderLibraryHint);
-renderLibraryHint();
+window.addEventListener('pageshow', resetDesignSource);
+resetDesignSource();
 
 // ---------- Автопилот ----------
 try {
@@ -1747,13 +1932,15 @@ $('#auto').addEventListener('submit', async e => {
   userStartedProject = true;
   const input = {
     niche: $('#auto-niche').value.trim(), tier: $('#auto-tier').value, brand: $('#auto-brand').value.trim(), city: $('#auto-city').value.trim(),
+    surfaceDepth: resolveSurfaceDepth($('#auto-surface-depth')?.value),
     details: $('#auto-details').value.trim(), mainOffer: $('#auto-offer').value.trim(), targetAudience: $('#auto-audience').value.trim(),
     services: $('#auto-services').value.trim(), email: $('#auto-email').value.trim(), phone: $('#auto-phone').value.trim(),
     customPrompt: $('#auto-prompt').value.trim().slice(0, 8000), customPromptMode: $('#auto-prompt-mode').value,
   };
   if (!input.niche) return $('#auto-niche').focus();
-  const libraryMode = $('#auto-library').value;
-  const library = readTemplateLibrary();
+  const mode = $('#auto-library').value;
+  const libraryMode = ['specific','auto'].includes(mode) ? mode : 'off';
+  const library = libraryMode === 'off' ? [] : readTemplateLibrary();
   const profileId = $('#auto-library-profile').value;
   if (libraryMode === 'specific' && !profileId) {
     $('#auto-status').textContent = 'Выберите конкретный заполненный профиль или добавьте его в библиотеку.';
@@ -1768,6 +1955,7 @@ $('#auto').addEventListener('submit', async e => {
     return;
   }
   if (references.length) input.designReferences = references;
+  resetDesignSource();
   const endpoint = $('#auto-endpoint').value.trim();
   try {
     localStorage.setItem('uds:ai-endpoint', endpoint);
@@ -1795,8 +1983,9 @@ $('#auto').addEventListener('submit', async e => {
   setAutoProgress(3, 'Подготовка проекта', 'Проверяем бриф и параметры генерации');
   renderContentQaReview(null); // Не показываем результаты предыдущей генерации во время новой.
   let draft = null, note = '';
-  if (endpoint) {
-    setAutoStatus('AI формирует тексты и структуру проекта по вашему брифу — ход генерации отображается ниже…');
+  const onlineGeneration = endpoint && navigator.onLine !== false;
+  if (onlineGeneration) {
+    setAutoStatus('AI формирует тексты и структуру проекта по вашему брифу. Не закрывайте вкладку.');
     setAutoProgress(12, 'AI формирует тексты и структуру', 'Отправляем бриф в Cloudflare Workers AI');
     try {
       // В append-режиме пользовательская инструкция передаётся отдельно: иначе длинный промт
@@ -1885,15 +2074,15 @@ $('#auto').addEventListener('submit', async e => {
     }));
     if (!note) note = 'Готово: сайт собран локальным автопилотом. Тексты — стартовая гипотеза, проверьте вкладку «ТЗ и анализ».';
   }
-  note += references.length ? ' Учтены профили библиотеки: ' + references.map(r => '«' + r.name + '»').join(', ') + '.' : '';
+  note += references.length ? ' Учтены профили библиотеки: ' + references.map(r => '«' + r.name + '»').join(', ') + '.' : ' Собственная генерация без профилей библиотеки.';
   setAutoProgress(58, 'Сборка сайта', 'Подготавливаем предпросмотр, SEO и проверку качества');
   state.analysis = { projectId: draft.project.id, data: draft.analysis };
   load(draft.project);
-  if (endpoint) {
+  if (onlineGeneration) {
     setAutoStatus(note + ' Подготавливаю фотографии для сайта…');
     setAutoProgress(65, 'Генерация изображений', 'Подготавливаем визуальные материалы');
     try {
-      const images = await generateProjectImages(endpoint, draft.project.id, (done, total, subject) => setAutoProgress(65 + (done / Math.max(1, total)) * 30, 'Генерация изображений', 'Готово ' + done + ' из ' + total + ': ' + subject));
+      const images = await requestProjectImages(endpoint, draft.project.id, (done, total, subject) => setAutoProgress(65 + (done / Math.max(1, total)) * 30, 'Генерация изображений', 'Готово ' + done + ' из ' + total + ': ' + subject));
       if (images.generated) note += ' Автоматически созданы и вставлены изображения: ' + images.generated + '.' + (images.failed ? ' Не удалось создать: ' + images.failed + ' — их можно перегенерировать или загрузить свои фото.' : '');
       else note += ' Для выбранной композиции отдельные фотографии не требуются.';
     } catch (error) {
@@ -1912,7 +2101,13 @@ $('#auto').addEventListener('submit', async e => {
   toast(note);
 });
 let timer;
-const schedule = () => { clearTimeout(timer); timer = setTimeout(run, 220); };
+function renderPendingChanges() {
+  if (!timer) return;
+  clearTimeout(timer);
+  timer = null;
+  run();
+}
+const schedule = () => { clearTimeout(timer); timer = setTimeout(renderPendingChanges, 220); };
 
 const ul = arr => (arr.length ? `<ul>${arr.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '<span class="note">—</span>');
 const kv = rows => `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
@@ -2090,9 +2285,9 @@ function renderImageTasks() {
   const { slots, filled, total } = imageSlots(result.project, result.concept);
   return `<section class="image-tasks" aria-labelledby="image-tasks-title">
     <h3 id="image-tasks-title">Задания на изображения</h3>
-    <p class="note">Заполнено мест: <b>${filled} из ${total}</b>. Для каждого места — сюжет, ракурс, свет, фон, композиция и формат под выбранную раскладку. Студия не генерирует изображения: задание можно отдать фотографу или во внешний генератор.</p>
+    <p class="note">Заполнено мест: <b>${filled} из ${total}</b>. Для каждого места — сюжет, ракурс, свет, фон, композиция и формат под выбранную раскладку. Раскройте задание, чтобы изменить промпт и создать одно фото через подключённый AI-сервер.</p>
     <div class="spec-actions"><button type="button" data-image-tasks="copy">Скопировать все задания</button><button type="button" data-image-tasks="download">Скачать задания (.txt)</button></div>
-    <div class="image-tasks__list">${slots.map(slot => `<details class="image-task ${slot.filled ? 'is-filled' : 'is-missing'}"><summary><b>${esc(slot.label)}</b><span>${slot.filled ? 'фото есть' : 'нужно фото'} · ${esc(slot.aspect)}</span></summary><pre>${esc(slotBrief(slot, result.project))}</pre></details>`).join('')}</div>
+    <div class="image-tasks__list">${slots.map(slot => `<details class="image-task ${slot.filled ? 'is-filled' : 'is-missing'}"><summary><b>${esc(slot.label)}</b><span>${slot.filled ? 'фото есть' : 'нужно фото'} · ${esc(slot.aspect)}</span></summary><pre>${esc(slotBrief(slot, result.project))}</pre><button type="button" data-generate-slot="${esc(slot.id)}">${slot.filled ? 'Перегенерировать фото' : 'Создать фото'}</button></details>`).join('')}</div>
   </section>`;
 }
 async function renderImageIntelligence() {
@@ -2715,6 +2910,7 @@ function load(raw, message) {
   const attachedAnalysis = hasAttachedAnalysis ? raw.__udsAnalysis : undefined;
   const cleanRaw = raw && typeof raw === 'object' ? { ...raw } : raw;
   if (cleanRaw && typeof cleanRaw === 'object') delete cleanRaw.__udsAnalysis;
+  if (cleanRaw && Object.hasOwn(cleanRaw,'sitePages')) pageSession(cleanRaw);
   state.raw = exportProject(normalizeProject(cleanRaw));
   if (typeof canvasUndo !== 'undefined') { canvasUndo.length = 0; canvasRedo.length = 0; refreshCanvasHistory(); }
   selectedCanvasKey = ''; selectedCanvasMeta = null; $('#canvas-inspector').hidden = true;
@@ -2809,7 +3005,7 @@ $('#form').addEventListener('input', e => {
       if (!state.raw.heroEffect) state.raw.heroEffect = 'none';
     }
   }
-  else if (['revealEffect', 'revealSpeed', 'textRevealSpeed', 'buttonStyle', 'cardEffect', 'heroEffect', 'motionStyle', 'artDirectionPreset', 'typeStyle', 'sectionLayout', 'textAnimation', 'buttonAnimation'].includes(t.dataset.special)) { const key = t.dataset.special; if (t.value) state.raw[key] = t.value; else delete state.raw[key]; if ((key === 'cardEffect' || key === 'heroEffect') && t.value) state.raw.effectMode = 'mixed'; const output = $('#form').querySelector(`#f-${key}-out`); if (output) output.value = t.value + '%'; }
+  else if (['surfaceDepth', 'revealEffect', 'revealSpeed', 'textRevealSpeed', 'buttonStyle', 'cardEffect', 'heroEffect', 'motionStyle', 'artDirectionPreset', 'typeStyle', 'sectionLayout', 'textAnimation', 'buttonAnimation'].includes(t.dataset.special)) { const key = t.dataset.special; if (t.value) state.raw[key] = t.value; else delete state.raw[key]; if ((key === 'cardEffect' || key === 'heroEffect') && t.value) state.raw.effectMode = 'mixed'; const output = $('#form').querySelector(`#f-${key}-out`); if (output) output.value = t.value + '%'; }
   else if (t.dataset.special === 'cinematicLayers') { if (t.value) state.raw.cinematicLayers = t.value; else delete state.raw.cinematicLayers; }
   else if (t.dataset.special === 'graphicDirection') { if (t.value) state.raw.graphicDirection = t.value; else delete state.raw.graphicDirection; }
   else if (t.dataset.special === 'textEffect' || t.dataset.special === 'fontPair') { const key = t.dataset.special; if (t.value) state.raw[key] = t.value; else delete state.raw[key]; if (key === 'fontPair' && t.value) state.raw.fonts = 'web'; }
@@ -2903,12 +3099,89 @@ function generatedAlt(slot, project) {
   if (slot.role === 'gallery') return place + ': ' + slot.label.toLowerCase();
   return place;
 }
-async function generateProjectImages(endpoint, expectedProjectId, onProgress = () => {}) {
+let imageRequestActive = false;
+async function requestProjectImages(...args) {
+  if (imageRequestActive) throw new Error('Дождитесь окончания генерации фотографий.');
+  imageRequestActive = true;
+  try { return await generateProjectImages(...args); }
+  finally { imageRequestActive = false; }
+}
+
+function openImagePrompt(slotId) {
+  if (imageRequestActive || $('#auto-go')?.disabled) return toast('Дождитесь завершения генерации проекта.');
+  const slot = imageSlots(result.project, result.concept).slots.find(item => item.id === slotId);
+  if (!slot) return toast('Список изображений изменился. Откройте задание заново.');
+  // Normalization drops blank rows and invalid gallery URLs. Do not write to a shifted index.
+  const key = { service: 'services', case: 'cases', gallery: 'gallery' }[slot.role];
+  if (key && (state.raw[key]?.length || 0) !== result.project[key].length) {
+    return toast('Проверьте пустые строки и ссылки в списке. Не удалось однозначно определить место для фото.');
+  }
+  if (key && key !== 'gallery' && typeof state.raw[key]?.[slot.sourceIndex] !== 'object') {
+    return toast('Сначала сохраните позицию в редакторе.');
+  }
+  const projectId = state.raw.id;
+  const snapshot = JSON.stringify(state.raw);
+  const dialog = document.createElement('dialog');
+  dialog.id = 'image-prompt-dialog';
+  dialog.setAttribute('aria-labelledby', 'image-prompt-heading');
+  dialog.style.cssText = 'width:min(560px,94vw);max-height:90dvh;overflow:auto;padding:20px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px';
+  dialog.innerHTML = `<form>
+    <h2 id="image-prompt-heading">${esc(slot.label)} · ${esc(slot.aspect)}</h2>
+    <label for="slot-prompt">Промпт для изображения</label>
+    <textarea id="slot-prompt" rows="8" maxlength="2000" required autofocus style="width:100%"></textarea>
+    <p class="note">Один запрос к AI-серверу расходует ресурсы. ${slot.filled ? 'Новое фото заменит текущее. ' : ''}Проверьте соответствие оригиналу и описание ALT перед публикацией.</p>
+    <p role="status"></p>
+    <div class="spec-actions"><button type="submit">${slot.filled ? 'Заменить фото' : 'Создать фото'}</button>
+    <button type="button">Отмена</button></div>
+  </form>`;
+  const field = dialog.querySelector('textarea');
+  field.value = photoPrompt(slot, result.project, result.concept.visualSystem.graphicDirection);
+  const submit = dialog.querySelector('[type=submit]');
+  const status = dialog.querySelector('[role=status]');
+  let controller;
+  const cancel = () => { controller?.abort(); dialog.close(); };
+  dialog.querySelector('[type=button]').onclick = cancel;
+  dialog.oncancel = cancel;
+  dialog.onclose = () => dialog.remove();
+  dialog.onsubmit = async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const prompt = field.value.trim();
+    if (!prompt || prompt.length > 2000) { status.textContent = 'Введите от 1 до 2000 символов.'; return; }
+    const endpoint = ($('#auto-endpoint')?.value || getDefaultAiEndpoint()).trim();
+    if (!endpoint) { status.textContent = 'Укажите адрес AI-сервера в настройках генерации.'; return; }
+    submit.disabled = field.disabled = true;
+    status.textContent = 'Создаём изображение…';
+    controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 120_000);
+    try {
+      await requestProjectImages(endpoint, projectId, undefined, { slotId, prompt, snapshot, signal: controller.signal });
+      dialog.close();
+      toast('Фото готово. Проверьте изображение в предпросмотре.');
+    } catch (error) {
+      status.textContent = controller.signal.aborted ? 'Время ожидания истекло.' : error.message;
+      submit.disabled = field.disabled = false;
+    } finally { clearTimeout(timeout); }
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+}
+
+async function generateProjectImages(endpoint, expectedProjectId, onProgress = () => {}, single = null) {
+  const sourceDraft = state.raw;
+  const assertCurrentProject = () => {
+    if (single?.signal.aborted) throw new Error('Запрос отменён.');
+    if (single && JSON.stringify(state.raw) !== single.snapshot) throw new Error('Проект изменился. Фото не заменено. Откройте задание заново.');
+    if (state.raw.id !== expectedProjectId || sourceDraft !== state.raw) throw new Error('Проект изменён во время генерации. Фото не добавлены в другой проект.');
+  };
+  assertCurrentProject();
+  const generationProject = result.project;
+  const generationConcept = result.concept;
   const parsedEndpoint = new URL(endpoint, location.href);
   if (!/\/api\/generate-landing\/?$/i.test(parsedEndpoint.pathname)) throw new Error('В адресе AI-сервера должен быть путь /api/generate-landing.');
   parsedEndpoint.pathname = parsedEndpoint.pathname.replace(/\/api\/generate-landing\/?$/i, '/api/generate-image');
   const imageEndpoint = parsedEndpoint.toString();
-  const slots = imageSlots(result.project, result.concept).slots;
+  const slots = imageSlots(generationProject, generationConcept).slots;
   const rowSnapshot = new Map(['services', 'cases', 'gallery'].map(key => [key, JSON.stringify(state.raw[key] || [])]));
   const changedCollections = new Set();
   const hero = slots.find(slot => slot.id === 'hero');
@@ -2917,41 +3190,45 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
   // Все кадры галереи (8), максимум 3 case concepts, главное фото и до 6 карточек услуг — до 18 изображений.
   const gallery = slots.filter(slot => slot.role === 'gallery' && !slot.filled).slice(0, GALLERY_FRAMES);
   const cases = slots.filter(slot => slot.role === 'case' && !slot.filled).slice(0, CASE_IMAGE_LIMIT);
-  const targets = [...(hero && !hero.filled ? [hero] : []), ...products, ...gallery, ...cases];
+  const targets = single ? slots.filter(slot => slot.id === single.slotId) : [...(hero && !hero.filled ? [hero] : []), ...products, ...gallery, ...cases];
+  if (single && targets.length !== 1) throw new Error('Не удалось определить место для фото.');
   if (!targets.length) return { generated: 0, skipped: true };
   // Английские описания ниши и позиций для генератора фото. Без них незнакомые нише слова уходили
   // транслитом («kofeynya»), и FLUX рисовал кадры, не относящиеся к бизнесу. Ошибка не прерывает генерацию.
   let visualHints = null;
-  try {
+  if (!single) try {
     const hintsEndpoint = new URL(imageEndpoint); hintsEndpoint.pathname = hintsEndpoint.pathname.replace(/\/api\/generate-image\/?$/i, '/api/visual-hints');
     const photoAnalysis = currentAnalysis() || {};
     const photoPrompts = Array.isArray(photoAnalysis.imagePrompts) ? photoAnalysis.imagePrompts.slice(0, 5) : [];
     const caseDetails = targets.filter(slot => slot.role === 'case').map(slot => `${slot.label}: ${slot.subject}`);
-    const photoDetails = [result.project.mainOffer || result.project.description, ...photoPrompts, ...caseDetails]
+    const photoDetails = [generationProject.mainOffer || generationProject.description, ...photoPrompts, ...caseDetails]
       .filter(Boolean).join('\n').slice(0, 600);
     const hintsResponse = await fetch(hintsEndpoint.toString(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      niche: result.project.niche || '', details: photoDetails,
+      niche: generationProject.niche || '', details: photoDetails,
       items: targets.filter(slot => slot.role === 'service' || slot.role === 'case').map(slot => slot.label),
     }) });
     const hintsPayload = await hintsResponse.json().catch(() => ({}));
     if (hintsResponse.ok && hintsPayload.hints) visualHints = hintsPayload.hints;
   } catch { /* остаются словарь ниш и транслит */ }
-  const photoProject = visualHints ? { ...result.project, visualHints } : result.project;
+  assertCurrentProject();
+  const photoProject = visualHints ? { ...generationProject, visualHints } : generationProject;
   let generated = 0, failed = 0, lastImageError = '', done = 0;
   // FLUX.2 klein реалистичнее, но тратит 10–15 с на кадр: 15 кадров подряд шли бы ~3 минуты.
   // Кадры запрашиваются по IMAGE_CONCURRENCY одновременно и сжимаются сразу; в проект записываются по порядку.
   const fetchSlotImage = async slot => {
     // Генератор (FLUX) понимает только английский: сюжет, обстановка и блюда переводятся по профилю ниши.
-    const prompt = photoPrompt(slot, photoProject, result.concept.visualSystem.graphicDirection); // photoPrompt preserves managed instructions within the Worker 2,000-character limit.
+    const prompt = single?.prompt || photoPrompt(slot, photoProject, generationConcept.visualSystem.graphicDirection); // photoPrompt preserves managed instructions within the Worker 2,000-character limit.
     const imageStarted = Date.now();
     let response, payload;
     // Вторая попытка: Workers AI иногда отвечает временной ошибкой за секунду (живой прогон 20.11.2026).
     for (let attempt = 0; attempt < 2; attempt++) {
+      assertCurrentProject();
       try {
-        response = await fetch(imageEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, aspect: slot.aspect }) });
+        response = await fetch(imageEndpoint, { signal: single?.signal, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt, aspect: slot.aspect }) });
         payload = await response.json().catch(() => ({}));
       } catch (error) { response = null; payload = { error: 'сеть: ' + error.message }; }
-      if (response?.ok && payload.image) break;
+      assertCurrentProject();
+      if (single || (response?.ok && payload.image)) break;
       if (response && response.status < 500 && response.status !== 429) break;
       if (attempt === 0) {
         // 429 — лимит Workers AI: ждём минуту, а не повторяем запрос через 1,5 с.
@@ -2970,28 +3247,40 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
   };
   const fetched = new Array(targets.length);
   let nextSlot = 0;
-  const worker = async () => { while (nextSlot < targets.length) { const index = nextSlot++; try { fetched[index] = await fetchSlotImage(targets[index]); } catch (error) { fetched[index] = { error: error.message || 'Ошибка обработки изображения' }; } } };
+  const worker = async () => {
+    while (nextSlot < targets.length && state.raw.id === expectedProjectId && sourceDraft === state.raw) {
+      const index = nextSlot++;
+      try { fetched[index] = await fetchSlotImage(targets[index]); }
+      catch (error) { fetched[index] = { error: error.message || 'Ошибка обработки изображения' }; }
+    }
+  };
   await Promise.all(Array.from({ length: Math.min(IMAGE_CONCURRENCY, targets.length) }, worker));
+  assertCurrentProject();
   const usedSources = new Set(collectImageAssets().map(asset => asset.src).filter(Boolean));
   for (const [key, snapshot] of rowSnapshot) if (JSON.stringify(state.raw[key] || []) !== snapshot) changedCollections.add(key);
   for (let index = 0; index < targets.length; index++) {
     const slot = targets[index];
-    const alt = generatedAlt(slot, result.project);
+    const alt = (single && slot.alt) || generatedAlt(slot, generationProject);
     const outcome = fetched[index];
     // Один неудачный кадр не обрывает остальные: его можно перегенерировать или загрузить своё фото.
     if (!outcome?.data) { failed++; lastImageError = outcome?.error || lastImageError; continue; }
-    if (state.raw.id !== expectedProjectId) throw new Error('Проект изменён во время генерации. Фото не добавлены в другой проект.');
+    if (state.raw.id !== expectedProjectId || sourceDraft !== state.raw) throw new Error('Проект изменён во время генерации. Фото не добавлены в другой проект.');
     const data = outcome.data;
     const collection = { service: 'services', case: 'cases', gallery: 'gallery' }[slot.role];
     if (changedCollections.has(collection)) { failed++; lastImageError = 'Список изменился во время генерации; кадр пропущен.'; continue; }
-    if (slot.id === 'hero' && state.raw.images?.hero) continue;
-    if (slot.role === 'gallery' && state.raw.gallery?.[Number(slot.id.split('-')[1])]?.src) continue;
-    if (slot.role === 'service' || slot.role === 'case') {
-      const row = state.raw[slot.role === 'service' ? 'services' : 'cases']?.[slot.sourceIndex];
-      if (!row || (Array.isArray(row) ? row[3] : row.image)) continue;
+    let previous = state.raw.images?.hero;
+    if (slot.role === 'gallery') {
+      const existing = state.raw.gallery?.[Number(slot.id.split('-')[1])];
+      previous = typeof existing === 'string' ? existing : existing?.src;
+    } else if (collection) {
+      const row = state.raw[collection]?.[slot.sourceIndex];
+      if (!row) { failed++; lastImageError = 'Позиция не найдена в проекте.'; continue; }
+      previous = Array.isArray(row) ? row[3] : row.image;
     }
+    if (!single && previous) continue;
+    const replacedSize = typeof previous === 'string' && previous.startsWith('data:image/') ? previous.length : 0;
     if (usedSources.has(data)) { failed++; lastImageError = 'AI вернул повторяющееся изображение; кадр пропущен.'; continue; }
-    if (imageDataSize() + data.length > MAX_IMAGE_DATA) { if (generated) { lastImageError = 'Достигнут лимит хранилища изображений проекта (3,8 МБ).'; failed += targets.length - index; break; } throw new Error('Достигнут лимит хранилища изображений проекта (3,8 МБ). Остальные фото не добавлены.'); }
+    if (imageDataSize() - replacedSize + data.length > MAX_IMAGE_DATA) { if (generated) { lastImageError = 'Достигнут лимит хранилища изображений проекта (3,8 МБ).'; failed += targets.length - index; break; } throw new Error('Достигнут лимит хранилища изображений проекта (3,8 МБ). Остальные фото не добавлены.'); }
     if (slot.id === 'hero') {
       state.raw.images = { ...(state.raw.images || {}), hero: data, heroAlt: alt };
     } else if (slot.role === 'service') {
@@ -3015,15 +3304,17 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
       state.raw.cases = cases;
     } else if (slot.role === 'gallery') {
       const items = Array.isArray(state.raw.gallery) ? [...state.raw.gallery] : [];
-      const galleryIndex = Number(slot.id.split('-')[1]);
-      const existing = items[galleryIndex] || {};
+      const galleryIndex = Math.min(Number(slot.id.split('-')[1]), items.length);
+      const existing = { ...(typeof items[galleryIndex] === 'object' ? items[galleryIndex] : {}) };
+      delete existing.width;
+      delete existing.height;
       items[galleryIndex] = { ...existing, src: data, alt, caption: String(existing.caption || '').trim() || slot.label };
       state.raw.gallery = items;
     }
     usedSources.add(data);
     generated++;
   }
-  $('#auto-status').textContent = 'AI создал изображений: ' + generated + ' из ' + targets.length + '…';
+  if (!single) $('#auto-status').textContent = 'AI создал изображений: ' + generated + ' из ' + targets.length + '…';
   if (!generated && failed) throw new Error(lastImageError || 'AI не вернул изображения.');
   buildForm();
   run();
@@ -3113,6 +3404,13 @@ function swapIndexedEntries(bucket, from, to) {
   const b = Object.prototype.hasOwnProperty.call(bucket, to) ? bucket[to] : undefined;
   if (b === undefined) delete bucket[from]; else bucket[from] = b;
   if (a === undefined) delete bucket[to]; else bucket[to] = a;
+}
+function removeIndexedEntry(bucket, index) {
+  if (!bucket || typeof bucket !== 'object' || !Number.isInteger(index) || index < 0) return;
+  if (Array.isArray(bucket)) { bucket.splice(index, 1); return; }
+  const entries = Object.entries(bucket).filter(([key]) => /^(0|[1-9]\d*)$/.test(key));
+  for (const [key] of entries) if (Number(key) >= index) delete bucket[key];
+  for (const [key, value] of entries) if (Number(key) > index) bucket[Number(key) - 1] = value;
 }
 function reorderIndexedEntries(bucket, from, to) {
   if (!bucket || typeof bucket !== 'object' || from === to) return;
@@ -3674,7 +3972,7 @@ $('#canvas-breakpoint').addEventListener('change', e => {
   $('#frame').style.width = width ? width + 'px' : '100%';
   $('#view-preview').classList.toggle('sized', Boolean(width));
   $('#preview-custom-width').value = '';
-  document.querySelectorAll('.sizes button').forEach(button => button.setAttribute('aria-pressed', button.dataset.w === width));
+  document.querySelectorAll('.sizes button[data-w]').forEach(button => button.setAttribute('aria-pressed', button.dataset.w === width));
   selectTab($('#tab-preview'));
   if (selectedCanvasKey) setTimeout(() => $('#frame').contentWindow?.postMessage({ type: 'uds-canvas-select-key', key: selectedCanvasKey }, '*'), 80);
 });
@@ -4140,14 +4438,10 @@ $('#form').addEventListener('click', e => {
   else if (kind === 'gallery-mobile' || kind === 'service-mobile') { const idx = Number(index); const key = kind === 'gallery-mobile' ? 'gallery' : 'services'; if (state.raw.imageArtDirection?.mobileSources?.[key]) delete state.raw.imageArtDirection.mobileSources[key][idx]; }
   if (kind === 'gallery') {
     const idx = Number(index);
+    if (!Array.isArray(state.raw.gallery) || !Number.isInteger(idx) || idx < 0 || idx >= state.raw.gallery.length) return;
     state.raw.gallery.splice(idx, 1);
-    const mobileGallery = state.raw.imageArtDirection?.mobileSources?.gallery;
-    if (Array.isArray(mobileGallery)) mobileGallery.splice(idx, 1);
-    else if (mobileGallery && typeof mobileGallery === 'object') {
-      const entries = Object.entries(mobileGallery).filter(([key]) => /^\\d+$/.test(key));
-      for (const [key] of entries) delete mobileGallery[key];
-      for (const [key, value] of entries) if (Number(key) > idx) mobileGallery[Number(key) - 1] = value;
-    }
+    removeIndexedEntry(state.raw.imageArtDirection?.gallery, idx);
+    removeIndexedEntry(state.raw.imageArtDirection?.mobileSources?.gallery, idx);
   }
   if (kind === 'service') {
     const idx = Number(index);
@@ -4200,6 +4494,8 @@ $('#view-audit').addEventListener('input', e => {
   persist();
 });
 $('#view-audit').addEventListener('click', async e => {
+  const generate = e.target.closest('[data-generate-slot]');
+  if (generate && result) return openImagePrompt(generate.dataset.generateSlot);
   const shotList = e.target.closest('[data-copy-photo-shotlist]');
   if (shotList) {
     const text = shotList.dataset.copyPhotoShotlist || '';
@@ -4228,72 +4524,21 @@ $('#form').addEventListener('submit', e => e.preventDefault());
 $('#form').addEventListener('click', e => {
   const demoFill = e.target.closest('[data-demo-fill]');
   if (demoFill) {
-    const demoImage = (label, tone) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${tone}"/><stop offset="1" stop-color="#171a1e"/></linearGradient></defs><rect width="800" height="600" fill="url(#g)"/><rect x="120" y="110" width="560" height="380" rx="26" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="4"/><text x="400" y="315" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif" font-size="42">${label}</text><text x="400" y="370" text-anchor="middle" fill="#fff" fill-opacity=".8" font-family="Arial,sans-serif" font-size="22">ИЛЛЮСТРАТИВНЫЙ ПРИМЕР</text></svg>`)}`;
-    const sample = {
-      brand: 'Демо: студия «Линия»', niche: 'дизайн интерьера', title: 'Интерьеры, в которых удобно жить',
-      description: 'Заполненный пример сайта студии интерьера. Все контакты, цены, отзывы и кейсы ниже — демонстрационные данные.',
-      mainOffer: 'Проектируем спокойные и функциональные пространства под образ жизни владельцев.', cta: 'Обсудить проект',
-      targetAudience: 'Демонстрационный пример: владельцы квартир и домов', servicesTitle: 'Услуги студии',
-      services: [['Планировка', 'Функциональная схема и сценарии жизни. Пример содержания — замените деталями своей услуги.', 'от 15 000 ₽'], ['Дизайн-проект', 'Планировочные и визуальные решения. Пример содержания — замените фактическим составом.', 'от 45 000 ₽'], ['Комплектация', 'Подбор материалов и предметов интерьера. Пример содержания — укажите реальные условия.', 'от 20 000 ₽']],
-      advantages: [['Внимание к деталям', 'Пример преимущества — подтвердите его особенностями своей работы.'], ['Прозрачные этапы', 'Пример описания процесса — замените фактическим регламентом.'], ['Цельная концепция', 'Пример подачи — укажите реальный подход студии.']],
-      process: [['Знакомство', 'Демонстрационный этап: обсуждение задачи и пожеланий.'], ['Планировка', 'Демонстрационный этап: подготовка и согласование вариантов.'], ['Дизайн', 'Демонстрационный этап: визуальная концепция и материалы.'], ['Реализация', 'Укажите фактический состав сопровождения.']],
-      pricingTitle: 'Пакеты услуг — демонстрационные цены',
-      pricing: [['Планировка', 'Пример наполнения — уточните реальные условия.', '15 000 ₽ · пример'], ['Полный проект', 'Пример расширенного пакета — замените составом своей услуги.', '45 000 ₽ · пример']],
-      casesTitle: 'AI-концепты — не реальные выполненные проекты',
-      cases: [['AI-концепт: квартира в спокойной палитре', 'Иллюстративная визуализация для макета сайта. Это не реальный объект и не результат выполненного заказа.', '', '', ''], ['AI-концепт: функциональная кухня', 'Иллюстративная визуализация для макета сайта. Замените описанием реального проекта перед публикацией.', '', '', '']],
-      comparisonTitle: 'Сравнение пакетов — демонстрационные условия',
-      comparisonPrimaryLabel: 'Планировка · пример', comparisonAlternativeLabel: 'Полный проект · пример',
-      comparisons: [['Состав работ', 'Планировка и схема · пример', 'Планировка, визуализация и подбор · пример'], ['Сроки', 'Согласовать с исполнителем · пример', 'Согласовать с исполнителем · пример'], ['Сопровождение', 'Отдельная опция · пример', 'Включено по условиям договора · пример']],
-      chartTitle: 'Показатели — заменить подтверждёнными данными',
-      metrics: [['3 · пример', 'Этапа в демонстрационном сценарии'], ['2 · пример', 'Примера пакетов в макете'], ['1 · пример', 'Проектная команда в примере']],
-      beforeAfterTitle: 'Схема «до и после» — заменить реальными фото',
-      beforeAfter: [[demoImage('ДО', '#74675b'), demoImage('ПОСЛЕ', '#9b8061'), 'Иллюстративная схема, не фотография выполненной работы', 'Демо-схема до и после']],
-      calculatorTitle: 'Предварительный расчёт — демонстрационные ставки',
-      calculator: { base: 15000, perUnit: 2500, unitLabel: 'м² · пример', currency: 'RUB', max: 500 },
-      testimonialsTitle: 'Отзывы клиентов',
-      teamTitle: 'Команда — заменить на реальных специалистов', team: [['Имя специалиста — заменить', 'Укажите подтверждённую должность, опыт и специализацию.']],
-      statsTitle: 'Факты о студии — заполнить подтверждёнными значениями', stats: [['Опыт работы — заполнить', 'Добавьте только проверенное значение.'], ['Выполненные проекты — заполнить', 'Укажите число подтверждённых завершённых проектов.']],
-      quiz: { enabled: true }, quizTitle: 'Подберём формат проекта', aboutTitle: 'О студии — демонстрационный текст',
-      aboutText: 'Это заполненный пример для просмотра структуры сайта. Замените контактные данные, цены, тексты, отзывы и AI-концепты информацией, которую можно подтвердить.',
-      faqTitle: 'Частые вопросы', faqs: [['Сколько стоит проект?', 'Демонстрационная цена указана выше. Перед публикацией внесите актуальную стоимость или опишите порядок расчёта.'], ['С чего начать?', 'Пример ответа: опишите задачу и удобный способ связи. Уточните фактический порядок работы.']],
-      ctaUrl: '#contact',
-    };
+    const sample = demoFields(state.raw);
+    if (!sample) return toast('Укажите нишу проекта, чтобы подобрать подходящие примеры.');
     let added = 0;
     for (const [key, value] of Object.entries(sample)) {
-      if (key === 'quiz') {
-        if (!state.raw.quiz && state.raw.fieldStates?.quiz !== 'hidden' && state.raw.fieldStates?.quiz !== 'manual') { state.raw.quiz = value; added++; }
-        continue;
-      }
-      if (key === 'calculator') {
-        const calculator = { ...(state.raw.calculator || {}) };
-        for (const [part, sampleValue] of Object.entries(value)) {
-          const fieldKey = `calculator.${part}`;
-          if (state.raw.fieldStates?.[fieldKey] === 'hidden' || state.raw.fieldStates?.[fieldKey] === 'manual') continue;
-          if (calculator[part] == null || calculator[part] === '') { calculator[part] = sampleValue; added++; }
-        }
-        state.raw.calculator = calculator;
-        continue;
-      }
-      if (key === 'contacts') continue;
       const stateForField = state.raw.fieldStates?.[key];
       if (stateForField === 'hidden' || stateForField === 'manual') continue;
       const current = state.raw[key];
       const empty = current == null || current === '' || (Array.isArray(current) && current.length === 0);
       if (empty) { state.raw[key] = value; added++; }
     }
-    const contactSamples = { phone: '+7 (000) 000-00-00 · демо', email: 'demo@example.invalid', address: 'Демо-адрес · заменить фактическим', hours: 'Демо-график · заменить фактическим' };
-    const contacts = { ...(state.raw.contacts || {}) };
-    for (const [key, value] of Object.entries(contactSamples)) {
-      const fieldKey = `contacts.${key}`;
-      if (state.raw.fieldStates?.[fieldKey] === 'hidden' || state.raw.fieldStates?.[fieldKey] === 'manual') continue;
-      if (!String(contacts[key] || '').trim()) { contacts[key] = value; added++; }
-    }
-    state.raw.contacts = contacts;
     if (!added) return toast('Пустых полей для примера нет. Существующий текст и фотографии сохранены.');
     state.raw.demoContent = true;
     buildForm();
     schedule();
-    toast(`Заполнено пустых полей: ${added}. Фото сохранены; перед экспортом замените демо-данные и подтвердите это.`);
+    toast(`Заполнено пустых полей: ${added}. Перед экспортом проверьте тексты и подтвердите данные.`);
     return;
   }
   const demoAck = e.target.closest('[data-demo-ack]');
@@ -4304,6 +4549,26 @@ $('#form').addEventListener('click', e => {
     buildForm();
     schedule();
     toast('Демо-ограничение снято по вашему подтверждению. Проверьте аудит перед экспортом.');
+    return;
+  }
+  if (e.target.closest('[data-compare-design]')) {
+    renderPendingChanges();
+    const source = state.raw;
+    const before = canvasSnapshot();
+    try {
+      compareDesigns(source, registry(), variant => {
+        if (source !== state.raw || canvasSnapshot() !== before) {
+          toast('Проект изменился. Откройте сравнение заново.');
+          return;
+        }
+        rememberCanvasChange();
+        state.raw.designVariant = variant;
+        selectedCanvasKey = ''; selectedCanvasMeta = null; $('#canvas-inspector').hidden = true;
+        run();
+        selectTab($('#tab-preview'));
+        toast('Вариант применён. Выбор можно отменить.');
+      });
+    } catch (error) { toast('Не удалось сравнить варианты: ' + error.message); }
     return;
   }
   const refreshDesign = e.target.closest('[data-refresh-design]');
@@ -4401,6 +4666,20 @@ $('#view-audit').addEventListener('click', async e => {
 });
 
 const tabs = [...document.querySelectorAll('.tabs [role=tab]')]; // только вкладки результата, не вкладки панели
+$('.ws-dock').addEventListener('click', event => {
+  const jump = event.target.closest('[data-jump]')?.dataset.jump;
+  if (!jump) return;
+  const editing = jump === 'editor';
+  if (editing) {
+    if (document.body.classList.contains('workspace-settings-collapsed')) $('#toggle-settings').click();
+    showPanelBlock('editor');
+  } else {
+    selectTab($('#tab-' + jump));
+  }
+  const target = editing ? $('.panel-tabs') : $('#view-' + jump);
+  const top = window.scrollY + target.getBoundingClientRect().top - $('.top').offsetHeight - 8;
+  window.scrollTo({top, behavior: 'instant'});
+});
 function selectTab(tab) {
   for (const t of tabs) { const on = t === tab; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; $('#' + t.getAttribute('aria-controls')).hidden = !on; }
 }
@@ -4416,8 +4695,8 @@ $('#toggle-settings')?.addEventListener('click', () => {
   $('#toggle-settings').setAttribute('aria-expanded', String(!collapsed));
   $('#toggle-settings').textContent = collapsed ? 'Показать настройки' : 'Скрыть настройки';
 });
-document.querySelectorAll('.sizes button').forEach(b => b.addEventListener('click', () => {
-  document.querySelectorAll('.sizes button').forEach(x => x.setAttribute('aria-pressed', x === b));
+document.querySelectorAll('.sizes button[data-w]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.sizes button[data-w]').forEach(x => x.setAttribute('aria-pressed', x === b));
   const w = b.dataset.w; $('#frame').style.width = w ? w + 'px' : '100%'; $('#view-preview').classList.toggle('sized', Boolean(w));
   $('#preview-custom-width').value = '';
   activeCanvasBreakpoint = w === '390' ? 'mobile' : w === '768' ? 'tablet' : w === '1280' ? 'desktop' : 'all';
@@ -4432,10 +4711,32 @@ $('#preview-custom-width')?.addEventListener('change', e => {
   $('#view-preview').classList.add('sized');
   activeCanvasBreakpoint = width <= 600 ? 'mobile' : width <= 900 ? 'tablet' : 'desktop';
   $('#canvas-breakpoint').value = activeCanvasBreakpoint;
-  document.querySelectorAll('.sizes button').forEach(button => button.setAttribute('aria-pressed', 'false'));
+  document.querySelectorAll('.sizes button[data-w]').forEach(button => button.setAttribute('aria-pressed', 'false'));
   selectTab($('#tab-preview'));
   if (selectedCanvasKey) setTimeout(() => $('#frame').contentWindow?.postMessage({ type: 'uds-canvas-select-key', key: selectedCanvasKey }, '*'), 80);
 });
+
+// Preserve the selected CSS viewport on narrow screens.
+const previewScale = $('#preview-scale');
+function fitPreview() {
+  const view = $('#view-preview');
+  const frame = $('#frame');
+  const width = parseFloat(frame.style.width);
+  const css = getComputedStyle(view);
+  const available = view.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+  if (available <= 0) return;
+  const sized = view.classList.contains('sized') && width > 0;
+  previewScale.disabled = !sized;
+  const scale = sized ? Math.min(1, available / width) : 1;
+  frame.style.zoom = sized && previewScale.checked ? String(scale) : '';
+  view.classList.toggle('actual-size', sized && !previewScale.checked && scale < 1);
+}
+previewScale.addEventListener('change', fitPreview);
+document.getElementById("canvas-breakpoint").addEventListener('change', fitPreview);
+new ResizeObserver(fitPreview).observe($('#view-preview'));
+new MutationObserver(fitPreview).observe($('#view-preview'), { attributes: true, attributeFilter: ['class'] });
+document.querySelector('.sizes').addEventListener('click', fitPreview);
+$('#preview-custom-width').addEventListener('change', fitPreview);
 
 const previewFullscreenButton = $('#preview-fullscreen');
 const previewView = $('#view-preview');
@@ -4501,29 +4802,35 @@ $('#change-preview')?.addEventListener('click', () => {
 });
 window.addEventListener('message', event => {
   if (event.origin !== window.location.origin || event.data?.type !== 'uds:apply-preview' || !event.data.raw) return;
+  if (!canReplaceCurrentProject()) return;
   load(event.data.raw, 'Предложенная версия применена в редакторе. Проверьте её перед сохранением или публикацией.');
   window.focus();
 });
-$('#new').addEventListener('click', () => load({ ...EMPTY }, 'Новый проект'));
+$('#new').addEventListener('click', () => canReplaceCurrentProject() && load({ ...EMPTY }, 'Новый проект'));
 $('#import').addEventListener('click', () => $('#file').click());
 $('#file').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;
   try {
     let raw;
-    try { raw = JSON.parse(await file.text()); } catch { throw new Error('файл повреждён или не является JSON'); }
+    try { raw = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); } catch { throw new Error('файл повреждён или не является JSON'); }
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('ожидался объект проекта');
     if (!looksLikeProject(raw)) throw new Error('в файле нет проекта студии: нет бренда, ниши, заголовка и позиций. Текущий проект не изменён');
+    if (!canReplaceCurrentProject()) return;
     load(raw, `Импортирован проект: ${file.name}`);
+    if (document.body.classList.contains('dashboard-mode')) openWorkspace('editor');
   } catch (err) { toast(`Не удалось импортировать: ${err.message}`); }
 });
 $('#export').addEventListener('click', () => {
+  renderPendingChanges();
   const exported = { ...result.exported, __udsAnalysis: currentAnalysis() ? { data: currentAnalysis() } : null };
   download(`${result.project.id}.json`, JSON.stringify(exported, null, 2) + '\n', 'application/json');
 });
 $('#download').addEventListener('click', () => {
+  renderPendingChanges();
   download(`${result.project.id}.html`, result.html, 'text/html');
-  if (!result.audit.ok) toast(`HTML скачан, но проверка не пройдена: ошибок — ${result.audit.errors.length}. См. вкладку «Проверка».`);
+  if (result.audit.ok) toast(exportDepthStatus(result.html));
+  else toast(`HTML скачан, но проверка не пройдена: ошибок — ${result.audit.errors.length}. См. вкладку «Проверка».`);
 });
 $('#prompt').addEventListener('click', async () => {
   const text = buildPrompt(result.project, result.concept);
@@ -4531,15 +4838,17 @@ $('#prompt').addEventListener('click', async () => {
   catch { download(`${result.project.id}-prompt.txt`, text, 'text/plain'); }
 });
 $('#save').addEventListener('click', () => {
+  renderPendingChanges();
   if (!result.project.brand && !result.project.niche) return toast('Укажите бренд или нишу, чтобы сохранить проект');
-  state.library = [...state.library.filter(l => l.entry.id !== result.entry.id), { raw: result.exported, entry: result.entry, analysis: currentAnalysis() }];
+  const favorite = state.library.find(item => item.entry.id === result.entry.id)?.favorite === true;
+  state.library = [...state.library.filter(l => l.entry.id !== result.entry.id), { raw: result.exported, entry: result.entry, analysis: currentAnalysis(), favorite }];
   run();
   if (persistFailed) return toast(persistBackupFailed ? PERSIST_ERROR : PERSIST_PENDING);
   toast(`«${result.entry.brand}» сохранён в реестр`);
 });
 $('#view-registry').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.load) { const item = state.library[b.dataset.load]; state.analysis = item.analysis ? { projectId: item.raw.id, data: item.analysis } : null; load(item.raw, 'Проект открыт из реестра'); return; }
+  if (b.dataset.load) { if (!canReplaceCurrentProject()) return; const item = state.library[b.dataset.load]; state.analysis = item.analysis ? { projectId: item.raw.id, data: item.analysis } : null; load(item.raw, 'Проект открыт из реестра'); return; }
   if (b.dataset.del) { state.library.splice(Number(b.dataset.del), 1); run(); return; }
   try {
     if (b.hasAttribute('data-history-save')) {
@@ -4558,6 +4867,26 @@ $('#view-registry').addEventListener('click', async e => {
       host.innerHTML = '<h4>Сравнение: ' + esc(version.label || 'Сохранённая версия') + ' → текущая</h4>' + (changes.length
         ? '<table><thead><tr><th>Поле</th><th>В версии</th><th>Сейчас</th></tr></thead><tbody>' + changes.map(item => '<tr><td>' + esc(item.field) + '</td><td>' + esc(item.before) + '</td><td>' + esc(item.after) + '</td></tr>').join('') + '</tbody></table>'
         : '<p class="note">В основных полях и количестве материалов отличий нет.</p>');
+      const review = version.visualReview;
+      if (review?.source === 'ai' && Number.isFinite(review.score) && review.score >= 0 && review.score <= 100) {
+        const panel = document.createElement('section');
+        const heading = document.createElement('h4');
+        heading.textContent = 'AI-оценка сохранённой версии: ' + review.score + '/100';
+        panel.append(heading);
+        const status = document.createElement('p');
+        status.textContent = (review.passed === true ? 'Порог проверки пройден. ' : 'Порог проверки не пройден. ') +
+          (review.motionQualityVerified === true ? 'Качество анимации проверено.' : 'Качество анимации не подтверждено.');
+        panel.append(status);
+        const issues = document.createElement('ul');
+        for (const issue of (Array.isArray(review.issues) ? review.issues : []).slice(0,20)) {
+          if (!issue || typeof issue.message !== 'string') continue;
+          const item = document.createElement('li');
+          item.textContent = String(issue.severity || '') + ': ' + issue.message.slice(0,500);
+          issues.append(item);
+        }
+        if (issues.childElementCount) panel.append(issues);
+        host.append(panel);
+      }
       return;
     }
     if (b.dataset.historyRestore) {
@@ -4579,7 +4908,8 @@ $('#view-registry').addEventListener('click', async e => {
 });
 
 await restoreEmergencyBackupIfNewer();
-run();
+// Startup is a read. Never promote an empty fallback to the newest snapshot.
+run(false);
 buildForm();
 renderDashboard();
 
@@ -4607,11 +4937,84 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiPipelineToggle.type='checkbox';
  const aiPipelineLabel=document.createElement('label');
  aiPipelineLabel.append(aiPipelineToggle,document.createTextNode(' ИИ-команда: креативный директор, UX и UI'));
- const aiAssetOptions=['SVG-графика','Анимации','3D-композиция (статический предпросмотр)','Сравнить два ИИ-дизайна','Автоматическая коррекция'].map(label=>{
+ const aiAssetOptions=['SVG-графика','Анимации','3D-композиция от ИИ','Сравнить два ИИ-дизайна','Автоматическая коррекция'].map(label=>{
    const input=document.createElement('input');input.type='checkbox';
    const wrapper=document.createElement('label');wrapper.append(input,document.createTextNode(' '+label));
    return {input,wrapper};
  });
+ for(const option of aiAssetOptions) option.input.addEventListener('change',()=>{if(option.input.checked)aiPipelineToggle.checked=true;});
+ const local3d=document.createElement('label');
+ const localToggle=document.createElement('input');
+ localToggle.type='checkbox';
+ localToggle.id='ai-local-scene';
+ const sceneBrief=document.createElement('input');
+ sceneBrief.placeholder='Например, синий узел, 5 золотых сфер';
+ sceneBrief.setAttribute('aria-label','Описание локальной 3D-сцены');
+ sceneBrief.maxLength=500;
+ sceneBrief.hidden=true;
+ local3d.append(localToggle,' 3D по описанию без дополнительного запроса к ИИ');
+ localToggle.onchange=()=>{
+   if(localToggle.checked){aiPipelineToggle.checked=true;aiAssetOptions[2].input.checked=false;}
+   sceneBrief.hidden=!localToggle.checked;
+   updateDesignLimit();
+ };
+ aiAssetOptions[2].input.addEventListener('change',()=>{
+   if(aiAssetOptions[2].input.checked){localToggle.checked=false;sceneBrief.hidden=true;}
+ });
+ const budgetLabel=document.createElement('label');
+ budgetLabel.textContent='Лимит обращений к ИИ за запуск ';
+ const limitInput=document.createElement('input');
+ limitInput.type='number';
+ limitInput.step='1';
+ budgetLabel.append(limitInput);
+ const budgetNote=document.createElement('small');
+ budgetNote.id='ai-design-budget-note';
+ limitInput.setAttribute('aria-describedby',budgetNote.id);
+ function updateDesignLimit(){
+   const pipeline=aiPipelineToggle.checked;
+   const compareDesigns=pipeline && aiAssetOptions[3].input.checked;
+   const extras=aiAssetOptions.slice(0,3).filter(o=>o.input.checked).length;
+   const maximum=pipeline?(compareDesigns?12:4)+extras+(aiAssetOptions[4].input.checked?2:0):2;
+   limitInput.min=String(pipeline?(compareDesigns?6:3):1);
+   limitInput.max=String(maximum);
+   limitInput.value=String(maximum);
+   budgetNote.textContent='От '+limitInput.min+' до '+maximum+'. Лимит одного запуска на Worker, включая повторы. Не ограничивает Neurons или внутренние запросы стороннего сервера.';
+ }
+ aiPipelineToggle.addEventListener('change',()=>{
+   if(!aiPipelineToggle.checked){localToggle.checked=false;sceneBrief.hidden=true;}
+   if(!aiPipelineToggle.checked)for(const option of aiAssetOptions)option.input.checked=false;
+   updateDesignLimit();
+ });
+ for(const option of aiAssetOptions)option.input.addEventListener('change',updateDesignLimit);
+ updateDesignLimit();
+ let designRun=null;
+ const cancelDesign=draftButton('Остановить проектирование',()=>designRun?.abort());
+ cancelDesign.hidden=true;
+ const designUsage=document.createElement('small');
+ designUsage.setAttribute('role','status');
+ function designFailureMessage(preview){
+   const stages=new Map([['creative','Креативная концепция'],['ux','UX-архитектура'],['ui','UI-макет'],['ranking','Сравнение макетов'],['client-validation','Проверка ответа в студии'],['rendering','Отрисовка'],['transport','Связь с AI-сервером'],['cancelled','Проектирование']]);
+   const reasons=new Map([['stage-response','Ответ этапа не прошёл проверку.'],['response-unavailable','Не получен пригодный ответ модели.'],['invalid-json','Ответ не соответствует формату JSON.'],['invalid-layout','Некорректные параметры или сетка макета.'],['content-mismatch','Контент или роль элемента не соответствует исходным данным.'],['architecture-mismatch','Макет не соответствует утверждённой структуре.'],['structural-review','Обнаружены критичные замечания к структуре.']]);
+   const details=new Map([['section-limit','число секций'],['section-metadata','описание или идентификатор секции'],['section-style','оформление секции'],['element-placement','расположение, роль или ключ элемента'],['element-object','формат элемента'],['element-role','роль элемента'],['element-content-key','ключ контента'],['element-geometry','координаты и размеры элемента'],['element-style','оформление элемента'],['grid-conflict','пересечение сетки или порядок на мобильном'],['contour-limit','лимит контуров']]);
+   const stage=stages.get(preview.failureStage),reason=reasons.get(preview.failureKind);
+   const codes=preview.failureDetails||[];
+   const precise=codes.some(code=>['element-object','element-role','element-content-key','element-geometry'].includes(code));
+   const issues=codes.filter(code=>!(precise&&code==='element-placement')).map(code=>details.get(code)).filter(Boolean);
+   return [stage?'Этап: '+stage+'.':'',reason||'',issues.length?'Проверка: '+issues.join(', ')+'.':''].filter(Boolean).join(' ');
+ }
+ function reportDesignUsage(preview,started){
+   const b=preview.budget;
+   const known=Number.isInteger(b?.used)&&Number.isInteger(b?.limit);
+   const usage=preview.stageUsage||[];
+   const totals=usage.map(row=>row?.usage?.totalTokens).filter(n=>Number.isSafeInteger(n)&&n>=0);
+   const sum=totals.reduce((total,n)=>total+n,0);
+   const tokens=totals.length&&Number.isSafeInteger(sum)?sum:null;
+   const partial=known&&totals.length<b.used?' Данные о токенах получены для '+totals.length+' из '+b.used+' обращений.':'';
+   const info=known?'Обращений к ИИ: '+b.used+' из '+b.limit+'.':'Сервер не подтвердил расход и лимит.';
+   designUsage.textContent=info+(b?.blocked?' Лимит исчерпан.':'')+(tokens!==null?' Учтено токенов: '+tokens+'.':'')+partial;
+   logAi({kind:'text',label:'ИИ-композиция',status:preview.source==='ai'?'ok':'error',
+     error:preview.source==='ai'?'':[info,designFailureMessage(preview)].filter(Boolean).join(' '),ms:Date.now()-started,tokens,attempts:known?b.used:null});
+ }
  const aiPreviewStatus=document.createElement('p');
  aiPreviewStatus.setAttribute('role','status');
  const aiPreviewFrame=document.createElement('iframe');
@@ -4619,20 +5022,818 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiPreviewFrame.setAttribute('sandbox','');
  aiPreviewFrame.style.cssText='width:100%;height:420px;border:1px solid #888';
  aiPreviewFrame.hidden=true;
- $('#auto-endpoint')?.closest('.field')?.append(aiPipelineLabel,...aiAssetOptions.map(o=>o.wrapper),aiPreviewButton,aiPreviewStatus,aiPreviewFrame);
+ const aiEditPanel=document.createElement('div');
+ aiEditPanel.hidden=true;
+ const aiSectionSelect=document.createElement('select');
+ aiSectionSelect.setAttribute('aria-label','Секция ИИ-композиции');
+ const aiMoveUp=document.createElement('button');
+ aiMoveUp.type='button'; aiMoveUp.textContent='Секция выше';
+ const aiMoveDown=document.createElement('button');
+ aiMoveDown.type='button'; aiMoveDown.textContent='Секция ниже';
+ const aiStyleFields={};
+ for(const [key,label,type,min,max] of [['background','Фон секции','color'],['foreground','Цвет текста','color'],['gap','Интервал','number',8,64],['padding','Отступ','number',16,128]]) {
+   const field=document.createElement('label');
+   field.textContent=label+' ';
+   const input=document.createElement('input');
+   input.type=type;
+   if(type==='number'){input.min=min;input.max=max;input.step=1;}
+   field.append(input); aiEditPanel.append(field); aiStyleFields[key]=input;
+ }
+ const aiApplyStyle=document.createElement('button');
+ aiApplyStyle.type='button'; aiApplyStyle.textContent='Применить оформление секции';
+ aiEditPanel.prepend(aiSectionSelect,aiMoveUp,aiMoveDown);
+ aiEditPanel.append(aiApplyStyle);
+ const aiElementSelect=document.createElement('select');
+ aiElementSelect.setAttribute('aria-label','Элемент ИИ-секции');
+ aiEditPanel.append(aiElementSelect);
+ const aiSectionSpatial=createSpatialControls(document,{scope:'section',onApply:spatial=>applyAiEdit({type:'section-style',sectionId:aiSectionSelect.value,style:{spatial}}),onExport:project=>download('spatial-section.uds-scene.json',project,'application/json')});
+ const aiElementSpatial=createSpatialControls(document,{scope:'element',onApply:spatial=>applyAiEdit({type:'element-style',sectionId:aiSectionSelect.value,elementIndex:Number(aiElementSelect.value),style:{spatial}}),onExport:project=>download('spatial-element.uds-scene.json',project,'application/json')});
+ const aiTypeFields={};
+ for(const [key,label,min,max] of [['fontSize','Шрифт ПК',12,112],['mobileFontSize','Шрифт телефона',12,64],['fontWeight','Насыщенность',100,900]]) {
+   const field=document.createElement('label');
+   field.textContent=label+' ';
+   const input=document.createElement('input');
+   input.type='number'; input.min=min; input.max=max; input.step=1;
+   field.append(input); aiEditPanel.append(field); aiTypeFields[key]=input;
+ }
+ const aiPlacementFields={};
+ for(const [key,label,max] of [['column','Колонка',12],['span','Ширина',12],['row','Строка',16],['mobileOrder','Порядок на телефоне',16]]) {
+   const field=document.createElement('label');
+   field.textContent=label+' ';
+   const input=document.createElement('input');
+   input.type='number'; input.min=1; input.max=max; input.step=1;
+   field.append(input); aiEditPanel.append(field); aiPlacementFields[key]=input;
+ }
+ const aiApplyPlacement=document.createElement('button');
+ aiApplyPlacement.type='button'; aiApplyPlacement.textContent='Применить расположение';
+ aiApplyPlacement.addEventListener('click',()=>{
+   const placement=Object.fromEntries(Object.entries(aiPlacementFields).map(([key,input])=>[key,input.valueAsNumber]));
+   applyAiEdit({type:'element-placement',sectionId:aiSectionSelect.value,elementIndex:Number(aiElementSelect.value),...placement});
+ });
+ aiEditPanel.append(aiApplyPlacement);
+ function syncAiElementFields(){
+   const element=selectedElement();
+   fillCopy(element);
+   aiElementSpatial.sync(element?.role,element?.style?.spatial,aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.style.background);
+   for(const [key,input] of Object.entries(aiTypeFields)) input.value=element?.style?.[key]??'';
+   for(const [key,input] of Object.entries(aiPlacementFields)) input.value=element?.[key]??'';
+ }
+ function refreshAiElements(){
+   const elements=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.elements || [];
+   aiElementSelect.replaceChildren(...elements.map((e,i)=>new Option((roleNames[e.role] || e.role)+' · '+e.contentKey,String(i))));
+   syncAiElementFields();
+ }
+ function changeSelection(select, refresh) {
+   const requested = select.value;
+   if (dirtyCopy) {
+     select.value = select.dataset.applied;
+     if (!applyContent()) return;
+     select.value = requested;
+   }
+   refresh();
+ }
+ aiElementSelect.addEventListener('change',()=>changeSelection(aiElementSelect,syncAiElementFields));
+ const aiApplyType=document.createElement('button');
+ aiApplyType.type='button'; aiApplyType.textContent='Применить типографику';
+ aiApplyType.addEventListener('click',()=>{
+   const style=Object.fromEntries(Object.entries(aiTypeFields).filter(([,input])=>input.value!=='').map(([key,input])=>[key,input.valueAsNumber]));
+   applyAiEdit({type:'element-style',sectionId:aiSectionSelect.value,elementIndex:Number(aiElementSelect.value),style});
+ });
+ aiEditPanel.append(aiApplyType);
+ function syncAiStyleFields(){
+   const style=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.style || {};
+   aiSectionSpatial.sync('section',style.spatial,style.background);
+   for(const [key,value] of Object.entries({background:'#ffffff',foreground:'#111111',gap:24,padding:48})) aiStyleFields[key].value=style[key]??value;
+ }
+ aiSectionSelect.addEventListener('change',()=>changeSelection(aiSectionSelect,()=>{syncAiStyleFields();refreshAiElements();}));
+ aiApplyStyle.addEventListener('click',()=>{
+   const style=Object.fromEntries(Object.entries(aiStyleFields).map(([key,input])=>[key,input.type==='number'?input.valueAsNumber:input.value]));
+   applyAiEdit({type:'section-style',sectionId:aiSectionSelect.value,style});
+ });
+ let aiDraft=null;
+ const roleNames = {heading:'Заголовок', text:'Текст', metric:'Показатель', image:'Описание изображения', action:'Текст кнопки', list:'Список по строкам'};
+ const draftHistory = createDraftHistory();
+ document.addEventListener('uds-project-changed', () => {
+   designRun?.abort('project-changed');
+   ++previewRevision;
+   ++restoreRequest;
+   ++versionRequest;
+   aiVersionSelect.replaceChildren(new Option('Последняя сохранённая',''));
+   designUsage.textContent='';
+   setAiChoices([]);
+   aiDraft = null;
+   dirtyCopy = false;
+   draftHistory.clear();
+   aiEditPanel.hidden = aiPreviewFrame.hidden = true;
+   aiPreviewFrame.removeAttribute('srcdoc');
+   aiPreviewStatus.textContent = '';
+ });
+ aiEditPanel.className = 'ai-draft';
+ const controls = document.createElement('div');
+ controls.className = 'draft-history';
+ function draftButton(text, handler) {
+   const button = document.createElement('button');
+   button.type = 'button';
+   button.textContent = text;
+   button.onclick = handler;
+   return button;
+ }
+ const back = draftButton('Отменить правку', () => stepDraft(false));
+ const forward = draftButton('Повторить правку', () => stepDraft(true));
+ const jump = draftButton('К макету ↓', () => aiPreviewFrame.scrollIntoView({block:'center'}));
+ controls.append(back,forward,jump);
+ aiEditPanel.prepend(controls);
+ const copyPanel = document.createElement('div');
+ copyPanel.className = 'draft-copy';
+ const copyLabel = document.createElement('label');
+ const copyTitle = document.createElement('span');
+ const copyInput = document.createElement('textarea');
+ copyInput.rows = 3;
+ copyInput.maxLength = 12000;
+ copyLabel.append(copyTitle,copyInput);
+ const linkLabel = document.createElement('label');
+ linkLabel.textContent = 'Адрес ссылки';
+ const linkInput = document.createElement('input');
+ linkInput.type = 'text';
+ linkInput.inputMode = 'url';
+ linkLabel.append(linkInput);
+ const copyHint = document.createElement('small');
+ copyHint.setAttribute('role','status');
+ let dirtyCopy = false;
+ for (const input of [copyInput,linkInput]) input.oninput = () => {
+   resetDirections();
+   dirtyCopy = true;
+   copyHint.textContent = 'При смене элемента текст применится к макету.';
+ };
+ const applyCopy = draftButton('Применить текст', applyContent);
+ function applyContent() {
+   if (!currentDraft(aiDraft)) return;
+   try {
+     const next = changeContent(aiDraft,selectedElement(),copyInput.value,linkInput.value);
+     commitDraft(next);
+     copyHint.textContent = 'Текст обновлён в макете';
+     return true;
+   } catch (error) {
+     copyHint.textContent = error.message;
+     copyInput.focus();
+     return false;
+   }
+ }
+ copyPanel.append(copyLabel,linkLabel,applyCopy,copyHint);
+ aiElementSelect.after(copyPanel);
+ const componentPanel=document.createElement('div');
+ const componentIntent=document.createElement('input');
+ componentIntent.placeholder='Например: объёмный заголовок';
+ componentIntent.setAttribute('aria-label','Пожелания к дизайну элемента');
+ const componentStatus=document.createElement('small');
+ componentStatus.setAttribute('role','status');
+ const componentOptions=document.createElement('div');
+ let componentSession=null,componentRun=0;
+ function clearComponent(){
+   componentRun++;
+   componentSession?.cancel();
+   componentOptions.replaceChildren();
+   componentStatus.textContent='';
+   componentGenerate.disabled=false;
+ }
+ const componentGenerate=draftButton('AI-дизайн элемента',async()=>{
+   if(!currentDraft(aiDraft)||!selectedElement()||designRun)return;
+   if(dirtyCopy&&!applyContent())return;
+   clearComponent();
+   const run=componentRun, draft=aiDraft, sectionId=aiSectionSelect.value,index=Number(aiElementSelect.value);
+   componentGenerate.disabled=true;
+   componentStatus.textContent='Генерация и проверка вариантов…';
+   try{
+     const {createComponentSession}=await import('./ai-component-session.js');
+     const {reviewComponentVariants}=await import('./ai-component-quality.js');
+     if(run!==componentRun||!currentDraft(draft))return;
+     componentSession=createComponentSession({
+       getDraft:()=>currentDraft(aiDraft)?aiDraft:null,
+       applyDraft:next=>commitDraft(next),
+       review:reviewComponentVariants,
+       request:async(prompt,{signal})=>{
+         const endpoint=($('#auto-endpoint')?.value||getDefaultAiEndpoint()).trim();
+         const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'ai-component-variants',prompt}),signal});
+         if(!response.ok)throw new Error('AI request failed');
+         return response.json();
+       }
+     });
+     const session=componentSession;
+     const output=await session.generate(sectionId,index,componentIntent.value);
+     if(run!==componentRun||!currentDraft(draft))return;
+     componentStatus.textContent=output.variants.length?'Выберите вариант оформления':'Подходящие варианты не получены.';
+     output.variants.forEach((composition,i)=>{
+       const button=draftButton('Применить вариант '+(i+1),()=>{
+         if(run!==componentRun||!currentDraft(draft)||aiSectionSelect.value!==sectionId||Number(aiElementSelect.value)!==index)return;
+         if(session.apply(i))clearComponent();
+       });
+       const preview=draftButton('Посмотреть вариант '+(i+1),()=>{
+         if(run===componentRun&&currentDraft(draft))showAiPreview(renderDraft({...draft,composition}));
+       });
+       componentOptions.append(preview,button);
+     });
+   }catch{if(run===componentRun)componentStatus.textContent='Не удалось получить варианты.';}
+   finally{if(run===componentRun)componentGenerate.disabled=false;}
+ });
+ const componentCancel=draftButton('Отмена AI-дизайна',()=>{
+   clearComponent();
+   if(currentDraft(aiDraft))showAiPreview(renderDraft(aiDraft));
+ });
+ componentPanel.append(componentIntent,componentGenerate,componentCancel,componentStatus,componentOptions);
+ copyPanel.after(componentPanel);
+ for(const select of [aiSectionSelect,aiElementSelect])select.addEventListener('change',()=>{
+   clearComponent();
+   if(currentDraft(aiDraft))showAiPreview(renderDraft(aiDraft));
+ });
+ document.addEventListener('uds-project-changed',clearComponent);
+
+ function selectedElement() {
+   return aiDraft?.composition.sections.find(s => s.id === aiSectionSelect.value)?.elements[Number(aiElementSelect.value)];
+ }
+ function fillCopy(element) {
+   dirtyCopy = false;
+   aiElementSelect.dataset.applied = aiElementSelect.value;
+   aiSectionSelect.dataset.applied = aiSectionSelect.value;
+   copyPanel.hidden = !element;
+   if (!element) return;
+   const value = aiDraft.content[element.contentKey];
+   copyTitle.textContent = roleNames[element.role];
+   copyInput.value = element.role === 'image' ? value.alt || '' : element.role === 'action' ? value.label : Array.isArray(value) ? value.join('\n') : value;
+   linkLabel.hidden = element.role !== 'action';
+   linkInput.value = value?.href || '';
+   const uses = aiDraft.composition.sections.flatMap(s=>s.elements).filter(e=>e.contentKey===element.contentKey).length;
+   copyHint.textContent = uses > 1 ? 'Изменятся все вхождения в макете (' + uses + ')' : '';
+ }
+ function updateHistory() {
+   back.disabled = !draftHistory.canUndo;
+   forward.disabled = !draftHistory.canRedo;
+ }
+ function commitDraft(next, {record=true, issues=null}={}) {
+   const rendered = renderDraft(next);
+   if (record) draftHistory.record(aiDraft);
+   const id = aiSectionSelect.value;
+   const index = aiElementSelect.value;
+   resetDirections();
+   aiDraft = next;
+   showAiPreview(rendered);
+   refreshAiSectionSelect(id);
+   aiElementSelect.value = [...aiElementSelect.options].some(o=>o.value===index)?index:'0';
+   syncAiElementFields();
+   updateHistory();
+   if (issues) resetVisual();
+   if (issues) showReview(next,issues);
+   else void reviewDraft();
+   aiPreviewStatus.textContent = 'Композиция обновлена. Основной проект не изменён.';
+ }
+ function stepDraft(redo) {
+   if (!currentDraft(aiDraft)) return;
+   const next = draftHistory.step(aiDraft,redo);
+   if (next !== aiDraft) commitDraft(next,{record:false});
+ }
+
+ let previewRevision=0;
+ function showAiPreview(rendered) {
+   const revision=++previewRevision;
+   const wrap=body=>'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+body+'</html>';
+   aiPreviewFrame.setAttribute('sandbox','');
+   aiPreviewFrame.srcdoc=wrap(rendered.html);
+   if(!rendered.html.includes('data-ai-transition-geometry='))return;
+   import('../src/engine/ai-transition-player.js').then(({appendTransitionPlayer})=>{
+     if(revision!==previewRevision||!aiPreviewFrame.isConnected)return;
+     aiPreviewFrame.setAttribute('sandbox','allow-scripts');
+     aiPreviewFrame.srcdoc=wrap(appendTransitionPlayer(rendered.html));
+   }).catch(()=>{ /* Keep the static gradient preview. */ });
+ }
+ const choices = document.createElement('section');
+ choices.className = 'ai-directions';
+ choices.setAttribute('aria-label','AI Design Director');
+ const directionStatus = document.createElement('p');
+ directionStatus.setAttribute('role','status');
+ const cards = document.createElement('div');
+ let aiChoices=[];
+ const compareGenerated=draftButton('Сравнить макеты ИИ',()=>compareLayouts(aiChoices));
+ function setAiChoices(options){
+   aiChoices=options;
+   compareGenerated.hidden=options.length<2;
+   resetDirections();
+ }
+ setAiChoices([]);
+ const compare = draftButton('Сравнить 10 вариантов дизайна',()=>compareLayouts());
+ async function compareLayouts(generated=null,initial=false){
+   if(compare.disabled)return;
+   if (dirtyCopy && !applyContent()) return;
+   let draft = aiDraft;
+   if (!currentDraft(draft)) return;
+   cards.replaceChildren();
+   compare.disabled = compareGenerated.disabled = aiPreviewButton.disabled = true;
+   directionStatus.textContent = 'Проверяем варианты на экранах от 320 до 1440 px…';
+   try {
+     const options = generated || directions(draft.composition, result.project.niche);
+     const active = () => currentDraft(draft) && !dirtyCopy;
+     const ranked = await compareDirections(draft, options, active);
+     if (!active() || !ranked.length) return;
+     const best=ranked[0];
+     if(initial && !best.broken && !best.hidden && !best.sparse &&
+        (best.option!==options[0] || best.before>best.issues.length)){
+       commitDraft(best.candidate,{issues:best.issues});
+       draft=aiDraft;
+       aiPreviewStatus.textContent='По результатам проверки выбран '+best.option.name+'. Можно отменить или выбрать другой.';
+     }
+     for (const [index,entry] of ranked.entries()) {
+       const {option,candidate,issues,before,views,broken,hidden,sparse,actions} = entry;
+       const card = document.createElement('article');
+       const summary = document.createElement('small');
+       const rows = candidate.composition.sections.reduce((n,s) => n + new Set(s.elements.map(e=>e.row)).size,0);
+       summary.textContent = 'Рядов в сетке: ' + rows + ' · Замечаний: ' + issues.length;
+       if(generated)summary.textContent+=' · Структура: '+option.score+'/100. '+(option.concept||'');
+       const title = document.createElement('strong');
+       title.textContent = (index+1) + '. ' + option.name;
+       if (!index && !broken && !hidden && !sparse) title.textContent += ' · Рекомендуем';
+       const note = document.createElement('small');
+       note.textContent = 'Первый экран · заголовок виден на ' + (2-hidden) + ' из 2, ссылка на ' + actions + ' из 2.';
+       if (sparse) note.textContent += ' Мало видимых деталей на экране.';
+       if (before > issues.length) note.textContent += ' После коррекции замечаний стало меньше: ' + before + ' → ' + issues.length + '.';
+       const crop = document.createElement('div');
+       if (views.every(v=>v.shot)) {
+         const [mobile,desktop] = views.map(v=>v.shot.canvas);
+         for (const canvas of [desktop,mobile]) {
+           canvas.setAttribute('role','img');
+           canvas.setAttribute('aria-label',option.name + ' · ' + canvas.width + ' × ' + canvas.height);
+         }
+         const toggle = draftButton('Показать на телефоне', () => {
+           const phone = crop.firstChild === desktop;
+           crop.replaceChildren(phone ? mobile : desktop);
+           toggle.textContent = phone ? 'Показать на компьютере' : 'Показать на телефоне';
+         });
+         crop.replaceChildren(desktop);
+         card.append(title,crop,toggle);
+       } else {
+         const {html,css} = renderDraft(candidate);
+         const preview = document.createElement('iframe');
+         preview.title = option.name + ' · миниатюра';
+         preview.tabIndex = -1;
+         preview.setAttribute('sandbox','');
+         preview.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><style>body{margin:0}'+css+'*{animation:none!important}</style>'+html;
+         crop.append(preview);
+         card.append(title,crop);
+       }
+       const select = draftButton('Применить · ' + option.name, () => {
+         if (!currentDraft(draft) || dirtyCopy) return;
+         commitDraft(candidate, {issues});
+         (generated?compareGenerated:compare).focus();
+       });
+       card.append(summary,note);
+       if (issues.length) {
+         const details = document.createElement('details');
+         const caption = document.createElement('summary');
+         caption.textContent = 'Что проверить';
+         details.append(caption);
+         for (const issue of issues) {
+           const item = document.createElement('p');
+           item.textContent = [issue.width + ' px',issue.sectionId,issue.message].filter(Boolean).join(' · ');
+           details.append(item);
+         }
+         card.append(details);
+       }
+       card.append(select);
+       cards.append(card);
+     }
+     directionStatus.textContent = options[0].profile + (ranked[0].pixels ? ' · Снимки 390 и 1280 px.' : ' · Сравнение без анализа пикселей.') + ' Сначала учитываем переполнение и размер ссылок, затем видимость заголовка, замечания и наполнение первого экрана. Проверено на ' + widths.join(', ') + ' px. Внешние фото в миниатюрах отключены.';
+   } catch {
+     if (currentDraft(draft)) directionStatus.textContent = 'Не удалось сравнить все варианты. Попробуйте ещё раз.';
+   } finally {
+     compare.disabled = compareGenerated.disabled = false;
+     aiPreviewButton.disabled = !!designRun;
+   }
+ }
+ function resetDirections() {
+   cards.replaceChildren();
+   directionStatus.textContent = '';
+ }
+ choices.append(compareGenerated,compare,directionStatus,cards);
+ controls.after(choices);
+ const layoutSummary = document.createElement('p');
+ layoutSummary.setAttribute('role','status');
+ const findings = document.createElement('ul');
+ const repair = document.createElement('button');
+ const undoRepair = document.createElement('button');
+ repair.type = undoRepair.type = 'button';
+ repair.textContent = 'Исправить типографику';
+ undoRepair.textContent = 'Отменить исправление';
+ const reviewPanel = document.createElement('section');
+ reviewPanel.className = 'ai-layout-review';
+ reviewPanel.append(layoutSummary, findings, repair, undoRepair);
+ aiEditPanel.append(reviewPanel);
+ let repairVersion = null;
+ const currentDraft = draft => draft === aiDraft && draft?.projectId === result.project.id;
+
+ let visualRun=null;
+ const visualStatus=document.createElement('p');
+ visualStatus.id='visual-review-status';
+ visualStatus.setAttribute('role','status');
+ const visualNotice=document.createElement('p');
+ const visualList=document.createElement('ul');
+ const visualButton=draftButton('Оценить экраны и исправить типографику',runVisualReview);
+ const visualStop=draftButton('Остановить оценку',()=>{
+   resetVisual();
+   visualStatus.textContent='Оценка остановлена. Черновик не изменён.';
+ });
+ visualStop.hidden=true;
+ reviewPanel.append(visualNotice,visualButton,visualStop,visualStatus,visualList);
+ function visualEndpoint(){
+   const endpoint=($('#auto-endpoint')?.value||getDefaultAiEndpoint()).trim();
+   try{
+     const url=new URL(endpoint);
+     if(url.protocol==='https:'&&!url.username&&!url.password&&url.pathname==='/api/generate-landing')return url.origin+'/api/visual-review';
+   }catch{}
+   return '';
+ }
+ function refreshNotice(){
+   const url=visualEndpoint();
+   visualNotice.dataset.endpoint=url;
+   visualNotice.textContent=url?'По кнопке на '+new URL(url).host+' отправятся изображения первого экрана черновика (1280 и 390 px), включая видимый текст и встроенные фото. До двух запросов к ИИ. Внешние фото и анимация не оцениваются.':'Для оценки нужен HTTPS-адрес Worker с /api/generate-landing.';
+   visualButton.disabled=!url||!!visualRun;
+ }
+ function resetVisual(){
+   visualRun?.abort();
+   visualRun=null;
+   visualStop.hidden=true;
+   visualStatus.textContent='';
+   visualList.replaceChildren();
+   refreshNotice();
+ }
+ $('#auto-endpoint')?.addEventListener('input',resetVisual);
+ refreshNotice();
+ async function runVisualReview(){
+   if(visualRun||dirtyCopy&&!applyContent())return;
+   const draft=aiDraft,url=visualEndpoint();
+   if(!url||!currentDraft(draft))return;
+   if(visualNotice.dataset.endpoint!==url){refreshNotice();return;}
+   const run=visualRun=new AbortController();
+   const active=()=>visualRun===run&&currentDraft(draft)&&!dirtyCopy&&visualEndpoint()===url;
+   visualButton.disabled=true;
+   visualStop.hidden=false;
+   visualList.replaceChildren();
+   visualStatus.textContent='Проверяем первый экран на компьютере и телефоне…';
+   const timer=setTimeout(()=>run.abort(),120000);
+   try{
+     const {checkAndRepair}=await import('./visual-review.js');
+     const {before,after,candidate,failed}=await checkAndRepair(draft,url,active,run.signal,()=>{
+       if(active())visualStatus.textContent='Сравниваем исправленный вариант с исходным…';
+     });
+     if(!active()||run.signal.aborted)return;
+     const review=candidate?after.review:before.review;
+     if(candidate){
+       repairVersion=candidate;
+       commitDraft(candidate,{issues:after.issues});
+     }
+     visualStatus.textContent='Первый экран · '+before.review.score+'/95'+(after?' → '+after.review.score+'/95':'')+
+       (candidate?' · Типографика исправлена.':failed?' · Повторная оценка недоступна. Сохранён исходный вариант.':' · Черновик не изменён.');
+     for(const issue of review.issues){
+       const item=document.createElement('li');
+       item.textContent=issue.message;
+       visualList.append(item);
+     }
+   }catch{
+     if(active())visualStatus.textContent='Не удалось оценить экраны. Черновик не изменён.';
+   }finally{
+     clearTimeout(timer);
+     if(visualRun===run){
+       if(!active()||run.signal.aborted)visualStatus.textContent='Оценка остановлена. Результат не применён.';
+       visualRun=null;
+       visualStop.hidden=true;
+       refreshNotice();
+     }
+   }
+ }
+
+ async function reviewDraft() {
+   resetVisual();
+   resetDirections();
+   const draft = aiDraft;
+   repairVersion = null;
+   repair.hidden = undoRepair.hidden = true;
+   findings.replaceChildren();
+   layoutSummary.textContent = 'Проверяем вёрстку…';
+   try {
+     const issues = await inspectLayout(draft);
+     if (currentDraft(draft)) showReview(draft, issues);
+   } catch {
+     if (currentDraft(draft)) layoutSummary.textContent = 'Проверка вёрстки недоступна.';
+   }
+ }
+
+ const layoutReviews = new WeakMap();
+ function showReview(draft, issues) {
+   layoutReviews.set(draft, {method:'browser-layout', widths:[...widths], issueCount:issues.length,
+     issues:issues.slice(0,100).map(issue=>({width:issue.width,code:String(issue.code || '').slice(0,80),message:String(issue.message || '').slice(0,500)}))});
+   const sizes = widths.join(', ') + ' px';
+   layoutSummary.textContent = 'Вёрстка · ' + sizes + (issues.length ? ' · замечаний ' + issues.length : ' · замечаний нет');
+   findings.replaceChildren(...issues.map(issue => {
+     const item = document.createElement('li');
+     item.textContent = issue.width + ' px · ' + (issue.sectionId ? issue.sectionId + ' · ' : '') + issue.message;
+     return item;
+   }));
+   repair.hidden = !issues.some(issue => issue.fix);
+   undoRepair.hidden = draft !== repairVersion;
+   repair.disabled = false;
+   repair.onclick = async () => {
+     if (dirtyCopy) { applyContent(); return; }
+     if (!currentDraft(draft)) return;
+     repair.disabled = true;
+     try {
+       const candidate = {...draft, composition:correctTypography(draft.composition, issues)};
+       const next = await inspectLayout(candidate);
+       if (!currentDraft(draft)) return;
+       if (!improvesLayout(issues, next)) {
+         layoutSummary.textContent = 'Исправление не улучшило результат. Версия сохранена без изменений.';
+         return;
+       }
+       repairVersion = candidate;
+       commitDraft(candidate, {issues:next});
+     } catch {
+       if (currentDraft(draft)) layoutSummary.textContent = 'Не удалось проверить исправление.';
+     } finally {
+       if (currentDraft(draft)) repair.disabled = false;
+     }
+   };
+ }
+ undoRepair.onclick = () => {
+   if (aiDraft === repairVersion) stepDraft(false);
+ };
+ const aiSaveDraft=document.createElement('button');
+ aiSaveDraft.type='button'; aiSaveDraft.textContent='Сохранить ИИ-композицию';
+ const aiRestoreDraft=document.createElement('button');
+ aiRestoreDraft.type='button'; aiRestoreDraft.textContent='Восстановить ИИ-композицию';
+ const aiVersionSelect=document.createElement('select');
+ aiVersionSelect.setAttribute('aria-label','Сохранённая ИИ-композиция');
+ aiVersionSelect.append(new Option('Последняя сохранённая',''));
+ const aiRefreshVersions=document.createElement('button');
+ aiRefreshVersions.type='button'; aiRefreshVersions.textContent='Показать версии ИИ';
+ let versionRequest=0, restoreRequest=0;
+ aiVersionSelect.addEventListener('change',()=>{ ++restoreRequest; });
+ async function refreshAiVersions(){
+   const projectId=result.project.id, request=++versionRequest;
+   aiVersionSelect.replaceChildren(new Option('Последняя сохранённая',''));
+   try {
+     const versions=await listProjectVersions(projectId);
+     if(request!==versionRequest || result.project.id!==projectId)return;
+     for(const version of versions.filter(v=>v.label==='ИИ-композиция')){
+       const option=new Option(new Date(version.createdAt).toLocaleString(),version.id);
+       option.dataset.projectId=projectId;
+       aiVersionSelect.append(option);
+     }
+   } catch {if(request===versionRequest && result.project.id===projectId)aiPreviewStatus.textContent='История версий недоступна.';}
+ }
+ aiRefreshVersions.addEventListener('click',refreshAiVersions);
+ const aiExportDraft=document.createElement('button');
+ aiExportDraft.type='button'; aiExportDraft.textContent='Скачать ИИ-сайт (HTML)';
+ const sceneFile=document.createElement('input');
+ sceneFile.id='ai-scene-file';sceneFile.type='file';sceneFile.accept='.json,application/json';sceneFile.hidden=true;
+ const attachScene=draftButton('Вставить 3D-проект из JSON',()=>sceneFile.click());
+ const interactiveLabel=document.createElement('label');
+ const interactiveScene=document.createElement('input');
+ interactiveScene.type='checkbox';
+ interactiveScene.id='ai-webgl-export';
+ interactiveLabel.append(interactiveScene,' Интерактивное 3D в HTML');
+ const offlineLabel=document.createElement('label');
+ const offlineScene=document.createElement('input');
+ offlineScene.type='checkbox';
+ offlineScene.id='ai-offline-3d';
+ offlineScene.checked=false;
+ offlineLabel.hidden=true;
+ offlineLabel.append(offlineScene,' Встроить Three.js для 3D без сети. Если отключить, библиотека загрузится с jsDelivr.');
+ interactiveScene.addEventListener('change',()=>{offlineLabel.hidden=!interactiveScene.checked;});
+ sceneFile.onchange=async()=>{
+   const file=sceneFile.files?.[0];
+   sceneFile.value='';
+   if(!file||!aiDraft)return;
+   if(dirtyCopy&&!applyContent())return;
+   const draft=aiDraft;
+   try{
+     if(file.size>128*1024)throw new Error('size');
+     const {importSceneProject}=await import('../src/engine/ai-scene-project.js');
+     const project=importSceneProject(await file.text());
+     if(!project.valid)throw new Error('scene');
+     if(!currentDraft(draft)||dirtyCopy)return;
+     commitDraft({...draft,assets:{...draft.assets,spatial:{source:'project',scene:project.scene}}});
+     aiPreviewStatus.textContent='Сцена добавлена. В предпросмотре показана SVG-проекция.';
+   }catch{aiPreviewStatus.textContent='Выберите JSON из 3D-редактора размером до 128 КиБ.';}
+ };
+ aiEditPanel.append(attachScene,sceneFile,interactiveLabel,offlineLabel,aiSaveDraft,aiExportDraft);
+ function groupControls(title, fields, action) {
+   const group = document.createElement('fieldset');
+   const legend = document.createElement('legend');
+   legend.textContent = title;
+   group.append(legend);
+   action.before(group);
+   for (const input of Object.values(fields)) group.append(input.closest('label'));
+   group.append(action);
+   return group;
+ }
+ groupControls('Оформление секции',aiStyleFields,aiApplyStyle).after(aiSectionSpatial.element);
+ const placement = groupControls('Положение в сетке',aiPlacementFields,aiApplyPlacement);
+ placement.before(groupControls('Типографика',aiTypeFields,aiApplyType),aiElementSpatial.element);
+ aiExportDraft.addEventListener('click',async()=>{
+   if (dirtyCopy && !applyContent()) return;
+   const draft=aiDraft;
+   if(!draft || draft.projectId!==result.project.id) return;
+   try {
+     const rendered=renderDraft(draft,{interactive:interactiveScene.checked});
+     if(interactiveScene.checked&&!rendered.html.includes('data-uds-player')&&!rendered.html.includes('data-ai-transition-geometry=')){
+       aiPreviewStatus.textContent='Сначала добавьте 3D-сцену или отключите интерактивное 3D.';
+       return;
+     }
+     if(aiDraft!==draft || result.project.id!==draft.projectId) return;
+     const hasTransitions=rendered.html.includes('data-ai-transition-geometry=');
+     const bodyHtml=hasTransitions?(await import('../src/engine/ai-transition-player.js')).appendTransitionPlayer(rendered.html):rendered.html;
+     if(!currentDraft(draft)||dirtyCopy)return;
+     let html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(draft.content.title || result.project.brand || 'Индивидуальный сайт')+'</title><meta name="description" content="'+esc(draft.content.description || result.project.description || '')+'"><style>body{margin:0}'+rendered.css+'</style></head><body>'+bodyHtml+'</body></html>';
+     const offline=interactiveScene.checked&&offlineScene.checked;
+
+     if(offline){
+       html=await (await import('./offline-scene.js')).embedSceneRuntime(html);
+       if(!currentDraft(draft)||dirtyCopy)return;
+     }
+     const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+     const link=document.createElement('a');
+     link.href=url; link.download=offline?'ai-site-offline-3d.html':'ai-site.html';
+     document.body.append(link);
+     try {link.click();} finally {link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+     aiPreviewStatus.textContent='HTML подготовлен к скачиванию.';
+   } catch(error) {aiPreviewStatus.textContent=error?.message==='Offline transition runtime requires rebuild'?'Обновите студию или отключите автономный режим: встроенный 3D-движок устарел.':'Не удалось экспортировать ИИ-композицию.';}
+ });
+ function aiDraftKey(){return 'uds.ai-composition.v1:'+result.project.id;}
+ aiSaveDraft.addEventListener('click',async()=>{
+   if (dirtyCopy && !applyContent()) return;
+   if(!aiDraft || aiDraft.projectId!==result.project.id){aiPreviewStatus.textContent='Сначала создайте композицию для текущего проекта.';return;}
+   const projectId=result.project.id;
+   const draft={...aiDraft,layoutReview:layoutReviews.get(aiDraft) || null};
+   aiSaveDraft.disabled=true;
+   try {
+     await saveProjectVersion({projectId,raw:result.exported,analysis:currentAnalysis(),label:'ИИ-композиция',aiDraft:draft});
+     if(result.project.id===projectId) {aiPreviewStatus.textContent='ИИ-композиция сохранена в истории проекта.';void refreshAiVersions();}
+   } catch {
+     if(result.project.id===projectId) aiPreviewStatus.textContent='Не удалось сохранить композицию: хранилище недоступно или заполнено.';
+   } finally {aiSaveDraft.disabled=false;}
+ });
+ aiRestoreDraft.addEventListener('click',async()=>{
+   const projectId=result.project.id;
+   if(dirtyCopy && !applyContent())return;
+   const legacyKey=aiDraftKey();
+   const selected=aiVersionSelect.selectedOptions[0];
+   const versionId=selected?.dataset.projectId===projectId?selected.value:'';
+   const originalDraft=aiDraft;
+   const request=++restoreRequest;
+   const canRestore=()=>{
+     if(request!==restoreRequest || result.project.id!==projectId || aiPreviewButton.disabled ||
+       aiDraft!==originalDraft || aiVersionSelect.value!==versionId) return false;
+     if(!dirtyCopy)return true;
+     aiPreviewStatus.textContent='Восстановление отменено. Новые правки текста сохранены в редакторе.';
+     return false;
+   };
+   try {
+     let saved=null;
+     try {
+       const versions=await listProjectVersions(projectId);
+       for(const version of versions){
+         if(version.label!=='ИИ-композиция' || (versionId && version.id!==versionId)) continue;
+         const snapshot=await getProjectVersion(version.id);
+         if(snapshot?.aiDraft?.projectId===projectId){saved=snapshot.aiDraft;break;}
+       }
+     } catch { /* Legacy localStorage remains readable if IndexedDB is unavailable. */ }
+     if(!canRestore()) return;
+     if(!saved && versionId){aiPreviewStatus.textContent='Выбранная версия недоступна. Обновите список.';return;}
+     if(!saved) saved=JSON.parse(localStorage.getItem(legacyKey) || 'null');
+     if(!saved || saved.projectId!==projectId){aiPreviewStatus.textContent='Нет сохранённой композиции для этого проекта.';return;}
+     const {validateAiComposition}=await import('../src/engine/ai-composition.js');
+     const checked=validateAiComposition(saved.composition);
+     if(!checked.valid) throw new Error('Invalid composition');
+     const rendered=renderDraft({...saved,composition:checked.composition});
+     if(!canRestore()) return;
+     draftHistory.clear(); updateHistory();
+     setAiChoices([]);
+     aiDraft={projectId,composition:checked.composition,content:saved.content,assets:saved.assets};
+     showAiPreview(rendered);
+     refreshAiSectionSelect(); aiEditPanel.hidden=false; aiPreviewFrame.hidden=false;
+     void reviewDraft();
+     aiPreviewStatus.textContent='Сохранённая ИИ-композиция восстановлена.';
+   } catch {if(canRestore()) aiPreviewStatus.textContent='Не удалось восстановить сохранённую композицию.';}
+ });
+ function refreshAiSectionSelect(selected) {
+   aiSectionSelect.replaceChildren(...aiDraft.composition.sections.map(s=>new Option(s.purpose,s.id)));
+   aiSectionSelect.value=aiDraft.composition.sections.some(s=>s.id===selected)?selected:aiDraft.composition.sections[0].id;
+   syncAiStyleFields();
+   refreshAiElements();
+ }
+ async function moveAiSection(delta) {
+   if(!aiDraft) return;
+   const id=aiSectionSelect.value;
+   const index=aiDraft.composition.sections.findIndex(s=>s.id===id)+delta;
+   return applyAiEdit({type:'move-section',sectionId:id,index});
+ }
+ async function applyAiEdit(operation) {
+   if (dirtyCopy && !applyContent()) return;
+   if(!aiDraft || aiDraft.projectId!==result.project.id) return;
+   const draft=aiDraft;
+   const {editAiComposition}=await import('../src/engine/ai-composition-edit.js');
+   if(aiDraft!==draft || result.project.id!==draft.projectId) return;
+   const edited=editAiComposition(draft.composition,operation);
+   if(!edited.valid) {aiPreviewStatus.textContent='Изменение отклонено: '+edited.errors.join('; ');return;}
+   try {
+     commitDraft({...draft,composition:edited.composition});
+   } catch { aiPreviewStatus.textContent='Не удалось обновить композицию.'; }
+ }
+ aiMoveUp.addEventListener('click',()=>moveAiSection(-1));
+ aiMoveDown.addEventListener('click',()=>moveAiSection(1));
+ $('#auto-endpoint')?.closest('.field')?.append(aiPipelineLabel,...aiAssetOptions.map(o=>o.wrapper),local3d,sceneBrief,budgetLabel,budgetNote,aiPreviewButton,cancelDesign,designUsage,aiRefreshVersions,aiVersionSelect,aiRestoreDraft,aiPreviewStatus,aiEditPanel,aiPreviewFrame);
  aiPreviewButton.addEventListener('click',async()=>{
    const endpoint=($('#auto-endpoint')?.value || getDefaultAiEndpoint()).trim();
    if (!endpoint) {aiPreviewStatus.textContent='Укажите адрес AI-сервера';return;}
-   aiPreviewButton.disabled=true;
-   aiPreviewFrame.hidden=true;
-   aiPreviewStatus.textContent='ИИ проектирует композицию…';
+   if(designRun)return;
+   if(!limitInput.value || !limitInput.checkValidity()){
+     aiPreviewStatus.textContent='Укажите целый лимит от '+limitInput.min+' до '+limitInput.max+'.';
+     limitInput.focus();
+     return;
+   }
+   if(dirtyCopy && !applyContent())return;
+   const projectId=result.project.id;
+   const controller=new AbortController();
+   ++restoreRequest;
+   const originalDraft=aiDraft;
+   designRun=controller;
+   const started=Date.now();
+   const timeout=setTimeout(()=>controller.abort('timeout'),180000);
+   const settings=[aiPreviewButton,aiRestoreDraft,aiPipelineToggle,limitInput,localToggle,sceneBrief,...aiAssetOptions.map(o=>o.input)];
+   settings.forEach(el=>el.disabled=true);
+   cancelDesign.hidden=false;
+   designUsage.textContent='';
+   aiPreviewFrame.hidden=aiEditPanel.hidden=true;
+   aiPreviewStatus.textContent=aiPipelineToggle.checked?'ИИ-команда проектирует концепцию, структуру и макет…':'ИИ проектирует композицию…';
    try {
+     // The editor mutates state.raw in place, including before its debounced render.
+     // Use the exact input of this run even if an edit lands during module loading.
+     const input=JSON.stringify(state.raw);
      const {generateAiPreview}=await import('../src/engine/index.js');
-     const preview=await generateAiPreview(state.raw,{endpoint,pipeline:aiPipelineToggle.checked,svg:aiAssetOptions[0].input.checked,motion:aiAssetOptions[1].input.checked,scene:aiAssetOptions[2].input.checked,compare:aiAssetOptions[3].input.checked,refine:aiAssetOptions[4].input.checked,signal:AbortSignal.timeout(180000)});
-     if(preview.source!=='ai'){aiPreviewStatus.textContent='ИИ-композиция недоступна. Основной проект не изменён.';return;}
-     aiPreviewFrame.srcdoc='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+preview.css+'</style>'+preview.html+'</html>';
+     if(controller.signal.aborted)throw new Error('cancelled');
+     const preview=await generateAiPreview(JSON.parse(input),{endpoint,pipeline:aiPipelineToggle.checked,
+       svg:aiAssetOptions[0].input.checked,motion:aiAssetOptions[1].input.checked,scene:localToggle.checked?'procedural':aiAssetOptions[2].input.checked,
+       sceneBrief:sceneBrief.value,mobile:matchMedia('(max-width: 850px)').matches,
+       compare:aiAssetOptions[3].input.checked,refine:aiAssetOptions[4].input.checked,
+       maxCalls:Number(limitInput.value),signal:controller.signal});
+     if(result.project.id!==projectId)return;
+     if(controller.signal.aborted)throw new Error('cancelled');
+     reportDesignUsage(preview,started);
+     if(aiDraft!==originalDraft || dirtyCopy || JSON.stringify(state.raw)!==input){
+       aiPreviewStatus.textContent='Проект изменился во время генерации. Устаревший результат не применён.';
+       return;
+     }
+     if(preview.source!=='ai'){
+       const failure=preview.failureCode==='call_budget_exhausted'?'Не хватило обращений для завершения макета. Предыдущий результат сохранён.':'ИИ-композиция недоступна. Шаблон не подставлен. Основной проект не изменён.';
+       aiPreviewStatus.textContent=[failure,designFailureMessage(preview)].filter(Boolean).join(' ');
+       return;
+     }
+     const options=preview.alternatives?.length?[preview,...preview.alternatives].map(item=>({
+       name:'Макет ИИ №'+item.variant,composition:item.composition,assets:item.assets,
+       concept:item.direction?.concept,score:item.review.score,
+       profile:'Сравнение макетов ИИ. Дополнительные эффекты создаются только для исходного выбора ИИ.'
+     })):[];
+     setAiChoices(options);
+     showAiPreview(preview);
      aiPreviewFrame.hidden=false;
-     aiPreviewStatus.textContent='ИИ-композиция готова. Структурная оценка: '+preview.review.score+'/100. '+preview.review.issues.map(i=>i.message).join('; ')+(preview.ranking?' Варианты: '+preview.ranking.map(c=>c.variant+': '+c.score+'/100').join(', '):'')+(preview.refinement?' Коррекция: '+preview.refinement.status:'');
-   } catch {aiPreviewStatus.textContent='Не удалось создать ИИ-композицию.';}
-   finally {aiPreviewButton.disabled=false;}
+     draftHistory.clear(); updateHistory();
+     aiDraft={projectId,composition:preview.composition,content:preview.content,assets:preview.assets};
+     refreshAiSectionSelect();aiEditPanel.hidden=false;
+     void reviewDraft();
+     const volume=preview.spatialUi;
+     const volumeNote=volume?' Объёмные поверхности: '+volume.surfaces+', рельефный текст: '+volume.extrusions+', индивидуальные контуры: '+volume.contours+'.':'';
+     aiPreviewStatus.textContent='ИИ-композиция готова. Структурная оценка: '+preview.review.score+'/100. '+(preview.direction?.concept||'')+
+       volumeNote+
+       (preview.warnings?.includes('spatial UI intent not applied')?' Запланированное объёмное оформление не удалось реализовать; сохранён корректный макет.':'')+
+       (preview.warnings?.includes('invalid spatial decoration omitted')?' Некорректные параметры объёма исключены; сохранено допустимое оформление.':'')+
+       (preview.warnings?.includes('section order restored')?' Восстановлен порядок секций по плану UX.':'')+
+       (preview.warnings?.includes('content role repaired')?' Исправлены семантические роли элементов по исходному типу контента.':'')+
+       (preview.warnings?.includes('element notation repaired')?' Исправлены обозначения элементов ответа ИИ; исходный контент сохранён.':'')+
+       (preview.warnings?.includes('numeric layout repaired')?' Автоматически исправлены параметры сетки или оформления; контент и структура сохранены.':'')+
+       (aiAssetOptions[3].input.checked&&!options.length?' Получен один проверенный макет. Повторяющиеся варианты не добавляются.':'')+
+       (preview.warnings?.some(w=>!['section order restored','content role repaired','element notation repaired','numeric layout repaired'].includes(w))?' Часть дополнительных эффектов недоступна.':'');
+     if(options.length){
+       aiPreviewStatus.textContent+=' Получено оригинальных макетов: '+options.length+' из 10.';
+       clearTimeout(timeout);
+       cancelDesign.hidden=true;
+       await compareLayouts(options,true);
+     }
+   } catch {
+     if(result.project.id===projectId && controller.signal.reason!=='project-changed'){
+       aiPreviewStatus.textContent=controller.signal.aborted?
+         (controller.signal.reason==='timeout'?'Истекло время ожидания.':'Проектирование остановлено.'):'Не удалось создать ИИ-композицию.';
+       if(controller.signal.aborted)designUsage.textContent='Уже отправленные запросы могут учитываться провайдером.';
+     }
+   } finally {
+     clearTimeout(timeout);
+     designRun=null;
+     settings.forEach(el=>el.disabled=false);
+     cancelDesign.hidden=true;
+     if (aiDraft && currentDraft(aiDraft)) aiEditPanel.hidden=aiPreviewFrame.hidden=false;
+   }
  });

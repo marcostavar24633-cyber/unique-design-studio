@@ -111,3 +111,14 @@ test('вкладка «Производство» подключена к сту
   assert.match(js, /\['seoTitle', 'SEO-заголовок \(title\)'/);
   assert.match(js, /\$\{esc\(f\.message\)\}/, 'тексты замечаний экранируются');
 });
+
+ test('quality status does not hide severe findings behind stale counters', () => {
+  assert.equal(qualityStageStatus({ counts: { critical: 0, high: 0 }, findings: [{ severity: 'critical' }] }), 'attention');
+  assert.equal(qualityStageStatus({ counts: { critical: 0, high: 0 }, findings: [null] }), 'attention');
+});
+test('audit findings retain accessibility, hierarchy and security categories', () => {
+  const g = generate(project('кофейня'));
+  const ids = ['interactive-names', 'heading-order', 'external-target-rel'];
+  const report = qualityReport({ ...g, audit: { errors: [], warnings: ids.map(id => ({ id, message: id })) } });
+  assert.deepEqual(ids.map(id => report.findings.find(f => f.id === 'audit:' + id).category), ['accessibility', 'hierarchy', 'security']);
+});

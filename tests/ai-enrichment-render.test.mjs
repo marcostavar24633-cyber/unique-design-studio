@@ -10,3 +10,9 @@ test('invalid optional assets preserve base design',()=>{
  const result=renderEnrichment(base,composition,{graphic:{source:'ai',scene:{}},animation:{source:'ai',effects:[{sectionId:'unknown'}]}});
  assert.equal(result.html,base.html);assert.equal(result.warnings.length,2);
 });
+test('element effects stay inside validated section children',()=>{
+ const effect={sectionId:'intro',trigger:'enter',duration:400,delay:0,translateY:12,opacity:0.5,scale:1};
+ const result=renderEnrichment(base,{sections:[{id:'intro',elements:[{}]}]},{animation:{source:'ai',effects:[effect,{...effect,elementIndex:0},{...effect,elementIndex:1}]}});
+ assert.match(result.css,/#ai-intro > .ai-element:nth-child\(1\)/);
+ assert.doesNotMatch(result.css,/nth-child\(2\)/);
+});
