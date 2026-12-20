@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generateAiPreview} from '../src/engine/index.js';
+import {generateAiPreview,renderAiComposition} from '../src/engine/index.js';
+import {renderEnrichment} from '../src/engine/ai-enrichment-render.js';
 import worker from '../worker/index.js';
 
 const project={brand:'Линия',niche:'Мебель',title:'Подбор мебели',description:'Для небольших комнат',
@@ -28,6 +29,14 @@ test('preview → worker → creative, UX and UI → two validated layouts withi
   assert.equal(preview.alternatives.length,1);
   assert.notEqual(preview.variant,preview.alternatives[0].variant);
   assert.equal(preview.alternatives[0].composition.sections[0].elements[0].span,8);
+  const alternative=preview.alternatives[0];
+  assert.equal(alternative.assets.spatial.source,'procedural');
+  assert.notDeepEqual(alternative.assets.spatial.scene,preview.assets.spatial.scene);
+  const rendered=renderAiComposition(alternative.composition,preview.content);
+  const exported=renderEnrichment(rendered,alternative.composition,alternative.assets,{interactive:true});
+  assert.deepEqual(exported.warnings,[]);
+  assert.match(exported.html,/data-uds-player/);
+  assert.match(exported.html,/<svg /);
   assert.equal(preview.budget.used,6);
   assert.equal(preview.stageUsage.reduce((n,row)=>n+row.usage.totalTokens,0),78);
   assert.equal(prompts.length,6);

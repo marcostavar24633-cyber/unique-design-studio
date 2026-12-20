@@ -5870,7 +5870,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      const options=preview.alternatives?.length?[preview,...preview.alternatives].map(item=>({
        name:'Макет ИИ №'+item.variant,composition:item.composition,assets:item.assets,
        concept:item.direction?.concept,score:item.review.score,
-       profile:'Сравнение макетов ИИ. Дополнительные эффекты создаются только для исходного выбора ИИ.'
+       profile:'Сравнение макетов ИИ. SVG-графика и анимации от ИИ относятся к исходному макету.'
      })):[];
      setAiChoices(options);
      showAiPreview(preview);

@@ -44,6 +44,7 @@ export async function testDesignPipeline(page) {
     assert.match(await preview.getAttribute('srcdoc'),/data-ai-spatial-ui="extrusion"/);
     await page.getByRole('button',{name:'Применить · Макет ИИ №2'}).click();
     assert.match(await preview.getAttribute('srcdoc'),/id="ai-second"/);
+    assert.match(await preview.getAttribute('srcdoc'),/ai-scene-fallback/);
     await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
     assert.match(await preview.getAttribute('srcdoc'),/id="ai-first"/);
     // Selecting a generated alternative clears its comparison cards on manual edit.
