@@ -74,10 +74,26 @@ test('mobile list and action repairs preserve copy, reading order and desktop la
  assert.equal(result.review.score,100);
  assert.deepEqual(input,before);
  const [heading,list,cta]=before.sections[0].elements;
- heading.style.mobileFontSize=22;
- Object.assign(list.style,{mobileSpan:4,mobileFontSize:14,mobileLineHeight:140});
- Object.assign(cta.style,{mobileSpan:2,mobileFontSize:14});
+ heading.style.mobileFontSize=24;
+ Object.assign(list.style,{mobileSpan:4,mobileFontSize:16,mobileLineHeight:150});
+ Object.assign(cta.style,{mobileSpan:2,mobileFontSize:16});
  assert.deepEqual(result.composition,before);
  assert.deepEqual((await run(result.composition)).composition,before);
  assert.equal(calls,0);
+});
+
+test('mobile copy at the editor threshold retains the authored phone and desktop rhythm',async()=>{
+ const input={sections:[{id:'intro',purpose:'Offer',elements:[
+  {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{mobileFontSize:16}},
+  {role:'list',contentKey:'features',column:1,span:12,row:2,mobileOrder:2,style:{fontSize:15,lineHeight:125}},
+  {role:'action',contentKey:'cta',column:1,span:12,row:3,mobileOrder:3,style:{fontSize:18,mobileFontSize:15}}
+ ]}]};
+ const result=await refineAiDesign({composition:input},brief,{target:100});
+ const [title,list,cta]=result.composition.sections[0].elements;
+ assert.equal(title.style.mobileFontSize,24);
+ assert.deepEqual(list.style,{fontSize:15,lineHeight:125,mobileLineHeight:150,mobileFontSize:16});
+ assert.deepEqual(cta.style,{fontSize:18,mobileFontSize:16});
+ const stable=structuredClone(result.composition);
+ stable.sections[0].elements[1].style.mobileLineHeight=130;
+ assert.deepEqual((await refineAiDesign({composition:stable},brief,{target:100})).composition,stable);
 });
