@@ -48,8 +48,31 @@ try {
   await page.fill('#qs-niche', 'Тестовая студия интерьера');
   await page.fill('#qs-brand', 'E2E');
   await page.locator('#quick-start').evaluate(form => form.requestSubmit());
-  await page.waitForFunction(() => document.querySelector('#form [data-demo-fill]'), null, { timeout: 20000 });
-  await page.locator('#ptab-editor').click();
+  await page.waitForFunction(() => document.querySelector('#frame')?.srcdoc.includes('E2E'), null, { timeout: 20000 });
+  const actions = page.locator('#preview-quick-actions');
+  assert.equal(await page.locator('#form [data-demo-fill]').count(),0);
+  assert.ok(await actions.evaluate(el=>el.nextElementSibling?.id==='view-preview'));
+  for(const width of [320,390]){
+    await page.setViewportSize({width,height:844});
+    await page.locator('.ws-dock [data-jump="preview"]').click();
+    const before = await page.locator('#frame').getAttribute('srcdoc');
+    await actions.locator('[data-refresh-design]').click();
+    assert.notEqual(await page.locator('#frame').getAttribute('srcdoc'),before);
+    await page.waitForFunction(()=>{
+      const view=document.querySelector('#view-preview').getBoundingClientRect();
+      const dock=document.querySelector('.ws-dock').getBoundingClientRect();
+      const toolbar=document.querySelector('#preview-quick-actions').getBoundingClientRect();
+      return toolbar.bottom<=view.top&&dock.top-view.top>=128;
+    });
+    const effectsBefore = await page.evaluate(()=>JSON.parse(localStorage.getItem('uds:studio:v1'))?.raw?.effectsSeed || 0);
+    await actions.locator('[data-refresh-effects]').click();
+    await page.waitForFunction(previous=>
+      JSON.parse(localStorage.getItem('uds:studio:v1'))?.raw?.effectsSeed===previous+1,effectsBefore);
+  }
+  await page.locator('.ws-dock [data-jump="audit"]').click();
+  assert.ok(await actions.isHidden());
+  await page.locator('.ws-dock [data-jump="preview"]').click();
+  await actions.waitFor();
   await page.locator('[data-demo-fill]').click();
   await page.locator('[data-demo-ack]').waitFor();
   await page.waitForFunction(()=>document.querySelector('#frame')?.srcdoc.includes('E2E'));
