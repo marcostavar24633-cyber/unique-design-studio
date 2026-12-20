@@ -22,3 +22,19 @@ test('mobile redesigns do not trigger duplicate retries for identical desktop ge
  variant.sections[0].elements[0].style={mobileSpan:1};
  assert.equal(layoutSimilarity(original,variant),0);
 });
+
+test('unused mobile order numbers do not disguise a repeated phone design',()=>{
+ const original={sections:[{style:{mobileColumns:2},elements:[
+  {role:'heading',column:1,span:12,row:1,mobileOrder:1},
+  {role:'image',column:1,span:12,row:2,mobileOrder:2,style:{mobileSpan:1}}
+ ]}]};
+ const variant=structuredClone(original);
+ const [title,image]=variant.sections[0].elements;
+ title.mobileOrder=4;
+ image.mobileOrder=8;
+ assert.equal(layoutSignature(original),layoutSignature(variant));
+ assert.equal(layoutSimilarity(original,variant),1);
+ image.mobileOrder=2;
+ assert.notEqual(layoutSignature(original),layoutSignature(variant));
+ assert.equal(layoutSimilarity(original,variant),0);
+});

@@ -30,3 +30,16 @@ test('later concepts receive the previous purpose, desktop geometry and mobile l
  assert.match(prompts[1],/desktop lead/);
  assert.match(prompts[1],/heading.*12,12.*heading/);
 });
+
+test('previous phone rhythm reaches the next variant without leaking content or mutating input',async()=>{
+ const {variantGuidance}=await import('../src/engine/ai-design-ranking.js');
+ const elements=Array.from({length:7},(_,i)=>({role:i===6?'image':'text',row:i+1,column:1,span:12,mobileOrder:7-i,contentKey:'private-key',style:{mobileSpan:i===6?1:2}}));
+ const section={purpose:'Proof',style:{mobileColumns:2},elements};
+ const candidate={design:{direction:{concept:'Archive'},composition:{sections:[section]}}};
+ const before=structuredClone(candidate);
+ const prompt=variantGuidance([candidate],2);
+ const previous=JSON.parse(prompt.split('data only: ')[1]);
+ assert.deepEqual(previous[0].sequence[0].slice(4),['image',2,[['image',1],['text',2],['text',2],['text',2],['text',2]]]);
+ assert.doesNotMatch(prompt,/private-key/);
+ assert.deepEqual(candidate,before);
+});
