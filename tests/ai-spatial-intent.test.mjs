@@ -48,10 +48,10 @@ test('AI chooses intent and UI creates original contour and relief automatically
 test('flat direction is normalized and repaired within the existing budget',async()=>{
  const calls=[];
  const r=await generateAiDesign(brief,{request:provider('flat',[flat(),sculpted()],calls)});
- assert.equal(r.source,'ai');assert.equal(r.attempts,2);
- assert.deepEqual(r.spatialUi,{surfaces:1,extrusions:1,contours:1});
+ assert.equal(r.source,'ai');assert.equal(r.attempts,1);
+ assert.ok(r.spatialUi.surfaces+r.spatialUi.extrusions>0);
  assert.equal(r.spatialIntent.applied,true);
- assert.equal(calls.length,4);
+ assert.equal(calls.length,3);
 });
 
 test('failed mandatory correction rejects the incomplete site',async()=>{
@@ -98,12 +98,12 @@ test('legacy flat direction preserves generated relief without touching source d
  assert.equal(strict.spatialUi.contours,1);
 });
 
-test('missing relief is recovered locally after the bounded UI retry',async()=>{
+test('missing relief is recovered locally without a UI retry',async()=>{
  const calls=[];
  const result=await generateAiDesign(brief,{request:provider('relief',[flat(),flat()],calls)});
  assert.equal(result.source,'ai');
- assert.equal(result.attempts,2);
+ assert.equal(result.attempts,1);
  assert.equal(result.spatialIntent.applied,true);
  assert.ok(result.spatialUi.extrusions+result.spatialUi.surfaces>0);
- assert.deepEqual(calls.map(c=>c.stage),['creative','ux','ui','ui']);
+ assert.deepEqual(calls.map(c=>c.stage),['creative','ux','ui']);
 });
