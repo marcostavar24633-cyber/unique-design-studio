@@ -19,3 +19,12 @@ test('entry motion never hides or delays primary actions or their parent section
  for(const e of result.effects.slice(0,2))assert.deepEqual([e.delay,e.opacity,e.translateY,e.scale],[0,1,0,1]);
  assert.deepEqual(result.effects[2],{...animated,elementIndex:0});
 });
+
+test('mobile motion is bounded without changing desktop motion',async()=>{
+ const original={...effect,duration:1200,delay:500,translateY:-40,scale:1.05};
+ const request=async()=>({effects:[original]});
+ const mobile=await generateMotionPlan({mobile:true},['intro'],{request});
+ assert.deepEqual(mobile.effects[0],{...original,duration:450,delay:100,translateY:-12,scale:1});
+ const desktop=await generateMotionPlan({},['intro'],{request});
+ assert.deepEqual(desktop.effects[0],original);
+});
