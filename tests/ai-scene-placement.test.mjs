@@ -108,3 +108,14 @@ test('custom grids reserve the entire height of spanning items',()=>{
  assert.equal(planScenePlacement(grid).row,3);
  assert.equal(planScenePlacement(grid).span,8);
 });
+
+test('exported motion retains desktop effects and bounds narrow viewport effects',()=>{
+ const base=renderAiComposition(layout,content);
+ const animation={source:'ai',effects:[{sectionId:'intro',trigger:'enter',duration:1200,delay:500,translateY:-40,opacity:0,scale:1.05}]};
+ const result=renderEnrichment(base,layout,{animation});
+ assert.deepEqual(result.warnings,[]);
+ assert.match(result.css,/@media\(prefers-reduced-motion:no-preference\)/);
+ assert.match(result.css,/translateY\(-40px\) scale\(1.05\)/);
+ assert.match(result.css,/@media\(max-width:700px\)\{@keyframes ai-motion-0\{from\{opacity:0.7;transform:translateY\(-12px\)/);
+ assert.match(result.css,/animation-duration:450ms;animation-delay:100ms/);
+});
