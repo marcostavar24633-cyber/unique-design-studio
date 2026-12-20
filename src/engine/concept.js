@@ -33,6 +33,8 @@ export function detectNiche(project) {
   for (const profile of NICHES) {
     const hit = kw => text => (kw instanceof RegExp ? kw.test(text) : text.includes(kw));
     const matched = profile.kw.filter(kw => hit(kw)(niche));
+    // A remark about renovation in a brief must not turn a different business into a contractor.
+    if (!matched.length && niche.trim() && ['repair','construction'].includes(profile.id)) continue;
     const weak = profile.kw.filter(kw => !hit(kw)(niche) && hit(kw)(rest));
     const score = matched.length * 3 + weak.length;
     if (score > 0 && (!best || score > best.score)) best = { profile, score };
@@ -183,9 +185,14 @@ function compose(project, profile, ranked, seed, avoid) {
   const presetPlacement = artDirection?.placements?.[primary];
   const preferredPlacement = Object.hasOwn(arch.placements, requestedPlacement) ? requestedPlacement
     : Object.hasOwn(arch.placements, presetPlacement) ? presetPlacement : '';
+  const placements = Object.keys(arch.placements);
+  // Wide text regions are preferable for lengthy headlines; keep architecture and explicit choices intact.
+  const wideText = new Set(['headline-over-figure', 'type-wall', 'center-stack', 'chapter-index', 'proof-band', 'picker-under', 'roadmap-row', 'address-strip', 'form-under', 'timeline-under', 'compare-table', 'manifesto-center', 'campaign-center', 'faq-under', 'feature-band', 'service-columns', 'price-three', 'contact-strip', 'form-inline', 'type-center']);
+  const suitable = project.title?.length > 85 ? placements.filter(id => wideText.has(id)) : [];
+  const automatic = suitable.some(id => !avoid.placements.includes(id)) ? suitable : placements;
   const placement = preferredPlacement && !avoid.placements.includes(preferredPlacement)
     ? preferredPlacement
-    : pick(stream(seed, 'placement'), Object.keys(arch.placements), avoid.placements);
+    : pick(stream(seed, 'placement'), automatic, avoid.placements);
   // Премиум и люкс: контрастная дидона и старостильная антиква впереди нишевых характеров.
   const tierTypes = { premium: ['serif-editorial', 'didone-contrast', 'geometric-clean'], luxury: ['didone-contrast', 'serif-editorial'] }[project.tier];
   const tierPool = tierTypes ? tierTypes.filter(t => arch.types.includes(t)) : [];

@@ -172,7 +172,7 @@ test('корневой адрес показывает статус сервис
 test('health endpoint доступен без Origin и возвращает статус AI Worker', async () => {
   const res = await worker.fetch(new Request('https://w.dev/health'));
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true, service: 'unique-design-studio-ai' });
+  assert.deepEqual(await res.json(), { ok: true, service: 'unique-design-studio-ai', capabilities:{spatialUi:1,designDiagnostics:3,layoutRecovery:1,elementContractRecovery:2,typedRoleRecovery:1} });
 });
 
 test('лимит ответа модели — 8192 токена', async () => {
@@ -784,4 +784,315 @@ test('AI composition rejects unknown required keys without spending model calls'
  const res=await worker.fetch(request({task:'ai-composition',brief:{content:{title:'Example'},requiredKeys:['missing']}}),env);
  assert.equal(res.status,400);
  assert.equal(env.calls.length,0);
+});
+
+test('AI design pipeline coordinates three model calls',async()=>{
+ const direction={concept:'Original',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']};
+ const ux={sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]};
+ const ui={sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]};
+ const env=aiReturning(...[direction,ux,ui].map(v=>JSON.stringify(v)));
+ const res=await worker.fetch(request({task:'ai-design-pipeline',brief:{content:{title:'Offer'},requiredKeys:['title']}}),env);
+ assert.equal(res.status,200);const body=await res.json();assert.deepEqual(body.design.stages,['creative','ux','ui']);assert.equal(body.usage.length,3);assert.equal(env.calls.length,3);
+});
+test('Worker AI pipeline realizes spatial art direction through the actual endpoint',async()=>{
+ const direction={concept:'Original',audience:'Readers',visualLanguage:'Sculptural',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain'],spatialIntent:{mode:'contour',rationale:'Emphasize the product action'}};
+ const ux={sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title','cta']}]};
+ const ui={sections:[{id:'intro',purpose:'Offer',elements:[
+  {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{spatial:{type:'extrusion',depth:4}}},
+  {role:'action',contentKey:'cta',column:1,span:12,row:2,mobileOrder:2,style:{spatial:{type:'surface',depth:5,contour:[[0,18],[18,0],[86,0],[100,14],[100,80],[80,100],[10,100],[0,90]]}}}
+ ]}]};
+ const env=aiReturning(...[direction,ux,ui].map(v=>JSON.stringify(v)));
+ const response=await worker.fetch(request({task:'ai-design-pipeline',maxCalls:3,brief:{content:{title:'Offer',cta:{role:'action',label:'Explore'}},requiredKeys:['title','cta']}}),env);
+ const body=await response.json();
+ assert.equal(response.status,200);assert.equal(body.design.source,'ai');
+ assert.equal(body.design.spatialIntent.applied,true);
+ assert.deepEqual(body.design.spatialUi,{surfaces:1,extrusions:1,contours:1});
+ assert.equal(body.design.composition.sections[0].elements[1].style.spatial.contour.length,8);
+ assert.equal(env.calls.length,3);assert.equal(body.budget.used,3);
+
+ // The studio's public generator consumes the same Worker route and renders
+ // the numeric styles without any manual edit or a second styling request.
+ const {generateAiPreview}=await import('../src/engine/index.js');
+ const clientUx=structuredClone(ux);clientUx.sections[0].contentKeys.push('description');
+ const clientUi=structuredClone(ui);clientUi.sections[0].elements.push({role:'text',contentKey:'description',column:1,span:12,row:3,mobileOrder:3});
+ const clientEnv=aiReturning(...[direction,clientUx,clientUi].map(v=>JSON.stringify(v)));
+ const preview=await generateAiPreview({brand:'Test',niche:'Industrial sculpture',title:'Offer',description:'Original work',cta:'Explore',ctaUrl:'#contacts'},{
+  endpoint:'https://w.dev/api/generate-landing',pipeline:true,maxCalls:3,
+  fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),clientEnv)
+ });
+ assert.equal(preview.source,'ai');
+ assert.deepEqual(preview.spatialUi,{surfaces:1,extrusions:1,contours:1});
+ assert.match(preview.html,/data-ai-spatial-contour="true"/);
+ assert.match(preview.html,/data-ai-spatial-ui="extrusion"/);
+ assert.match(preview.html,/<a href="#contacts">Explore<\/a>/);
+ assert.equal(clientEnv.calls.length,3);assert.equal(preview.budget.used,3);
+});
+test('AI design pipeline rejects invalid brief before model calls',async()=>{
+ const env=aiReturning('{}');const res=await worker.fetch(request({task:'ai-design-pipeline',brief:{content:{title:'Offer'},requiredKeys:['missing']}}),env);
+ assert.equal(res.status,400);assert.equal(env.calls.length,0);
+});
+
+const designRequest = { task:'ai-design-pipeline', brief:{content:{title:'Offer'},requiredKeys:['title']} };
+const directRequest = { ...designRequest, task:'ai-composition' };
+const directionReply = JSON.stringify({concept:'Original',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']});
+const uxReply = JSON.stringify({sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]});
+const uiReply = JSON.stringify({sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]});
+
+test('Worker preserves a validated UI layout with malformed optional decoration and reports the omission',async()=>{
+ const broken=JSON.parse(uiReply);
+ broken.sections[0].elements[0].style={spatial:{type:'extrusion',depth:99}};
+ const env=aiReturning(directionReply,uxReply,JSON.stringify(broken));
+ const response=await worker.fetch(request({...designRequest,maxCalls:3}),env);
+ const body=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(body.design.source,'ai');
+ assert.deepEqual(body.design.spatialUi,{surfaces:0,extrusions:0,contours:0});
+ assert.ok(body.design.warnings.includes('invalid spatial decoration omitted'));
+ assert.equal(body.design.composition.sections[0].elements[0].style.spatial,undefined);
+ assert.equal(body.budget.used,3);
+ assert.equal(env.calls.length,3);
+});
+
+test('failed Worker design exposes bounded stage and reason to the client without model data',async()=>{
+ const {generateAiPreview}=await import('../src/engine/index.js');
+ const planned=JSON.parse(uxReply);planned.sections[0].contentKeys.push('description','cta');
+ const invalid=JSON.parse(uiReply);invalid.sections[0].purpose='';
+ invalid.sections[0].elements.push({role:'text',contentKey:'description',column:1,span:12,row:2,mobileOrder:2},{role:'action',contentKey:'cta',column:1,span:12,row:2,mobileOrder:3});
+ const env=aiReturning(directionReply,JSON.stringify(planned),JSON.stringify(invalid),JSON.stringify(invalid));
+ let payload;
+ const preview=await generateAiPreview({brand:'Test',niche:'Sculpture',title:'Offer',description:'Original work',cta:'Explore',ctaUrl:'#contacts'},{pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing',fetch:async(_,init)=>{
+  const res=await worker.fetch(request(JSON.parse(init.body)),env);payload=await res.clone().json();return res;
+ }});
+ assert.equal(preview.source,'unavailable');
+ assert.equal(preview.failureStage,'ui');
+ assert.equal(preview.failureKind,'invalid-layout');
+ assert.deepEqual(preview.failureDetails,['section-metadata']);
+ assert.equal(preview.budget.used,4);
+ assert.deepEqual(preview.stageUsage.map(x=>x.stage),['creative','ux','ui','ui']);
+ assert.equal(payload.failureKind,'invalid-layout');
+ assert.deepEqual(payload.failureDetails,['section-metadata']);
+ assert.equal(payload.errors,undefined);
+ assert.equal(payload.design,undefined);
+ // A third-party endpoint cannot inject arbitrary diagnostic text into the UI.
+ const unknown=await generateAiPreview({brand:'Test',niche:'Sculpture',title:'Offer'},{pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing',fetch:async()=>new Response(JSON.stringify({stage:'<script>bad</script>',failureKind:'arbitrary provider output',failureDetails:['grid-conflict','<script>bad</script>','grid-conflict'],budget:{used:4,limit:4}}),{status:502})});
+ assert.equal(unknown.failureStage,undefined);assert.equal(unknown.failureKind,undefined);assert.deepEqual(unknown.failureDetails,['grid-conflict']);
+});
+
+test('Worker and client accept repaired numeric layout with original spatial effect in three calls',async()=>{
+ const {generateAiPreview}=await import('../src/engine/index.js');
+ const plan=JSON.parse(uxReply);plan.sections[0].contentKeys.push('description','cta');
+ const creative=JSON.parse(directionReply);creative.spatialIntent={mode:'relief',rationale:'Product emphasis'};
+ const model=JSON.parse(uiReply);
+ model.sections[0].elements[0].style={fontSize:'42px',spatial:{type:'extrusion',depth:5}};
+ model.sections[0].elements.push({role:'text',contentKey:'description',column:1,span:7,row:2,mobileOrder:2,style:{lineHeight:1.5}}, {role:'action',contentKey:'cta',column:7,span:5,row:2,mobileOrder:2,style:{spatial:{type:'surface',depth:4}}});
+ const env=aiReturning(...[creative,plan,model].map(v=>JSON.stringify(v)));
+ const preview=await generateAiPreview({brand:'Test',niche:'Sculpture',title:'Offer',description:'Original work',cta:'Explore',ctaUrl:'#contacts'},{pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing',fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),env)});
+ assert.equal(preview.source,'ai');assert.equal(preview.budget.used,3);assert.equal(env.calls.length,3);
+ assert.deepEqual(preview.spatialUi,{surfaces:1,extrusions:1,contours:0});assert.ok(preview.warnings.includes('numeric layout repaired'));
+ assert.match(preview.html,/data-ai-spatial-ui="surface"/);assert.match(preview.html,/<a href="#contacts">Explore<\/a>/);
+ assert.deepEqual(preview.composition.sections[0].elements.map(e=>[e.column,e.span,e.row,e.mobileOrder]),[[1,12,1,1],[1,7,2,2],[8,5,2,3]]);
+});
+
+test('Worker and client accept explicit alternative notation without altering links or headings',async()=>{
+ const {generateAiPreview}=await import('../src/engine/index.js');
+ const plan=JSON.parse(uxReply);plan.sections[0].contentKeys.push('description','cta');
+ const creative=JSON.parse(directionReply);creative.spatialIntent={mode:'relief',rationale:'Product emphasis'};
+ const model={sections:[{id:'intro',purpose:'Offer',elements:[
+  {type:'h1',contentKey:'Offer',grid:{column:1,span:12,row:1,mobileOrder:1},style:{spatial:{type:'extrusion',depth:5}}},
+  {role:'paragraph',content_key:'description',column:1,span:7,row:2,mobileOrder:2},
+  {role:'button',key:'cta',column:8,span:5,row:2,mobileOrder:3,style:{spatial:{type:'surface',depth:4}}}
+ ]}]};
+ const env=aiReturning(...[creative,plan,model].map(v=>JSON.stringify(v)));
+ const project={brand:'Test',niche:'Sculpture',title:'Offer',description:'Original work',cta:'Explore',ctaUrl:'#contacts'};
+ const options={pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing'};
+ const preview=await generateAiPreview(project,{...options,fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),env)});
+ assert.equal(preview.source,'ai');assert.equal(preview.budget.used,3);
+ assert.deepEqual(preview.spatialUi,{surfaces:1,extrusions:1,contours:0});
+ assert.ok(preview.warnings.includes('element notation repaired'));assert.match(preview.html,/<a href="#contacts">Explore<\/a>/);
+ const bad=structuredClone(model);bad.sections[0].elements[2].role='script';
+ const failEnv=aiReturning(...[creative,plan,bad,bad].map(v=>JSON.stringify(v)));
+ const failed=await generateAiPreview(project,{...options,fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),failEnv)});
+ assert.equal(failed.failureKind,'invalid-layout');assert.equal(failed.budget.used,4);
+ assert.deepEqual(failed.failureDetails,['element-placement','element-role']);
+});
+
+test('Worker fixes valid-JSON role mismatch from typed brief and preserves native HTML in three calls',async()=>{
+ const {generateAiPreview}=await import('../src/engine/index.js');
+ const plan=JSON.parse(uxReply);plan.sections[0].contentKeys.push('description','cta');
+ const creative=JSON.parse(directionReply);creative.spatialIntent={mode:'relief',rationale:'Product emphasis'};
+ const model={sections:[{id:'intro',purpose:'Offer',elements:[
+  {role:'text',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{spatial:{type:'extrusion',depth:5}}},
+  {role:'action',contentKey:'description',column:1,span:7,row:2,mobileOrder:2},
+  {role:'heading',contentKey:'cta',column:8,span:5,row:2,mobileOrder:3,style:{spatial:{type:'surface',depth:4,tiltX:3}}}
+ ]}]};
+ const env=aiReturning(...[creative,plan,model].map(v=>JSON.stringify(v)));
+ const preview=await generateAiPreview({brand:'Test',niche:'Sculpture',title:'Offer',description:'Original work',cta:'Explore',ctaUrl:'#contacts'},{pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing',fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),env)});
+ assert.equal(preview.source,'ai');assert.equal(preview.budget.used,3);
+ assert.deepEqual(preview.spatialUi,{surfaces:1,extrusions:1,contours:0});
+ assert.deepEqual(preview.warnings,['content role repaired']);
+ assert.match(preview.html,/<a href="#contacts">Explore<\/a>/);
+ assert.deepEqual(preview.composition.sections[0].elements.map(e=>[e.role,e.contentKey]),[['heading','title'],['text','description'],['action','cta']]);
+});
+
+test('design budgets reject malformed limits and avoid starting an unaffordable variant', async () => {
+  const env = aiReturning('{}');
+  for (const [body, ceiling] of [[designRequest,45],[directRequest,2]]) {
+    for (const maxCalls of [null, -1, 0.5, '1', ceiling + 1]) {
+      const response = await worker.fetch(request({...body, maxCalls}), env);
+      assert.equal(response.status, 400);
+    }
+    const zero = await worker.fetch(request({...body, maxCalls:0}), env);
+    assert.equal(zero.status, 429);
+    assert.equal((await zero.json()).code, 'call_budget_exhausted');
+  }
+  const short = await worker.fetch(request({...designRequest,maxCalls:2}), env);
+  assert.equal(short.status, 429);
+  assert.deepEqual((await short.json()).budget, {limit:2,used:0,remaining:2,blocked:true});
+  assert.equal(env.calls.length, 0);
+});
+
+test('one budget covers variant ranking, extra attempts and concurrent optional assets', async () => {
+  const svg = JSON.stringify({width:100,height:100,shapes:[{type:'circle',cx:50,cy:50,r:20,fill:'#123456'}]});
+  const env = aiReturning(directionReply,uxReply,uiReply,directionReply,uxReply,uiReply,svg);
+  const response = await worker.fetch(request({...designRequest, maxCalls:7, compare:true, svg:true, motion:true, scene:true}),env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(env.calls.length, 7);
+  assert.deepEqual(body.budget, {limit:7,used:7,remaining:0,blocked:true});
+  assert.deepEqual(body.usage.map(item => item.stage), ['creative','ux','ui','creative','ux','ui','svg']);
+  assert.equal(body.design.ranking.length, 1);
+  assert.equal(body.design.assets.graphic.source, 'ai');
+  assert.equal(body.design.assets.animation.source, 'unavailable');
+  assert.equal(body.design.assets.spatial.source, 'unavailable');
+});
+
+test('composition aggregates usage for rejected and accepted UI attempts, checking content roles', async () => {
+  const invalid = uiReply.replace('"heading"', '"image"');
+  const env = {AI:{run:async (_,options) => ({
+    response: options.temperature > 0.5 ? invalid : uiReply,
+    usage:{prompt_tokens:2, completion_tokens:1},
+  })}};
+  const response = await worker.fetch(request(directRequest), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.attempts, 2);
+  assert.deepEqual(body.budget, {limit:2,used:2,remaining:0,blocked:false});
+  assert.deepEqual(body.usage, {inputTokens:4,outputTokens:2,totalTokens:6});
+  assert.deepEqual(body.stageUsage.map(item => item.usage.totalTokens), [3,3]);
+  const failure = await worker.fetch(request({...directRequest,maxCalls:1}),env);
+  assert.equal(failure.status, 429);
+  assert.equal((await failure.json()).usage.totalTokens, 3);
+});
+
+test('gateway and direct fallback consume separate calls and never exceed maxCalls', async () => {
+  for (const maxCalls of [1,2]) {
+    const seen = [];
+    const env = {...aiReturning(uiReply), GATEWAY_TOKEN:'mock', GATEWAY:gatewayReturning(503, {}, seen)};
+    const response = await worker.fetch(request({...directRequest,maxCalls}),env);
+    const body = await response.json();
+    assert.equal(response.status, maxCalls === 1 ? 429 : 200);
+    assert.equal(seen.length, 1);
+    assert.equal(env.calls.length, maxCalls - 1);
+    assert.equal(body.budget.used, maxCalls);
+    assert.deepEqual(body.stageUsage.map(item => item.provider), ['gateway','cloudflare'].slice(0,maxCalls));
+  }
+});
+
+test('a quota fallback cannot bypass the last call allocation', async () => {
+  const previous = globalThis.fetch;
+  let external = 0;
+  globalThis.fetch = async () => { external++; throw Error('unexpected fallback'); };
+  try {
+    const env = {...aiReturning(new Error('429')), AI_BILLING_MODE:'paid', NVIDIA_NIM_ENABLED:'true', NVIDIA_API_KEY:'mock'};
+    const response = await worker.fetch(request({...directRequest,maxCalls:1}),env);
+    assert.equal(response.status, 429);
+    assert.equal((await response.json()).budget.used, 1);
+    assert.equal(external, 0);
+  } finally { globalThis.fetch = previous; }
+});
+
+test('cancellation before or during a design dispatch prevents retries and drops late results', {timeout:2000}, async () => {
+  for (const input of [directRequest,designRequest]) {
+    for (const route of ['pre','gateway','binding']) {
+      const controller = new AbortController();
+      const req = new Request(request(input), {signal:controller.signal});
+      const calls = [];
+      const never = name => {
+        calls.push(name);
+        controller.abort();
+        return new Promise(() => {});
+      };
+      const env = {AI:{run:() => never('binding')}};
+      if (route === 'gateway') {
+        env.GATEWAY_TOKEN = 'mock';
+        env.GATEWAY = {fetch: (_,init) => {
+          assert.equal(init.signal, req.signal);
+          return never('gateway');
+        }};
+      }
+      if (route === 'pre') controller.abort();
+      const response = await worker.fetch(req,env);
+      const body = await response.json();
+      assert.equal(response.status, 499);
+      assert.equal(body.code, 'cancelled');
+      assert.deepEqual(calls, route === 'pre' ? [] : [route]);
+      assert.equal(body.budget.used, calls.length);
+      assert.ok(!body.design && !body.composition);
+    }
+  }
+});
+
+test('Worker batches two omitted sections in one metered UI repair and enforces the dispatch limit',async()=>{
+ const content={title:'Saved headline',facts:'Facts',hours:'Hours'};
+ const brief={content,requiredKeys:Object.keys(content)};
+ const ux=JSON.parse(uxReply);
+ const patch={sections:[]};
+ for(const id of ['facts','hours']){
+  ux.sections.push({id,purpose:id,journey:'Read',mobilePriority:id,contentKeys:[id]});
+  patch.sections.push({id,purpose:id,elements:[{role:'text',contentKey:id,column:2,span:9,row:1,mobileOrder:1}]});
+ }
+ for(const maxCalls of [3,4]){
+  const env=aiReturning(directionReply,JSON.stringify(ux),uiReply,JSON.stringify(patch));
+  const response=await worker.fetch(request({...designRequest,brief,maxCalls}),env);
+  const body=await response.json();
+  assert.equal(env.calls.length,maxCalls);
+  assert.equal(body.budget.used,maxCalls);
+  assert.equal(body.usage.length,maxCalls);
+  if(maxCalls===3){
+   assert.equal(response.status,429);
+   assert.equal(body.code,'call_budget_exhausted');
+   assert.equal(body.design,undefined);
+   continue;
+  }
+  assert.equal(response.status,200);
+  assert.equal(env.calls[2].max_tokens,MAX_OUTPUT_TOKENS);
+  assert.equal(env.calls[3].max_tokens,1024);
+  assert.equal(body.usage[3].outputTokenLimit,1024);
+  assert.equal(body.usage[2].outputTokenLimit,MAX_OUTPUT_TOKENS);
+  assert.doesNotMatch(env.calls[3].messages[0].content,/Saved headline/);
+  assert.deepEqual(body.design.composition.sections.map(s=>s.id),['intro','facts','hours']);
+ }
+});
+
+test('direct AI composition enforces validated flat intent and retains strict spatial input checks',async()=>{
+ const task={...directRequest,brief:{...directRequest.brief,creativeDirection:{spatialIntent:{mode:'flat',rationale:'Dense text'}}}};
+ const reply=JSON.parse(uiReply);
+ const element=reply.sections[0].elements[0];
+ element.style={fontSize:42,spatial:{type:'extrusion',depth:4}};
+ const valid=JSON.stringify(reply);
+ element.style.spatial.depth=200;
+ const env=aiReturning(JSON.stringify(reply),valid);
+ const response=await worker.fetch(request(task),env);
+ const body=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(body.budget.used,2);
+ assert.equal(body.spatialUi.extrusions,0);
+ assert.equal(body.composition.sections[0].elements[0].style.fontSize,42);
+});
+
+test('invalid editor comparison size does not expand the provider budget', async () => {
+  const env = aiReturning(directionReply);
+  const response = await worker.fetch(request({...designRequest, compare:true, variantCount:'2'}), env);
+  assert.equal(response.status,400);
+  assert.equal(env.calls.length,0);
 });

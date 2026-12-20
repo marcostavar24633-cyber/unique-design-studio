@@ -60,7 +60,7 @@ test('чувствительные файлы допускаются тольк�
   const f = good({ sensitiveFiles: ['worker/wrangler.toml'] });
   assert.equal(evaluate(f, { now: NOW }).eligible, false);
   assert.equal(evaluate({ ...f, labels: [REVIEWED_LABEL] }, { now: NOW }).eligible, true);
-  for (const p of ['.github/workflows/x.yml', 'worker/wrangler.jsonc', 'package.json', 'src/auth.js', 'db/migrations/001.sql', '.env.local']) assert.ok(isSensitivePath(p), p);
+  for (const p of ['.github/workflows/x.yml', 'worker/wrangler.jsonc', 'package.json', 'src/auth.js', 'db/migrations/001.sql', '.env.local', 'scripts/merge-engine/auto.mjs', 'scripts/merge-engine.mjs', 'src/merge/rules.mjs']) assert.ok(isSensitivePath(p), p);
   for (const p of ['studio/studio.js', 'src/engine/render.js', 'tests/studio.test.mjs']) assert.ok(!isSensitivePath(p), p);
 });
 
@@ -91,7 +91,7 @@ test('предварительный статус панели никогда н
 });
 
 // ---------- Поддельный GitHub ----------
-function fakeGitHub({ token = 'test-token', pr = {}, mergeResponse, branchProtected = false, otherPrs = [], runs } = {}) {
+function fakeGitHub({ token = 'test-token', pr = {}, mergeResponse, branchProtected = false, otherPrs = [], runs, published } = {}) {
   const calls = [];
   const state = { mainSha: 'm'.repeat(40), merged: false };
   const prData = () => ({
@@ -109,7 +109,12 @@ function fakeGitHub({ token = 'test-token', pr = {}, mergeResponse, branchProtec
     ['GET', /\/branches\/feature%2Fx$|\/branches\/feature\/x$/, () => [200, { protected: branchProtected, commit: { sha: 'h'.repeat(40) } }]],
     ['GET', /\/pulls\?state=open&head=/, () => [200, otherPrs]],
     ['DELETE', /\/git\/refs\/heads\/feature\/x$/, () => [204, null]],
-    ['POST', /\/actions\/workflows\/pages\.yml\/dispatches$/, () => { state.dispatches = (state.dispatches || 0) + 1; return [204, null]; }],
+    ['POST', /\/actions\/workflows\/ci\.yml\/dispatches$/, () => { state.dispatches = (state.dispatches || 0) + 1; return [204, null]; }],
+    ['GET', /github\.io\/[^/]+\/release\.json/, () => {
+      const list = (typeof runs === 'function' ? runs(state) : runs) || [{ head_sha: state.mainSha, status: 'completed', conclusion: 'success' }];
+      const commit = published === undefined ? list.find(r => r.status === 'completed' && r.conclusion === 'success')?.head_sha : published;
+      return [200, { schema: 1, commit: commit ?? null }];
+    }],
     ['GET', /\/actions\/workflows\/pages\.yml\/runs/, () => [200, { workflow_runs: (typeof runs === 'function' ? runs(state) : runs) || [{ head_sha: state.mainSha, status: 'completed', conclusion: 'success', html_url: 'https://github.com/run/1' }] }]],
   ];
   const fetchImpl = async (url, init = {}) => {
@@ -160,7 +165,7 @@ test('слияние: squash с sha головы, удаление ветки, �
   assert.equal(r.verify.mainMatches, true);
   assert.equal(r.verify.deploy, 'deployed');
   assert.equal(r.branch.deleted, true);
-  assert.ok(calls.some(c => c.method === 'POST' && /pages\.yml\/dispatches/.test(c.url)), 'публикация запущена явно');
+  assert.ok(calls.some(c => c.method === 'POST' && /ci\.yml\/dispatches/.test(c.url)), 'полный CI запущен явно');
   assert.ok(journal.read().some(e => e.op === 'merge' && e.result === 'merged'));
 });
 
@@ -226,6 +231,35 @@ test('публикация не считается успешной без по�
   assert.equal(v.deploy, 'unknown');
   const failed = await verifyAfterMerge(fakeGitHub({ runs: [{ head_sha: 'm'.repeat(40), status: 'completed', conclusion: 'failure' }] }).gh, { mergeSha: 'm'.repeat(40), sleep: noSleep, attempts: 1, deployRetries: 0 });
   assert.equal(failed.deploy, 'failed (failure)');
+});
+
+test('зелёный Pages не подтверждает публикацию другой ревизии', async () => {
+  const sha = 'm'.repeat(40);
+  const old = 'a'.repeat(40);
+  const { gh, calls } = fakeGitHub({ published: old });
+  const result = await verifyAfterMerge(gh, { mergeSha: sha, sleep: noSleep, attempts: 2 });
+  assert.equal(result.deploy, 'awaiting-release');
+  assert.equal(result.publishedSha, old);
+  assert.ok(calls.some(c => /ci\.yml\/dispatches/.test(c.url)));
+  assert.ok(!calls.some(c => /pages\.yml\/dispatches/.test(c.url)));
+  const release = calls.find(c => /github\.io.*release\.json/.test(c.url));
+  assert.ok(release);
+  assert.equal(release.auth, false);
+});
+
+test('release manifest confirms exact commit even when workflow_run points at another head', async () => {
+  const sha = 'm'.repeat(40);
+  const { gh } = fakeGitHub({ published: sha, runs: [{ head_sha: 'a'.repeat(40), status: 'completed', conclusion: 'success' }] });
+  const result = await verifyAfterMerge(gh, { mergeSha: sha, sleep: noSleep, attempts: 1 });
+  assert.equal(result.deploy, 'deployed');
+  assert.equal(result.publishedSha, sha);
+});
+
+test('changed main cannot be dispatched as the checked revision', async () => {
+  const { gh, calls } = fakeGitHub({ runs: [] });
+  const result = await verifyAfterMerge(gh, { mergeSha: 's'.repeat(40), sleep: noSleep, attempts: 1 });
+  assert.equal(result.mainMatches, false);
+  assert.ok(!calls.some(c => c.method === 'POST'));
 });
 
 test('упавшая публикация запускается заново отдельным запуском и подтверждается', async () => {
@@ -332,7 +366,32 @@ test('автоматизация: метка автослияния ставит
   assert.match(label, /head\.repo\.full_name == github\.repository/);
   assert.match(label, /--add-label "merge-engine:auto-merge"/);
   const auto = read('scripts/merge-engine/auto.mjs');
+  assert.match(auto, /p\.head\?\.repo\?\.full_name === REPO/);
   assert.match(auto, /export const HOLD_LABEL = 'merge-engine:hold';/);
   assert.match(auto, /!\(p\.labels \|\| \[\]\)\.some\(label => label\.name === HOLD_LABEL\)/);
   assert.match(read('.github/workflows/update-handoff.yml'), /push:\n    branches: \[main\]/);
+});
+
+ test('published revision does not authorize next merge when main advanced', async () => {
+  const sha = 'm'.repeat(40);
+  const { gh, state } = fakeGitHub({ published: sha });
+  const publishedRelease = gh.publishedRelease.bind(gh);
+  gh.publishedRelease = async (...args) => {
+    const result = await publishedRelease(...args);
+    state.mainSha = 'a'.repeat(40);
+    return result;
+  };
+  const result = await verifyAfterMerge(gh, { mergeSha: sha, sleep: noSleep, attempts: 1 });
+  assert.equal(result.deploy, 'deployed');
+  assert.equal(result.mainMatches, false);
+  assert.equal(result.mainSha, 'a'.repeat(40));
+});
+
+test('release polling stops at elapsed time budget', async () => {
+  const { gh } = fakeGitHub({ runs: [] });
+  let clock = 0;
+  const sleeps = [];
+  const result = await verifyAfterMerge(gh, { mergeSha: 'm'.repeat(40), attempts: 60, intervalMs: 15000, maxWaitMs: 20000, now: () => clock, sleep: async ms => { sleeps.push(ms); clock += ms; } });
+  assert.deepEqual(sleeps, [15000, 5000]);
+  assert.equal(result.deploy, 'unknown');
 });

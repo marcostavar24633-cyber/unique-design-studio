@@ -152,6 +152,13 @@ export function chooseTypography(project = {}, options = {}) {
   let styles = serif ? ['italic-accent', 'small-caps', 'tall-leading', 'centered-headings', 'airy-light', 'numbered-headings', 'slash-kicker'] : ['tight-display', 'caps-wide', 'mono-labels', 'underline-accent', 'marker-highlight', 'oversized', 'condensed-stack', 'compact', 'numbered-headings', 'slash-kicker'];
   if (archetype === 'brutalist') styles = ['condensed-stack', 'caps-wide', 'oversized', 'mono-labels'];
   if (project.tier === 'luxury') styles = ['airy-light', 'small-caps', 'italic-accent', 'tall-leading', 'centered-headings'];
+  // Long headlines need readable line lengths rather than oversized or all-caps display.
+  // Explicit editor choices remain authoritative.
+  const headline = typeof project.title === 'string' ? project.title.trim() : '';
+  if (headline.length > 85 || headline.split(/\s+/).some(word => word.length > 24)) {
+    const readable = styles.filter(id => !['oversized', 'condensed-stack', 'caps-wide', 'tight-display'].includes(id));
+    styles = readable.length ? readable : ['compact', 'tall-leading'];
+  }
   const texts = calm ? ['tracking-in', 'blur-in', 'underline-draw', 'none'] : ['tracking-in', 'blur-in', 'highlight-sweep', 'underline-draw', 'rise-headings', 'typewriter-kicker', 'skew-headings', 'none'];
   const buttons = calm ? ['lift', 'border-draw', 'underline-grow', 'none'] : ['pulse', 'shine', 'ripple', 'nudge', 'border-draw', 'lift', 'press', 'glow-breath', 'jelly', 'none'];
   const choose = (key, dict, pool, name) => (f[key] === 'none' || Object.hasOwn(dict, f[key]) ? f[key] : pick(stream(seed, name), pool));
