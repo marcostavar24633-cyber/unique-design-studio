@@ -1171,12 +1171,9 @@ function buildForm() {
   const arch = normalizeProject(state.raw).architecture;
   const archValue = arch.mode === 'exact' ? `exact:${arch.exact}` : arch.mode === 'family' ? `family:${arch.family}` : 'auto';
   const p = normalizeProject(state.raw);
-  const effectMode = state.raw.effectMode || (state.raw.cardEffect || state.raw.heroEffect ? 'mixed' : 'auto');
-  const autoEffectsAvailable = effectMode === 'auto' || (effectMode === 'mixed' && (!state.raw.cardEffect || !state.raw.heroEffect));
-  const quickActions = `<section class="editor-quick-actions" aria-label="Быстрые действия"><strong>Быстрые действия</strong><small>Дополняются только пустые поля по нише. Контакты, тарифы, калькулятор и фото «До и после» задаются вручную.</small><button type="button" data-demo-fill title="Сохранит заполненные поля и фотографии">Дополнить пустые поля примерами</button>${state.raw.demoContent ? '<button type="button" data-demo-ack>Я заменил примеры на проверенные данные</button>' : ''}<button type="button" data-compare-design>Сравнить 10 вариантов</button><button type="button" data-refresh-design>Новый вариант дизайна</button><button type="button" data-refresh-effects${autoEffectsAvailable ? '' : ' disabled'} title="${autoEffectsAvailable ? 'Обновить автоматически подобранные эффекты' : 'Переключите режим эффектов на «Авто» или «Смешанный»'}">Новый вариант эффектов</button></section>`;
   const editorNavigation = `<div class="editor-navigation"><label for="editor-section-select">Раздел редактора</label><div class="editor-navigation__controls"><select id="editor-section-select" data-editor-category aria-label="Раздел редактора"><option value="all"${editorSectionFilter === 'all' ? ' selected' : ''}>Все разделы</option>${GROUPS.map(([title]) => `<option value="${esc(title)}"${editorSectionFilter === title ? ' selected' : ''}>${esc(title)}</option>`).join('')}</select><input type="search" data-editor-search value="${esc(editorFieldQuery)}" placeholder="Найти настройку…" aria-label="Найти настройку"></div><small data-editor-nav-status aria-live="polite"></small></div>`;
   const pagesPanel = '<details class="site-pages"><summary>Страницы сайта · ' + esc(state.raw.sitePages?.activePath || '/') + '</summary><small>Для новой страницы введите адрес и название. После добавления выберите её в списке. Бренд, стили, шапка и подвал общие. Для ZIP укажите корневой HTTPS-адрес на главной.</small></details>';
-  const html = editorNavigation + pagesPanel + quickActions + GROUPS.map(([title, open, fields]) => `<details class="group"${open ? ' open' : ''}><summary>${title}</summary><div class="fields">${fields.map(([path, label, type = 'text', hint = '']) => {
+  const html = editorNavigation + pagesPanel + GROUPS.map(([title, open, fields]) => `<details class="group"${open ? ' open' : ''}><summary>${title}</summary><div class="fields">${fields.map(([path, label, type = 'text', hint = '']) => {
     const id = 'f-' + path.replace(/[^a-z]/gi, '-');
     const small = hint ? `<small id="${id}-h">${hint}</small>` : '';
     const d = hint ? ` aria-describedby="${id}-h"` : '';
@@ -1328,6 +1325,12 @@ function run(saveChanges = true) {
   lastRenderedRaw = JSON.parse(JSON.stringify(state.raw));
   if (changedPreview) pendingDesignPreview = { ...changedPreview, afterRaw: lastRenderedRaw };
   $('#frame').srcdoc = previewHtml(result.html);
+  const refreshEffects = $('#preview-quick-actions [data-refresh-effects]');
+  refreshEffects.disabled = !canRefreshEffects();
+  refreshEffects.title = refreshEffects.disabled
+    ? 'Переключите режим эффектов на «Авто» или «Смешанный»'
+    : 'Обновить автоматически подобранные эффекты';
+  $('#preview-quick-actions [data-demo-ack]').hidden = !state.raw.demoContent;
   renderSpec(); renderConcept(); renderAudit(); renderProduction(); renderRegistry();
   renderPublishManager();
   updateChangePreviewButton();
@@ -4520,8 +4523,20 @@ $('#view-audit').addEventListener('click', async e => {
   }
 });
 $('#form').addEventListener('submit', e => e.preventDefault());
-// Сброс цвета перехода к «Авто»: поле удаляется из проекта, цвет снова берётся из палитры.
-$('#form').addEventListener('click', e => {
+function canRefreshEffects() {
+  const {effectMode,cardEffect,heroEffect}=state.raw;
+  const mode=effectMode || (cardEffect || heroEffect ? 'mixed' : 'auto');
+  return mode === 'auto' || (mode === 'mixed' && (!cardEffect || !heroEffect));
+}
+
+function renderQuickAction() {
+  clearTimeout(timer);
+  timer = null;
+  run();
+  revealQuickActionPreview();
+}
+
+$('#preview-quick-actions').addEventListener('click', e => {
   const demoFill = e.target.closest('[data-demo-fill]');
   if (demoFill) {
     const sample = demoFields(state.raw);
@@ -4537,7 +4552,7 @@ $('#form').addEventListener('click', e => {
     if (!added) return toast('Пустых полей для примера нет. Существующий текст и фотографии сохранены.');
     state.raw.demoContent = true;
     buildForm();
-    schedule();
+    renderQuickAction();
     toast(`Заполнено пустых полей: ${added}. Перед экспортом проверьте тексты и подтвердите данные.`);
     return;
   }
@@ -4547,7 +4562,7 @@ $('#form').addEventListener('click', e => {
     if (!window.confirm('Подтвердите, что демонстрационные контакты, цены, отзывы, статистика и AI-концепты заменены проверенными данными или удалены.')) return;
     state.raw.demoContent = false;
     buildForm();
-    schedule();
+    renderQuickAction();
     toast('Демо-ограничение снято по вашему подтверждению. Проверьте аудит перед экспортом.');
     return;
   }
@@ -4566,6 +4581,7 @@ $('#form').addEventListener('click', e => {
         selectedCanvasKey = ''; selectedCanvasMeta = null; $('#canvas-inspector').hidden = true;
         run();
         selectTab($('#tab-preview'));
+        revealQuickActionPreview();
         toast('Вариант применён. Выбор можно отменить.');
       });
     } catch (error) { toast('Не удалось сравнить варианты: ' + error.message); }
@@ -4574,22 +4590,23 @@ $('#form').addEventListener('click', e => {
   const refreshDesign = e.target.closest('[data-refresh-design]');
   if (refreshDesign) {
     state.raw.designVariant = Math.min(1_000_000, Math.max(0, Math.trunc(Number(state.raw.designVariant) || 0)) + 1);
-    schedule();
+    renderQuickAction();
     toast('Автоматические решения дизайна пересобраны; ручные настройки сохранены');
     return;
   }
   const refreshEffects = e.target.closest('[data-refresh-effects]');
   if (refreshEffects) {
-    const mode = state.raw.effectMode || (state.raw.cardEffect || state.raw.heroEffect ? 'mixed' : 'auto');
-    const autoAvailable = mode === 'auto' || (mode === 'mixed' && (!state.raw.cardEffect || !state.raw.heroEffect));
-    if (!autoAvailable) return;
+    if (!canRefreshEffects()) return;
     const effects = result?.concept?.visualSystem?.effects;
     if (effects) state.raw.effectsAvoid = { card: effects.card, hero: effects.hero };
     state.raw.effectsSeed = (Number(state.raw.effectsSeed) || 0) + 1;
-    schedule();
+    renderQuickAction();
     toast('Автоматические эффекты обновлены');
     return;
   }
+});
+// Сброс цвета перехода к «Авто»: поле удаляется из проекта, цвет снова берётся из палитры.
+$('#form').addEventListener('click', e => {
   const b = e.target.closest('[data-transition-reset]'); if (!b) return;
   delete state.raw[b.dataset.transitionReset];
   b.disabled = true;
@@ -4676,11 +4693,21 @@ $('.ws-dock').addEventListener('click', event => {
   } else {
     selectTab($('#tab-' + jump));
   }
-  const target = editing ? $('.panel-tabs') : $('#view-' + jump);
+  const target = editing ? $('.panel-tabs') : jump === 'preview' ? $('#preview-quick-actions') : $('#view-' + jump);
+  scrollToWorkspace(target);
+});
+function scrollToWorkspace(target) {
   const top = window.scrollY + target.getBoundingClientRect().top - $('.top').offsetHeight - 8;
   window.scrollTo({top, behavior: 'instant'});
-});
+}
+function revealQuickActionPreview() {
+  const dock = $('.ws-dock');
+  if (!dock.offsetHeight) return;
+  const {top} = $('#view-preview').getBoundingClientRect();
+  if (dock.getBoundingClientRect().top - top < 128) scrollToWorkspace($('#preview-quick-actions'));
+}
 function selectTab(tab) {
+  $('#preview-quick-actions').hidden = tab.id !== 'tab-preview';
   for (const t of tabs) { const on = t === tab; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; $('#' + t.getAttribute('aria-controls')).hidden = !on; }
 }
 tabs.forEach((t, i) => {
