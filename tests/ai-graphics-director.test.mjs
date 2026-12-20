@@ -31,3 +31,17 @@ test('art direction retains subject-specific hierarchy and accessible compositio
   assert.ok(graphicsDirection(mode,{mobile:true}).maxObjects<=8);
  }
 });
+
+test('static generation omits motion even if a model ignores device constraints',async()=>{
+ const motion={type:'float',axis:'y',amplitude:.1,period:4,delay:1};
+ const object={geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#ffffff',roughness:.5,metalness:0,motion};
+ const input={look:{lighting:'daylight',exposure:1,bloom:.9},background:'#ffffff',camera:[0,0,5],objects:[object]};
+ for(const graphicsMode of [undefined,'minimal','cinematic']){
+  const result=await generateScene({},{graphicsMode,deviceOptions:{mobile:true,reducedMotion:true},request:async()=>input});
+  assert.equal(result.valid,true);
+  assert.equal(result.scene.objects[0].motion,undefined);
+  assert.equal(result.scene.look.bloom,graphicsMode==='minimal'?0:.15);
+  assert.equal(result.scene.look.lighting,'daylight');
+ }
+ assert.deepEqual((await generateScene({},{request:async()=>input})).scene,input);
+});
