@@ -108,3 +108,17 @@ test('custom grids reserve the entire height of spanning items',()=>{
  assert.equal(planScenePlacement(grid).row,3);
  assert.equal(planScenePlacement(grid).span,8);
 });
+
+test('procedural geometry has a responsive appendix when no semantic slot exists',()=>{
+ const utilityOnly={sections:[layout.sections[2]]};
+ const base=renderAiComposition(utilityOnly,content);
+ for(const interactive of [false,true]){
+  const result=renderEnrichment(base,utilityOnly,{spatial:{...scene,source:'procedural'}},{interactive});
+  assert.deepEqual(result.warnings,[]);
+  assert.equal((result.html.match(/class="ai-spatial-appendix"/g)||[]).length,1);
+  assert.match(result.html,interactive?/data-uds-player/:/ai-scene-fallback/);
+  assert.match(result.css,/max-width:640px/);
+  assert.ok(result.html.includes(base.html.replace('</main>','')));
+  if(!interactive)assert.doesNotMatch(result.html,/<script/);
+ }
+});
