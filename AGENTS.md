@@ -1,0 +1,3 @@
+# Unique Design Studio — agent instructions
+
+Read `AI_MASTER_ROADMAP.md` and `.agents/skills/ai-first-development/SKILL.md` before development. On «Продолжай», «Дальше», «Действуй», continue authorized work autonomously in functional batches. Inspect current branch, open PRs and CI; preserve unrelated changes. Prefer original AI-generated designs over templates. Never bypass permissions, branch protection, required reviews or checks. Do not claim execution without evidence. Follow the skill's quality gates and handover protocol. Ask for user involvement only when genuinely required; otherwise choose independent work.

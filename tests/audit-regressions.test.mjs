@@ -66,3 +66,24 @@ test('компактная кнопка в навигации сохраняет
   const { NAV_CSS } = await import('../src/engine/css.js');
   assert.match(NAV_CSS.compact, /\.nav--compact \.nav__cta\{min-height:44px/);
 });
+
+test('form audit rejects blank aria-label and accepts a text reference', async () => {
+  const { generate } = await import('../src/engine/index.js');
+  const { auditSite } = await import('../src/engine/audit.js');
+  const g = generate({ brand: 'Test', niche: 'фотограф' });
+  const check = fragment => auditSite(g.html.replace('</body>', fragment + '</body>'), g.concept, g.project).checks.find(c => c.id === 'form-labels').level;
+  assert.equal(check('<input aria-label="   ">'), 'error');
+  assert.equal(check('<span id="test-accessible-label"><strong>Email</strong></span><input aria-labelledby="test-accessible-label">'), check(''));
+  assert.equal(check('<input aria-labelledby="missing-label">'), 'error');
+});
+
+test('HTML weight audit measures UTF-8 bytes rather than character count', async () => {
+  const { generate } = await import('../src/engine/index.js');
+  const { auditSite } = await import('../src/engine/audit.js');
+  const g = generate({ brand: 'Test', niche: 'фотограф' });
+  const html = g.html + '<!--' + 'я'.repeat(160000) + '-->';
+  const check = auditSite(html, g.concept, g.project).checks.find(c => c.id === 'weight');
+  const kb = Math.round(new TextEncoder().encode(html).length / 102.4) / 10;
+  assert.equal(check.level, 'warn');
+  assert.ok(check.message.includes(String(kb) + ' КБ'));
+});

@@ -1,10 +1,27 @@
+import {scenePlayerMarkup} from './scene-player.js';
 import {renderSceneFallback} from './ai-scene-preview.js';
 import {renderDecorativeSvg} from './ai-svg.js';
 import {validateMotionPlan} from './ai-motion.js';
-export function renderEnrichment(rendered,composition,assets={}){
+import {planScenePlacement} from './ai-scene-placement.js';
+
+// The composition renderer emits flat sections with escaped content and exact IDs.
+// Insert only inside that known section opening; never substitute provider HTML.
+function insertSceneSection(html,placement,markup){
+ const id=' id="ai-'+placement.sectionId+'"';
+ const at=html.indexOf(id);
+ if(at<0||html.indexOf(id,at+id.length)!==-1)return null;
+ const start=html.lastIndexOf('<section ',at),openEnd=html.indexOf('>',at);
+ if(start<0||openEnd<0||html.indexOf('>',start)!==openEnd||!html.slice(start,openEnd).includes('class="ai-section"'))return null;
+ const end=html.indexOf('</section>',openEnd);
+ if(end<0||html.slice(openEnd+1,end).includes('<section '))return null;
+ const style='--scene-col:'+placement.column+';--scene-span:'+placement.span+';--scene-row:'+placement.row+';--scene-mobile:'+placement.mobileOrder;
+ const wrapped='<div class="ai-spatial" data-ai-spatial-section="'+placement.sectionId+'" style="'+style+'">'+markup+'</div>';
+ return html.slice(0,end)+wrapped+html.slice(end);
+}
+export function renderEnrichment(rendered,composition,assets={},{interactive=false}={}){
  let html=rendered.html,css=rendered.css;
  const warnings=[];
- if(assets.graphic?.source==='ai'){
+ if(['ai','procedural'].includes(assets.graphic?.source)){
   try{
    const svg=renderDecorativeSvg(assets.graphic.scene);
    html=html.replace('</main>','<div class="ai-decoration" aria-hidden="true">'+svg+'</div></main>');
@@ -17,16 +34,33 @@ export function renderEnrichment(rendered,composition,assets={}){
   if(!plan.valid)warnings.push('Invalid motion plan');
   else css+='@media(prefers-reduced-motion:no-preference){'+plan.effects.map((e,i)=>{
    const name='ai-motion-'+i;
-   const selector='#ai-'+e.sectionId+(e.trigger==='hover'?':hover':'');
+   const index=e.elementIndex;
+   if(index!==undefined&&!composition.sections.find(s=>s.id===e.sectionId)?.elements?.[index])return '';
+   const target=index===undefined?'':' > .ai-element:nth-child('+(index+1)+')';
+   const selector='#ai-'+e.sectionId+target+(e.trigger==='hover'?':hover':'');
    if(!/^[a-z0-9-]{1,40}$/.test(e.sectionId))return '';
    return '@keyframes '+name+'{from{opacity:'+e.opacity+';transform:translateY('+e.translateY+'px) scale('+e.scale+')}to{opacity:1;transform:none}}'+selector+'{animation:'+name+' '+e.duration+'ms ease-out '+e.delay+'ms}';
   }).join('')+'}';
  }
- if(assets.spatial?.source==='ai'){
+ if(['ai','procedural','project','assembly'].includes(assets.spatial?.source)){
   try{
-   const svg=renderSceneFallback(assets.spatial.scene);
-   html=html.replace('</main>','<div class="ai-scene-fallback" aria-hidden="true">'+svg+'</div></main>');
-   css+='.ai-scene-fallback{max-width:640px;margin:24px auto}.ai-scene-fallback svg{display:block;width:100%;height:auto}';
+   const placement=planScenePlacement(composition,assets.spatial.placement?.sectionId);
+   if(placement.status==='no-fit'){
+    warnings.push('No suitable section for spatial scene');
+   }else{
+    const markup=interactive?scenePlayerMarkup(assets.spatial.scene):
+     '<div class="ai-scene-fallback" aria-hidden="true">'+renderSceneFallback(assets.spatial.scene,{thumbnail:true})+'</div>';
+    if(placement.status==='section'){
+     const placed=insertSceneSection(html,placement,markup);
+     if(placed===null)throw new Error('Spatial target missing');
+     html=placed;
+     css+='.ai-spatial{min-width:0;width:100%;grid-column:var(--scene-col)/span var(--scene-span);grid-row:var(--scene-row);align-self:center;overflow-wrap:anywhere}.ai-spatial [data-uds-player]{max-width:100%}@media(max-width:700px){.ai-spatial{grid-column:1/-1;grid-row:auto;order:var(--scene-mobile)}}';
+    }else{
+     // Unstructured/standalone callers keep the existing appendix behavior.
+     html=html.replace('</main>',()=>markup+'</main>');
+    }
+    if(!interactive)css+='.ai-scene-fallback{max-width:640px;margin:24px auto}.ai-scene-fallback svg{display:block;width:100%;height:auto}';
+   }
   }catch{warnings.push('Invalid spatial scene');}
  }
  return {html,css,warnings};

@@ -113,11 +113,23 @@ export function choosePhotoComposition(project = {}, options = {}) {
   if (Object.hasOwn(PHOTO_COMPOSITIONS, requested) && count >= 3) return requested;
   if (count < 3) return 'grid';
   const seed = options && typeof options === 'object' ? options.seed ?? project.id : project.id;
-  const layouts = count <= 5
+  let layouts = count <= 5
     ? ['fan', 'overlap', 'stagger', 'feature']
     : count <= 8
       ? ['overlap', 'stagger', 'masonry', 'filmstrip', 'feature']
       : ['masonry', 'filmstrip', 'stagger', 'grid'];
+  // Overlapping frames can obscure captions; use readable, non-overlapping layouts
+  // when the gallery contains substantial explanatory text.
+  const captions = project.gallery.filter(photo => typeof photo?.caption === 'string' && photo.caption.trim().length > 60).length;
+  if (captions >= Math.ceil(count / 2)) {
+    layouts = layouts.filter(id => !['fan', 'overlap', 'filmstrip'].includes(id));
+    if (!layouts.includes('grid')) layouts.push('grid');
+  }
+  const measured = project.gallery.filter(photo => photo?.src && Number.isFinite(photo.width) && Number.isFinite(photo.height) && photo.width > 0 && photo.height > 0);
+  if (measured.length >= Math.ceil(count / 2) && measured.filter(photo => photo.width / photo.height >= 1.5).length >= Math.ceil(count / 2)) {
+    layouts = layouts.filter(id => !['fan', 'overlap', 'stagger', 'filmstrip'].includes(id));
+    if (!layouts.includes('masonry')) layouts.push('masonry');
+  }
   return pick(stream(seed, 'photo-composition'), layouts);
 }
 
@@ -219,6 +231,7 @@ export function revealCss(id) {
   if (!from) return '';
   return `html.js-reveal [data-reveal]{${from};transition:opacity var(--uds-reveal-duration,var(--ds-duration-slow)) var(--ds-ease),transform var(--uds-reveal-duration,var(--ds-duration-slow)) var(--ds-ease),filter var(--uds-reveal-duration,var(--ds-duration-slow)) var(--ds-ease),clip-path var(--uds-reveal-duration,var(--ds-duration-slow)) var(--ds-ease);transition-delay:var(--uds-reveal-delay,0ms)}`
     + 'html.js-reveal [data-reveal].is-in{opacity:1;transform:none;filter:none;clip-path:inset(0 0 0 0)}'
+    + 'html.js-reveal [data-reveal]:focus-within{opacity:1;transform:none;filter:none;clip-path:none;transition:none}'
     + 'html.js-reveal li[data-reveal]:nth-child(2){--uds-reveal-delay:70ms}html.js-reveal li[data-reveal]:nth-child(3){--uds-reveal-delay:140ms}html.js-reveal li[data-reveal]:nth-child(n+4){--uds-reveal-delay:200ms}'
     + '@media(prefers-reduced-motion:reduce){html.js-reveal [data-reveal]{opacity:1;transform:none;filter:none;clip-path:none;transition:none}}';
 }

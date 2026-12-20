@@ -45,7 +45,11 @@ export function layoutQA(opts = {}) {
   const parse = c => { const m = String(c).match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
   const lum = ({ r, g, b }) => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const blend = (top, bottom) => ({ r: top.r * top.a + bottom.r * (1 - top.a), g: top.g * top.a + bottom.g * (1 - top.a), b: top.b * top.a + bottom.b * (1 - top.a), a: 1 });
+  const blend = (top, bottom) => {
+    const a = top.a + bottom.a * (1 - top.a);
+    const channel = key => a ? (top[key] * top.a + bottom[key] * bottom.a * (1 - top.a)) / a : 0;
+    return { r: channel('r'), g: channel('g'), b: channel('b'), a };
+  };
   function background(el) {
     // Сплошной фон под текстом. Сначала смотрим, что фактически лежит под текстом (не только предки):
     // фото, рисунок или градиент под ним — контраст оценить нельзя («неизвестно»).
@@ -69,7 +73,7 @@ export function layoutQA(opts = {}) {
       if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
       if (n.classList?.contains('has-photo-bg') || n.querySelector?.(':scope > .hero__bg, :scope > .hero__photo-bg')) return null;
       const c = parse(cs.backgroundColor);
-      if (c && c.a > 0) { color = color ? blend(color, c) : c; if (color.a >= 0.99 || c.a >= 0.99) return { ...color, a: 1 }; }
+      if (c && c.a > 0) { color = color ? blend(color, c) : c; if (color.a >= 1) return { ...color, a: 1 }; }
     }
     return color ? blend(color, { r: 255, g: 255, b: 255, a: 1 }) : { r: 255, g: 255, b: 255, a: 1 };
   }
