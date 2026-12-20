@@ -18,7 +18,7 @@ const suites = quick
       'tests/e2e/repo-editor.mjs', 'tests/e2e/studio-workflow.mjs', 'tests/e2e/prompt-manager.mjs',
       'tests/e2e/commerce-interactions.mjs', 'tests/e2e/project-history.mjs', 'tests/e2e/project-storage.mjs',
       'tests/e2e/ai-usage.mjs', 'tests/e2e/image-generation.mjs',
-      'tests/e2e/generator-sections-quiz.mjs', 'tests/e2e/pwa-offline.mjs', 'tests/e2e/compound-scene.mjs', 'tests/e2e/offline-scene.mjs',
+      'tests/e2e/generator-sections-quiz.mjs', 'tests/e2e/pwa-offline.mjs', 'tests/e2e/compound-scene.mjs', 'tests/e2e/scene-framing.mjs', 'tests/e2e/offline-scene.mjs',
     ];
 
 // Keep suites isolated in child processes. Bound concurrency to avoid Chromium

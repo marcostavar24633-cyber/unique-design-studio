@@ -1,4 +1,5 @@
 import {deformVertices} from './scene-deformation.js';
+import {sceneFramingPlanes} from './ai-scene-framing.js';
 import {validateScene} from './ai-scene.js';
 import {renderSceneFallback} from './ai-scene-preview.js';
 import {mountSceneEnvironment} from './ai-scene-environment.js';
@@ -37,7 +38,7 @@ export function sceneMotionOffset(motion,elapsedMs){
  return Math.sin(active*Math.PI*2/(motion.period*1000))*motion.amplitude;
 }
 
-function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postprocess,turn,motionOffset){
+function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postprocess,turn,motionOffset,framingPlanes){
  const root=document.querySelector('[data-uds-player]');
  const box=root.querySelector('div'),toggle=root.querySelector('button'),status=root.querySelector('span');
  const fallback=box.querySelector('svg');
@@ -127,6 +128,33 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     mesh.scale.setScalar(o.scale);
     group.add(mesh);
    }
+   group.updateMatrixWorld(true);
+   const inverseView=camera.quaternion.clone().invert();
+   const point=camera.position.clone();
+   const framingPoints=meshes.flatMap((mesh,index)=>{
+    const o=data.objects[index];
+    mesh.geometry.computeBoundingBox();
+    const {min,max}=mesh.geometry.boundingBox;
+    const points=[];
+    for(const x of [min.x,max.x])for(const y of [min.y,max.y])for(const z of [min.z,max.z]){
+     const motion=o.motion;
+     // Changing one Euler angle by a bounds the vertex displacement by
+     // the chord of a rotation through a, even with other authored angles.
+     const padding=!motion?0:motion.type==='float'?motion.amplitude:
+      2*Math.hypot(x,y,z)*o.scale*Math.sin(motion.amplitude/2);
+     points.push([...point.set(x,y,z).applyMatrix4(mesh.matrixWorld).applyQuaternion(inverseView).toArray(),padding]);
+    }
+    return points;
+   });
+   const authoredDistance=Math.hypot(...data.camera);
+   let authoredView=true;
+   function frameAuthoredView(){
+    const {distance,farthest}=framingPlanes(framingPoints,camera);
+    const fitted=Math.max(authoredDistance,distance);
+    camera.position.set(...data.camera).multiplyScalar(fitted/authoredDistance);
+    camera.far=Math.max(100,fitted+farthest+1);
+    camera.lookAt(0,0,0);
+   }
    shadowsFor(T,renderer,lights,meshes,compact?'economy':'balanced');
    if(effects)pipeline=postprocess({...effects,renderer,scene,camera,Vector2:T.Vector2,bloomStrength:bloom});
    const canvas=renderer.domElement;
@@ -144,6 +172,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     if(ticket!==revision)return;
     const w=Math.max(1,box.clientWidth),h=Math.max(1,box.clientHeight);
     camera.aspect=w/h;
+    if(authoredView)frameAuthoredView();
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,compact||w<650?1:1.5,(compact?1000:1600)/Math.max(w,h)));
     renderer.setSize(w,h,false);
@@ -191,6 +220,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    const cameraTarget=camera.position.clone().set(0,0,0);
    function cancelCamera(){if(cameraFrame!==null)cancelAnimationFrame(cameraFrame);cameraFrame=null;}
    fit.onclick=()=>{
+    authoredView=false;
     stopObjects();
     setZoom(1);
     cancelCamera();
@@ -244,7 +274,9 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    function resetView(){
     pause();
     group.rotation.set(0,0,0);
-    camera.far=100;camera.updateProjectionMatrix();camera.position.set(...data.camera);cameraTarget.set(0,0,0);camera.lookAt(cameraTarget);
+    authoredView=true;
+    cameraTarget.set(0,0,0);
+    frameAuthoredView();
     setZoom(1);
    }
    spin.onclick=()=>{
@@ -395,7 +427,7 @@ export function scenePlayerMarkup(input){
  const data=JSON.stringify(scene).replaceAll('<','\\u003c');
  const geometry='(()=>{const surfacePoint='+surfacePoint.toString()+';const deformVertices='+deformVertices.toString()+';const baseSceneGeometry='+baseSceneGeometry.toString()+';return '+sceneGeometry.toString()+'})()';
  const light=JSON.stringify(sceneLightingProfile(scene.look?.lighting));
- const args=[data,geometry,mountSceneEnvironment.toString(),light,configureSceneShadows.toString(),mountScenePostprocessing.toString(),sceneTurn.toString(),sceneMotionOffset.toString()];
+ const args=[data,geometry,mountSceneEnvironment.toString(),light,configureSceneShadows.toString(),mountScenePostprocessing.toString(),sceneTurn.toString(),sceneMotionOffset.toString(),sceneFramingPlanes.toString()];
  const code='('+scenePlayer.toString()+')('+args.join(',')+');';
  return '<section data-uds-player aria-label="Объёмная композиция" style="max-width:960px;margin:1.5rem auto;text-align:center">'+
   '<div style="width:100%;aspect-ratio:3/2">'+renderSceneFallback(scene,{thumbnail:true}).replace('<svg ','<svg style="width:100%;height:100%;display:block" ')+'</div>'+
