@@ -3,6 +3,14 @@ import assert from 'node:assert/strict';
 import {generateAiDesign} from '../src/engine/ai-design-pipeline.js';
 import {validateAiComposition} from '../src/engine/ai-composition.js';
 
+function assertPreserved(result,expected){
+ const actual=structuredClone(result.composition);
+ const spatial=actual.sections[0].elements[0].style.spatial;
+ assert.equal(spatial.type,'extrusion');
+ assert.equal(spatial.lightAngle,expected.lighting.angle);
+ delete actual.sections[0].elements[0].style.spatial;
+ assert.deepEqual(actual,expected);
+}
 const brief={content:{title:'Private title',detail:'Description'},requiredKeys:['title','detail']};
 const direction={concept:'Prism',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']};
 const ux={sections:brief.requiredKeys.map(id=>({id,purpose:id,journey:'Discover',mobilePriority:id,contentKeys:[id]}))};
@@ -28,7 +36,7 @@ for(const [name,change] of Object.entries({role:{role:'invented'},key:{contentKe
     const bad={...detail,elements:[{...detail.elements[0],...change}]};
     const result=await run([bad],{lighting:{angle:300},sections:[detail]});
     assert.equal(result.source,'ai');
-    assert.deepEqual(result.composition,validateAiComposition({lighting:{angle:42},sections:[intro,detail]}).composition);
+    assertPreserved(result,validateAiComposition({lighting:{angle:42},sections:[intro,detail]}).composition);
   });
 }
 for(const [name,sections] of Object.entries({overwrite:[intro,detail],wrong:[intro],missing:[],invalid:[{...detail,elements:[]}]})){
@@ -49,7 +57,7 @@ test('restores a complete UX permutation locally before review without mutating 
  assert.deepEqual(calls,['creative','ux','ui']);
  assert.equal(result.attempts,1);
  assert.ok(result.warnings.includes('section order restored'));
- assert.deepEqual(result.composition,validateAiComposition({...reversed,sections:[intro,detail]}).composition);
+ assertPreserved(result,validateAiComposition({...reversed,sections:[intro,detail]}).composition);
  assert.deepEqual(reversed.sections,[detail,intro]);
  assert.equal(result.review.score,100);
 });
