@@ -64,3 +64,14 @@ test('layout words override the three comparison layouts',()=>{
  assert.equal(generate('3 куба по кругу',{variant:2}).layout,'orbit');
  assert.equal(generate('4 шара сетка').layout,'grid');
 });
+
+test('the brief assigns distinct physical finishes to each procedural shape',()=>{
+ const {scene}=generate('frosted glass sphere, polished metal cone, brushed metal cylinder, glossy cube, acrylic ring');
+ const byForm=Object.fromEntries(scene.objects.map(object=>[object.geometry,object]));
+ assert.ok(byForm.sphere.physical.transmission>.8);
+ assert.ok(byForm.sphere.roughness>.5);
+ assert.ok(byForm.cone.roughness<byForm.cylinder.roughness);
+ assert.equal(byForm.cone.metalness,1);
+ assert.equal(byForm.box.physical.clearcoat,1);
+ assert.equal(byForm.torus.physical.ior,1.49);
+});
