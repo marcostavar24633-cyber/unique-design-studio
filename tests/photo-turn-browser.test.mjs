@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
 import {photoStageMarkup} from '../src/engine/photo-stage.js';
 
 test('photo cube retains rapid key turns and announces the front face',{skip:!process.env.UDS_BROWSER_MOTION_TEST},async()=>{
+ const {chromium}=await import('playwright');
  const browser=await chromium.launch();
  try{
   const page=await browser.newPage({viewport:{width:375,height:812}});
