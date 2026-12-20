@@ -51,3 +51,20 @@ test('object motion survives validation with bounded independent parameters',()=
   assert.equal(validateScene({...input,objects:[{...base,motion:{...motion,...invalid}}]}).valid,false);
  }
 });
+
+import {sceneMotionOffset,scenePlayerMarkup} from '../src/engine/scene-player.js';
+test('delayed parts stay at rest until activation and share the exported clock',()=>{
+ const motion={type:'float',axis:'y',period:4,amplitude:.25,delay:1};
+ const object={geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#ffffff',roughness:.5,metalness:0,motion};
+ const input={background:'#ffffff',camera:[0,0,5],objects:[object]};
+ assert.deepEqual(validateScene(input).scene.objects[0].motion,motion);
+ assert.ok(scenePlayerMarkup(input).includes(sceneMotionOffset.toString()));
+ assert.equal(sceneMotionOffset(motion,500),0);
+ assert.equal(sceneMotionOffset(motion,1000),0);
+ assert.equal(sceneMotionOffset(motion,2000),.25);
+ assert.equal(sceneMotionOffset(motion,4000),-.25);
+ assert.equal(sceneMotionOffset({...motion,delay:undefined},1000),.25);
+ for(const delay of [-1,3.01,null,'1',Infinity]){
+  assert.equal(validateScene({...input,objects:[{...object,motion:{...motion,delay}}]}).valid,false);
+ }
+});

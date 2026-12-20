@@ -32,7 +32,12 @@ export function sceneTurn(rotation,render,compact,done,clock=window){
 }
 
 // Export only this fixed player and validated scene data. No provider code is executed.
-function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postprocess,turn){
+export function sceneMotionOffset(motion,elapsedMs){
+ const active=Math.max(0,elapsedMs-(motion.delay??0)*1000);
+ return Math.sin(active*Math.PI*2/(motion.period*1000))*motion.amplitude;
+}
+
+function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postprocess,turn,motionOffset){
  const root=document.querySelector('[data-uds-player]');
  const box=root.querySelector('div'),toggle=root.querySelector('button'),status=root.querySelector('span');
  const fallback=box.querySelector('svg');
@@ -272,7 +277,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
      motionLast=now;
      for(const {o,mesh} of animated){
       const m=o.motion,i=['x','y','z'].indexOf(m.axis);
-      const offset=Math.sin((now-motionStart)*Math.PI*2/(m.period*1000))*m.amplitude;
+      const offset=motionOffset(m,now-motionStart);
       if(m.type==='float')mesh.position[m.axis]=o.position[i]+offset;
       else mesh.rotation[m.axis]=o.rotation[i]+offset;
      }
@@ -390,7 +395,7 @@ export function scenePlayerMarkup(input){
  const data=JSON.stringify(scene).replaceAll('<','\\u003c');
  const geometry='(()=>{const surfacePoint='+surfacePoint.toString()+';const deformVertices='+deformVertices.toString()+';const baseSceneGeometry='+baseSceneGeometry.toString()+';return '+sceneGeometry.toString()+'})()';
  const light=JSON.stringify(sceneLightingProfile(scene.look?.lighting));
- const args=[data,geometry,mountSceneEnvironment.toString(),light,configureSceneShadows.toString(),mountScenePostprocessing.toString(),sceneTurn.toString()];
+ const args=[data,geometry,mountSceneEnvironment.toString(),light,configureSceneShadows.toString(),mountScenePostprocessing.toString(),sceneTurn.toString(),sceneMotionOffset.toString()];
  const code='('+scenePlayer.toString()+')('+args.join(',')+');';
  return '<section data-uds-player aria-label="Объёмная композиция" style="max-width:960px;margin:1.5rem auto;text-align:center">'+
   '<div style="width:100%;aspect-ratio:3/2">'+renderSceneFallback(scene,{thumbnail:true}).replace('<svg ','<svg style="width:100%;height:100%;display:block" ')+'</div>'+
