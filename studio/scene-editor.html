@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D-редактор · Unique Design Studio</title>
+<link rel="stylesheet" href="scene-editor.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header class="topbar"><a href="index.html">← Студия</a><strong>UNIQUE / 3D SCENE EDITOR</strong><span id="save-status" role="status">Загрузка…</span></header>
+<div class="scene-notice" id="scene-boot-notice" role="status" data-state="loading">
+ <span id="scene-boot-message">Загружаем редактор сцены…</span>
+ <a id="scene-retry" href="scene-editor.html" hidden>Повторить загрузку</a>
+</div>
+<noscript><p class="scene-notice">Для работы редактора нужно включить JavaScript. Сохранённые проекты не удаляются.</p></noscript>
+<p class="scene-notice" id="scene-update" role="status" hidden>Доступна новая версия. Сохраните сцену, закройте все окна студии и откройте её снова.</p>
+<main class="workspace" id="scene-workspace" inert>
+ <section class="viewport"><div class="viewport-head"><span id="scene-title">СЦЕНА</span><a id="example-link" href="scene-editor.html#orbit" target="_blank" rel="noopener">Пример «Орбита» ↗</a><span id="object-count">1 объект</span></div><div id="scene-canvas" class="scene-canvas"></div><p class="hint">Перетаскивайте объект мышью или пальцем. Колесо / жест двумя пальцами — масштаб камеры.</p></section>
+ <aside class="inspector">
+  <section class="brief-panel">
+   <h2>Сцена по описанию</h2>
+   <form id="scene-form">
+    <label for="scene-brief">Формы, цвета и материалы</label>
+    <textarea id="scene-brief" rows="3" maxlength="500" required aria-describedby="brief-help">Синий глянцевый узел, 5 золотых сфер на светлом фоне</textarea>
+    <p id="brief-help">Пример: «Синяя капля, 2 золотых веретена». Перечислите группы через запятую. Укажите количество цифрой. Можно указать HEX-цвет и расположение — «сетка», «орбита» или «спираль».</p>
+    <button class="primary" type="submit">Создать 3 эскиза</button>
+   </form>
+   <div id="scene-variants"></div>
+   <p id="brief-result" role="status">Локальный генератор работает без сети.</p>
+   <button id="apply-scene" type="button" hidden>Применить к проекту</button>
+  </section>
+  <section><h1>Проект сцены</h1><label>Освещение сцены<select id="lighting-profile"><option value="studio">Студийное</option><option value="warm">Тёплое</option><option value="cinematic">Кинематографическое</option></select></label><label>Экспозиция <output id="exposure-value" for="exposure">1.00</output><input id="exposure" type="range" min="0.25" max="3" step="0.05" value="1"></label><label>Свечение Bloom <output id="bloom-value" for="bloom">0.00</output><input id="bloom" type="range" min="0" max="1" step="0.05" value="0"></label><label>Качество предпросмотра<select id="render-quality"><option value="economy">Экономичное</option><option value="balanced" selected>Сбалансированное</option><option value="cinematic">Кинематографическое</option></select></label><div class="actions"><button id="save">Сохранить</button><button id="undo">↶</button><button id="redo">↷</button></div><div class="actions"><button id="export">Экспорт JSON</button><button id="import">Импорт JSON</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<details>
+<summary>Окружение HDR</summary>
+<p class="hint">Панорама Radiance RGBE RLE, 2:1, от 64 × 32 до 2048 × 1024 и 12 МиБ. Используется только для предпросмотра в этом браузере. В JSON не сохраняется.</p>
+<input id="hdr-file" type="file" accept=".hdr" hidden>
+<div class="actions"><button id="hdr-load" type="button" disabled>Открыть HDR</button><button id="hdr-reset" type="button" disabled>Сбросить</button></div>
+<p class="hint" id="hdr-status" role="status">Загрузка WebGL…</p>
+</details>
+<button type="button" id="export-scene-html">Скачать сцену HTML</button>
+<button type="button" id="export-scene-offline">Скачать HTML с 3D без сети</button>
+<p class="hint">Автономный файл включает Three.js. В обычном HTML остаётся SVG. По кнопке «Открыть в 3D» подключается Three.js с jsDelivr. Файл HDR не включается.</p>
+<label>Импорт SVG<select id="vector-mode"><option value="proxy">Примитивы</option><option value="extrude">Экструзия контуров</option></select></label>
+<div id="depth-field" hidden><label>Глубина относительно размера<input id="vector-depth" type="number" min="0.01" max="1" step="0.01" value="0.15"></label></div>
+<div id="edit-bevel" hidden><label id="edit-depth">Глубина выбранного контура<input id="profile-depth" type="number" min="0.01" max="1" step="0.01"></label>
+<label>Радиус скругления (0 — выключено)<input id="bevel-radius" type="number" min="0" step="any"></label>
+<small id="bevel-limit"></small>
+<label>Сегменты скругления<input id="bevel-segments" type="number" min="1" max="8" step="1"></label></div>
+<button id="add-vector" type="button" aria-describedby="vector-help">Добавить SVG → 3D</button>
+<input id="vector-file" type="file" accept=".json,application/json" hidden>
+<p id="vector-help">Выберите JSON из SVG Engine с полями width, height и shapes. Для экструзии нужны замкнутые фигуры с заливкой без масок. Можно добавить до четырёх отверстий внутри одного пути. Используется первый цвет градиента. Обводки не переносятся. До 24 объектов на сцену.</p>
+<label>Сохранённые проекты<select id="projects"><option value="">Выберите проект</option></select></label><div class="actions"><button id="load">Загрузить</button><button id="remove">Удалить</button></div></section>
+  <section><h2>Объекты</h2><div class="actions"><button id="add-object">＋ Добавить</button><button id="remove-object">Удалить выбранный</button></div><label>Выбранный объект<select id="object"></select></label><label>Название детали<input id="part-name" maxlength="64" placeholder="Например, обивка" aria-describedby="part-help"></label><small id="part-help">Объекты с одинаковым названием выбираются вместе в интерактивном HTML. Оставьте поле пустым для фона.</small><label>Форма<select id="geometry"><option value="box">Куб</option><option value="sphere">Сфера</option><option value="torus">Тор</option><option value="cone">Конус</option><option value="cylinder">Цилиндр</option><option value="octahedron">Октаэдр</option><option value="extrusion" disabled>Контур SVG</option><option value="droplet">Капля</option><option value="spindle">Веретено</option><option value="blob">Органическая форма</option><option value="knot">Объёмный узел</option></select></label><label id="relief-control" hidden>Рельеф <output id="relief-value" for="relief"></output><input id="relief" type="range" min="0" max="1" step="0.05"></label>
+  <details><summary>Деформации формы</summary><div id="deformation-list"></div><label>Новый эффект<select id="deformation-type"><option value="twist">Скручивание</option><option value="bend">Изгиб</option><option value="taper">Сужение</option><option value="wave">Волна</option></select></label><div class="actions"><button type="button" id="deformation-add">Добавить эффект</button><button type="button" id="deformation-clear">Сбросить</button></div></details>
+  <label>Цвет<input id="color" type="color"></label>
+  <div class="vector"><label>X<input id="px" type="number" step=".1"></label><label>Y<input id="py" type="number" step=".1"></label><label>Z<input id="pz" type="number" step=".1"></label></div>
+  <div class="vector"><label>Вращение X<input id="rx" type="number" step=".05"></label><label>Y<input id="ry" type="number" step=".05"></label><label>Z<input id="rz" type="number" step=".05"></label></div>
+  <label>Масштаб<input id="scale" type="range" min=".1" max="5" step=".1"><output id="scale-value"></output></label>
+  <label>Материал <select id="materialPreset"><option value="">Вручную</option><option value="matte">Матовый</option><option value="ceramic">Керамика</option><option value="chrome">Хром</option><option value="brushedMetal">Шлифованный металл</option><option value="plastic">Пластик</option></select></label><label>Физическое покрытие<select id="physicalPreset"><option value="">Стандартное</option><option value="glass">Прозрачное стекло</option><option value="frosted">Матовое стекло</option><option value="lacquer">Лак</option><option value="custom" disabled>Настраиваемое</option></select></label><label>Шероховатость<input id="roughness" type="range" min="0" max="1" step=".05"></label><label>Металличность<input id="metalness" type="range" min="0" max="1" step=".05"></label></section>
+  <section><h2>Трансформация</h2><div class="actions"><button data-mode="translate">Переместить</button><button data-mode="rotate">Вращать</button><button data-mode="scale">Масштаб</button></div><div class="actions"><button data-axis="x">X</button><button data-axis="y">Y</button><button data-axis="z">Z</button></div><label>Шаг<input id="delta" type="range" min="-.5" max=".5" step=".01" value=".1"></label><button id="apply-transform" class="primary">Применить к оси</button></section>
+ </aside>
+</main>
+<script type="module">
+// Keep the loading and recovery interface independent of the editor module.
+const notice=document.getElementById('scene-boot-notice');
+const message=document.getElementById('scene-boot-message');
+const retry=document.getElementById('scene-retry');
+const status=document.getElementById('save-status');
+const retryURL=new URL(location.href);
+retryURL.searchParams.set('retry',Date.now().toString(36));
+retry.href=retryURL.href;
+const slow=setTimeout(()=>{
+ message.textContent='Редактор загружается дольше обычного. Если связь восстановилась, повторите загрузку.';
+ retry.hidden=false;
+},12000);
+try{
+ await import('./scene-editor.js');
+ document.getElementById('scene-workspace').inert=false;
+ notice.dataset.state='ready';notice.hidden=true;
+ if(status.textContent==='Загрузка…')status.textContent='Готово';
+}catch{
+ notice.dataset.state='error';
+ message.textContent='Не удалось загрузить редактор. Проверьте подключение. Если студия установлена, закройте все её окна и откройте снова. Сохранённые локальные проекты не удалены.';
+ retry.hidden=false;status.textContent='Ошибка загрузки';
+}finally{clearTimeout(slow);}
+// Do not force activation or clear project storage: the current scene may be unsaved.
+if('serviceWorker' in navigator&&navigator.serviceWorker.controller){
+ try{
+  const registration=await navigator.serviceWorker.getRegistration();
+  if(registration){
+   const check=()=>{document.getElementById('scene-update').hidden=!registration.waiting;};
+   const watch=()=>{registration.installing?.addEventListener('statechange',check);};
+   registration.addEventListener('updatefound',watch);
+   watch();check();
+   registration.update().catch(()=>{});
+  }
+ }catch{/* Offline or registration unavailable. */}
+}
+</script>
+</body></html>

@@ -22,3 +22,15 @@ test('reject overlap, duplicate mobile order and poor contrast',()=>{
   assert.equal(JSON.stringify(input),before);
  }
 });
+
+test('editor can swap occupied mobile positions atomically without moving desktop cells',()=>{
+ const input=fixture(),before=structuredClone(input);
+ const op={type:'element-placement',sectionId:'intro',elementIndex:1,mobileOrder:1,swapMobile:true};
+ const result=editAiComposition(input,op);
+ assert.equal(result.valid,true);
+ assert.deepEqual(result.composition.sections[0].elements.map(e=>[e.column,e.mobileOrder]),[[1,2],[7,1]]);
+ assert.deepEqual(result.composition.sections[1].elements.map(e=>e.mobileOrder),[1,2]);
+ assert.equal(editAiComposition(input,{...op,column:1}).valid,false);
+ assert.equal(editAiComposition(input,{...op,swapMobile:false}).valid,false);
+ assert.deepEqual(input,before);
+});

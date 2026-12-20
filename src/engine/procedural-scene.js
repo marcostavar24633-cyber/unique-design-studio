@@ -1,0 +1,106 @@
+import {surfaceNames} from './scene-surface.js';
+import {hash,rng} from './util.js';
+import {validateScene} from './ai-scene.js';
+import {graphicsDirection} from './ai-graphics-director.js';
+import {sceneMaterialPreset} from './ai-scene-materials.js';
+
+const forms=[
+ [/узел|узл|knot/,'knot'],[/кольц|колец|торус|torus|ring/,'torus'],
+ [/сфер|шар|sphere|ball/,'sphere'],[/куб|box|cube/,'box'],
+ [/кристалл|октаэдр|crystal|octahedron/,'octahedron'],
+ [/цилиндр|cylinder/,'cylinder'],[/конус|cone/,'cone']
+];
+const explicitForms=[
+ [/(?:^|\s)(?:(?:капл[яиюе]|капель)(?![а-яё])|droplets?\b|teardrops?\b)/,'droplet'],
+ [/верет[её]н(?:о|а|у|ом|е|ами|ах)?(?![а-яё])|\bspindles?\b/,'spindle'],
+ [/органическ[а-яё]* форм|блоб|\bblobs?\b|organic shape/,'blob']
+];
+const paints=[
+ [/золот|gold/,'#e3a650'],[/серебр|хром|silver|chrome/,'#b9c9df'],
+ [/красн|red\b/,'#db3541'],[/син(ий|ие|яя|его|их|юю|ем|ей)|blue/,'#2143d8'],
+ [/бирюз|teal/,'#13b6a8'],[/зел[её]н|green/,'#139363'],[/фиолет|purple/,'#854bea'],
+ [/оранж|orange/,'#fb691e'],[/розов|pink/,'#f089af'],[/бел(ый|ая|ые|ых|ом)|white/,'#f3f1ea'],
+ [/ч[её]рн|black/,'#20222b']
+];
+const paint=text=>text.match(/#[a-f0-9]{6}(?![a-f0-9])/)?.[0]??paints.find(([pattern])=>pattern.test(text))?.[1];
+function surface(text,fallback){
+ const color=paint(text)??fallback;
+ if(/стекл|glass/.test(text))return {color,roughness:.12,metalness:0,physical:{transmission:.83,ior:1.5,thickness:.45}};
+ const metal=/золот|серебр|металл|хром|metal|gold|silver|chrome/.test(text);
+ const matte=/матов|matte/.test(text);
+ const preset=metal?(matte?'brushedMetal':'chrome'):(matte?'matte':'ceramic');
+ const physical=/глян|лак|gloss/.test(text)?{physical:{clearcoat:1,clearcoatRoughness:.12}}:{};
+ return {color,...sceneMaterialPreset(preset),...physical};
+}
+
+function parse(text){
+ const groups=[];
+ let background;
+ for(const part of text.split(/[,;\n+]|\s+(?:и|and)\s+/)){
+  const material=part.replace(/(?:на\s+)?(?:[а-яёa-z#0-9]+\s+)?(?:фоне?|background)(?:\s+#[0-9a-f]{6})?/g,match=>{
+   background=paint(match)??(/т[её]мн|dark/.test(match)?'#101525':'#e9e9e6');
+   return '';
+  });
+  const clean=material.replace(/#[a-f0-9]{6}/g,'');
+  const geometry=[...explicitForms,...forms].find(([pattern])=>pattern.test(clean))?.[1];
+  if(!geometry)continue;
+  const count=Number(clean.match(/(?:^|\s)(\d{1,4})(?=\s)/)?.[1]??1);
+  if(count>0)groups.push({geometry,count,text:material});
+ }
+ return {groups,background};
+}
+
+// Only numeric geometry, bounded materials and validated colors reach the renderer.
+export function generateProceduralScene(brief,{variant=0,mode='professional',mobile=false,reducedMotion=false}={}){
+ if(typeof brief!=='string'||!brief.trim()||brief.length>1000||!Number.isSafeInteger(variant)||variant<0){
+  return {source:'unavailable',valid:false,scene:null};
+ }
+ const text=brief.trim().toLowerCase();
+ const random=rng(hash(text+'|'+variant));
+ const direction=graphicsDirection(mode,{mobile,reducedMotion});
+ const {groups,background}=parse(text);
+ const dark=background?false:/т[её]мн|dark|ночн/.test(text);
+ const backdrop=background??(dark?'#101525':'#e9e9e6');
+ const palette=['#3157d4','#df8840','#118979','#933bbe','#e44463'];
+ const start=Math.floor(random()*palette.length);
+ const auto=!groups.length;
+ if(auto){
+  const choices=forms.map(([,name])=>name);
+  groups.push({geometry:choices[Math.floor(random()*choices.length)],count:1,text},
+   {geometry:'sphere',count:3+Math.floor(random()*4),text:'металл'});
+ }
+ const requested=groups.reduce((sum,g)=>sum+g.count,0);
+ const parts=[];
+ for(const group of groups){
+  for(let n=0;n<group.count&&parts.length<direction.maxObjects;n++)parts.push(group);
+ }
+ const count=parts.length;
+ const layout=/сетк|ряд|grid/.test(text)?'grid':/спирал|spiral/.test(text)?'spiral':
+  /орбит|круг|orbit/.test(text)?'orbit':['orbit','spiral','grid'][variant%3];
+ const grid=layout==='grid';
+ const center=layout==='orbit'&&groups.length>1&&groups[0].count===1;
+ const satellites=count-Number(center);
+ const phase=random()*Math.PI*2;
+ const columns=Math.ceil(Math.sqrt(count)),rows=Math.ceil(count/columns);
+ const objects=parts.map((part,i)=>{
+  const hero=count===1||(center&&i===0);
+  const spiral=layout==='spiral';
+  const a=phase+(spiral?i*Math.PI*(3-Math.sqrt(5)):2*Math.PI*(i-Number(center))/Math.max(1,satellites));
+  const radius=spiral?1.86*Math.sqrt(i/count):1.68+.12*random();
+  const spacing=3.9/columns;
+  const row=Math.floor(i/columns),rowSize=Math.min(columns,count-row*columns);
+  const position=count===1?[[0,0,0],[-.42,.25,0],[.4,-.23,0]][variant%3]:hero?[0,0,0]:grid?
+   [(i%columns-(rowSize-1)/2)*spacing,((rows-1)/2-row)*spacing,random()*.2]:
+   [Math.cos(a)*radius,Math.sin(a)*radius,.55*Math.sin(a*2+phase)];
+  const size=hero?(count===1?2.45+.45*random():1.65):grid?spacing*.63:spiral?Math.min(1.7,3.8/Math.sqrt(count))*(1-i/count*.6):
+   Math.min(center ? .88 : 1.55,7.2/satellites)*(.82+.18*random());
+  const rotation=[random()*.85-.4,random()*1.1-.55,a%Math.PI];
+  const surfaceShape=surfaceNames.includes(part.geometry);
+  if(surfaceShape)rotation.splice(0,3,0,rotation[1],0);
+  const relief=/гладк|smooth/.test(part.text)?.2:/ребрист|рифл|ribbed/.test(part.text)?1:.75;
+  const appearance=surface(part.text,palette[(start+i)%palette.length]);
+  return {...(surfaceShape?{relief}:{}),geometry:part.geometry,position,rotation,scale:size,...appearance};
+ });
+ const checked=validateScene({background:backdrop,camera:[0,0,7.5],objects});
+ return {...checked,layout,source:checked.valid?'procedural':'unavailable',direction,requested,limited:requested>count,automatic:auto};
+}
