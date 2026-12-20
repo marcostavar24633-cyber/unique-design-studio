@@ -54,6 +54,7 @@ test('standard generated site has visible 3D geometry in four modes and mobile e
      // Render the actual exported HTML, not a bespoke 3D demo.
      const {html}=generate({...raw,surfaceDepth:mode});
      await page.setContent(html,{waitUntil:'domcontentloaded'});
+     await page.locator('.hero h1.uds-fit-text').waitFor({state:'attached',timeout:5000});
      const metrics=await page.evaluate(()=>{
       const body=document.documentElement;
       const button=document.querySelector('.ds-button');
@@ -61,11 +62,12 @@ test('standard generated site has visible 3D geometry in four modes and mobile e
       const figure=document.querySelector('.hero__figure');
       const gallery=document.querySelector('.gallery>li>figure');
       return {viewport:body.clientWidth,scrollWidth:body.scrollWidth,mode:getComputedStyle(body).getPropertyValue('--uds-depth-mode').trim(),
-       edge:button?parseFloat(getComputedStyle(button).borderBottomWidth):null,heading:heading?getComputedStyle(heading).textShadow:null,
+       headingSize:parseFloat(getComputedStyle(heading).fontSize),edge:button?parseFloat(getComputedStyle(button).borderBottomWidth):null,heading:heading?getComputedStyle(heading).textShadow:null,
        heroRotate:figure?getComputedStyle(figure).rotate:null,galleryRotate:gallery?getComputedStyle(gallery).rotate:null,
        galleryEdge:gallery?parseFloat(getComputedStyle(gallery).borderBottomWidth):null};
      });
      assert.equal(metrics.scrollWidth,metrics.viewport,'horizontal overflow: '+width+' '+mode);
+     assert.ok(metrics.headingSize>=28,'hero title lost its hierarchy');
      assert.notEqual(metrics.edge,null,'missing CTA fixture');
      if(mode==='off'){assert.equal(metrics.mode,'');continue;}
      assert.equal(metrics.mode,mode);
