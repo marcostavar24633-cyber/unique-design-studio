@@ -594,6 +594,7 @@ try {
   check((await aiFrame.getAttribute('srcdoc')).includes('Версия после изменений E2E'),'AI preview lost project title');
   check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'AI preview modified main project');
   await page.getByRole('button',{name:'Сохранить ИИ-композицию',exact:true}).click();
+  await page.getByText('ИИ-композиция сохранена в истории проекта.',{exact:true}).waitFor({timeout:10000});
   await page.getByRole('button',{name:'Восстановить ИИ-композицию',exact:true}).click();
   await page.getByText('Сохранённая ИИ-композиция восстановлена.',{exact:true}).waitFor();
   check((await aiFrame.getAttribute('srcdoc')).includes('Версия после изменений E2E'),'Restored AI preview lost content');
@@ -693,6 +694,7 @@ try {
   await page.getByRole('button',{name:'Повторить правку',exact:true}).click();
   check((await draftHeading.inputValue())==='Новая версия <тест>','Redo lost edited title');
   await page.getByRole('button',{name:'Сохранить ИИ-композицию',exact:true}).click();
+  await page.getByText('ИИ-композиция сохранена в истории проекта.',{exact:true}).waitFor({timeout:10000});
   await page.getByRole('button',{name:'Восстановить ИИ-композицию',exact:true}).click();
   await page.getByText('Сохранённая ИИ-композиция восстановлена.',{exact:true}).waitFor();
   check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'Content edits modified main project');
