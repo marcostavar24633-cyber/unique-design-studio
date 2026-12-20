@@ -162,7 +162,7 @@ export async function generateAiPreview(input, options = {}) {
         result.assets={...result.assets,spatial};
       }
       const base=renderAiComposition(result.composition,content);
-      const rendered=result.assets?(await import('./ai-enrichment-render.js')).renderEnrichment(base,result.composition,result.assets):base;
+      const rendered=result.assets?(await import('./ai-enrichment-render.js')).renderEnrichment(base,result.composition,result.assets,{interactive:options.interactive===true}):base;
       return {...result,...rendered,...diagnostics,warnings:[...(result.warnings??[]),...(rendered.warnings??[])],review:reviewAiComposition(result.composition,modelBrief),project,content};
     } catch {
       return {...diagnostics,failureStage:'rendering',source:'unavailable',fallbackReason:'AI rendering failed'};
