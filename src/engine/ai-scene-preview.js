@@ -10,12 +10,22 @@ export function renderSceneFallback(input,{thumbnail=false}={}){
  const forward=norm(camera.map(x=>-x));
  const right=norm(cross(forward,Math.abs(forward[1])>.99?[0,0,1]:[0,1,0]));
  const up=cross(right,forward);
+ // Fit the static fallback using its own drawn extents. The player
+ // separately fits the deformed WebGL mesh and the full motion envelope.
+ const projection=thumbnail?160/Math.tan(Math.PI/8):180;
+ const distance=thumbnail?objects.reduce((current,o)=>{
+  const radius=o.scale*(o.geometry==='extrusion'?1:.5);
+  const x=Math.abs(dot(o.position,right)),y=Math.abs(dot(o.position,up));
+  return Math.max(current,.5-dot(o.position,forward),
+   projection*(x+radius*1.25)/224-dot(o.position,forward),
+   projection*(y+radius*1.8)/144-dot(o.position,forward));
+ },Math.hypot(...camera)):Math.hypot(...camera);
  const projected=objects.map(o=>{
- const delta=o.position.map((x,i)=>x-camera[i]);
+ const delta=o.position.map((x,i)=>x+forward[i]*distance);
  const depth=dot(delta,forward);
  if(depth<.5)return null;
  // Match the 45 degree camera and unit-diameter primitives in the editor thumbnails.
- const k=(thumbnail?160/Math.tan(Math.PI/8):180)/depth;
+ const k=projection/depth;
  const radius=thumbnail&&o.geometry!=='extrusion' ? .5 : 1;
  return {...o,depth,x:240+dot(delta,right)*k,y:160-dot(delta,up)*k,r:Math.min(180,o.scale*k*radius)};
  }).filter(Boolean).sort((a,b)=>b.depth-a.depth);

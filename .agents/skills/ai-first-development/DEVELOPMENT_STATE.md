@@ -1,5 +1,11 @@
 # Development state
 
+## 20 December 2026 UTC · Spatial release and framing
+
+#544 merged as 0318d14 and deployed in CI 50594845233 and Worker 50594847089. #542 merged as e54f9f9 from 78b1b71. Main CI 50611996798 and Worker 50611998722 succeeded. The public release.json returned e54f9f9. #543 at 963e9bf passed PR CI 50593513883 and remained queued during the Pages handoff.
+
+Recovered framing from remote 443151c. The exported player fits transformed bounds of each deformed mesh at activation, resize, and Home. Motion envelopes contribute to the distance calculation. The authored direction and target stay fixed. SVG thumbnails adapt their projection independently. Local regression passed 1021 tests, with 7 optional tests skipped, and the build succeeded. Offline in-memory Chromium WebGL confirmed the entire deformed object at 320, 390 and 1000 px. Follow-up review should measure mesh occlusion and rendered contrast from actual frames.
+
 ## 20 December 2026 UTC · AI First release queue
 
 Started at 745c313. The open PR API returned 23 entries. See docs/PR_AUDIT_RU.md for the 12 superseded branches and old test results. No source branch was deleted during duplicate cleanup.

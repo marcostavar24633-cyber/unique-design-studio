@@ -21,3 +21,18 @@ export function reviewSceneFraming(input,{aspect=1}={}){
  });
  return {valid:true,issues};
 }
+
+// Points are relative to the look target in camera axes, with +z toward
+// the camera. Padding bounds the displacement of each point during motion.
+export function sceneFramingPlanes(points,{aspect,near=.1,fov=45,fill=.90}){
+ const vertical=Math.tan(fov*Math.PI/360)*fill;
+ const horizontal=vertical*Math.max(.01,aspect);
+ let distance=0,farthest=0;
+ for(const [x,y,z,padding=0] of points){
+  distance=Math.max(distance,z+padding+near,
+   z+padding+(Math.abs(x)+padding)/horizontal,
+   z+padding+(Math.abs(y)+padding)/vertical);
+  farthest=Math.max(farthest,padding-z);
+ }
+ return {distance,farthest};
+}
