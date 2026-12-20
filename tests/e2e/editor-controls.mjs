@@ -594,6 +594,7 @@ try {
   check((await aiFrame.getAttribute('srcdoc')).includes('Версия после изменений E2E'),'AI preview lost project title');
   check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'AI preview modified main project');
   await page.getByRole('button',{name:'Сохранить ИИ-композицию',exact:true}).click();
+  await page.getByText('ИИ-композиция сохранена в истории проекта.',{exact:true}).waitFor({timeout:10000});
   await page.getByRole('button',{name:'Восстановить ИИ-композицию',exact:true}).click();
   await page.getByText('Сохранённая ИИ-композиция восстановлена.',{exact:true}).waitFor();
   check((await aiFrame.getAttribute('srcdoc')).includes('Версия после изменений E2E'),'Restored AI preview lost content');
@@ -602,6 +603,19 @@ try {
   await page.getByText('Композиция обновлена. Основной проект не изменён.',{exact:true}).waitFor();
   check((await aiFrame.getAttribute('srcdoc')).includes('#eeeeee'),'AI editor did not apply background');
   check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'AI editor modified main project');
+  const gridColumns=page.getByLabel('Колонки секции на телефоне',{exact:true});
+  const gridWidth=page.getByLabel('Ширина элемента на телефоне',{exact:true});
+  const applyGrid=page.getByRole('button',{name:'Применить сетку телефона',exact:true});
+  await gridColumns.selectOption('3');
+  await gridWidth.selectOption('2');
+  await applyGrid.click();
+  await page.waitForFunction(()=>document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc.includes('--ai-mobile-span:2'));
+  check((await aiFrame.getAttribute('srcdoc')).includes('--ai-mobile-columns:3'),'Phone grid was not applied');
+  await gridColumns.selectOption('1');
+  await gridWidth.selectOption('');
+  await applyGrid.click();
+  await page.waitForFunction(()=>document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc.includes('--ai-mobile-columns:1'));
+  check(!(await aiFrame.getAttribute('srcdoc')).includes('--ai-mobile-span:2'),'Phone span reset failed');
   let reviews=0;
   await page.route('https://example.test/api/visual-review',async route=>{
     const headers={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'content-type'};
@@ -686,6 +700,7 @@ try {
   await page.getByRole('button',{name:'Повторить правку',exact:true}).click();
   check((await draftHeading.inputValue())==='Новая версия <тест>','Redo lost edited title');
   await page.getByRole('button',{name:'Сохранить ИИ-композицию',exact:true}).click();
+  await page.getByText('ИИ-композиция сохранена в истории проекта.',{exact:true}).waitFor({timeout:10000});
   await page.getByRole('button',{name:'Восстановить ИИ-композицию',exact:true}).click();
   await page.getByText('Сохранённая ИИ-композиция восстановлена.',{exact:true}).waitFor();
   check(await page.locator('#frame').evaluate(frame=>frame.srcdoc)===originalHtml,'Content edits modified main project');

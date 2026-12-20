@@ -5056,6 +5056,38 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    input.type='number'; input.min=min; input.max=max; input.step=1;
    field.append(input); aiEditPanel.append(field); aiTypeFields[key]=input;
  }
+ const phoneGrid=document.createElement('fieldset');
+ const phoneLegend=document.createElement('legend');
+ phoneLegend.textContent='Сетка телефона';
+ phoneGrid.append(phoneLegend);
+ function phoneSelect(label){
+   const field=document.createElement('label');
+   const select=document.createElement('select');
+   select.setAttribute('aria-label',label);
+   field.append(label+' ',select);
+   phoneGrid.append(field);
+   return select;
+ }
+ const phoneColumns=phoneSelect('Колонки секции на телефоне');
+ const phoneSpan=phoneSelect('Ширина элемента на телефоне');
+ for(let i=1;i<=4;i++)phoneColumns.add(new Option(String(i),String(i)));
+ function syncPhoneSpan(value){
+   const count=Number(phoneColumns.value);
+   phoneSpan.replaceChildren(new Option('Вся строка',''));
+   for(let i=1;i<=count;i++)phoneSpan.add(new Option(String(i),String(i)));
+   phoneSpan.value=value?String(Math.min(value,count)):'';
+ }
+ phoneColumns.onchange=()=>syncPhoneSpan(phoneSpan.value);
+ const applyPhone=document.createElement('button');
+ applyPhone.type='button';
+ applyPhone.textContent='Применить сетку телефона';
+ applyPhone.onclick=()=>applyAiEdit({type:'phone-grid',sectionId:aiSectionSelect.value,
+   elementIndex:Number(aiElementSelect.value),columns:Number(phoneColumns.value),
+   span:phoneSpan.value?Number(phoneSpan.value):null});
+ const gridHint=document.createElement('small');
+ gridHint.textContent='При сужении сетки более широкие элементы займут всю строку. Раскладка компьютера сохранится.';
+ phoneGrid.append(gridHint,applyPhone);
+ aiEditPanel.append(phoneGrid);
  const aiPlacementFields={};
  for(const [key,label,max] of [['column','Колонка',12],['span','Ширина',12],['row','Строка',16],['mobileOrder','Порядок на телефоне',16]]) {
    const field=document.createElement('label');
@@ -5076,6 +5108,10 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    fillCopy(element);
    aiElementSpatial.sync(element?.role,element?.style?.spatial,aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.style.background);
    for(const [key,input] of Object.entries(aiTypeFields)) input.value=element?.style?.[key]??'';
+   const grid=aiDraft?.composition.sections.find(s=>s.id===aiSectionSelect.value)?.style;
+   phoneColumns.value=String(grid?.mobileColumns??1);
+   syncPhoneSpan(element?.style?.mobileSpan);
+   aiPlacementFields.column.max=aiPlacementFields.span.max=grid?.columns??12;
    for(const [key,input] of Object.entries(aiPlacementFields)) input.value=element?.[key]??'';
  }
  function refreshAiElements(){

@@ -16,6 +16,20 @@ export function editAiComposition(input, operation) {
   if (index < 0) return fail('Unknown section');
   const section = composition.sections[index];
   switch (operation.type) {
+    case 'phone-grid': {
+      const {columns,span,elementIndex}=operation;
+      if(!Number.isInteger(columns)||columns<1||columns>4||
+         !Number.isInteger(elementIndex)||!section.elements[elementIndex]||
+         (span!==null&&(!Number.isInteger(span)||span<1||span>columns)))return fail('Invalid phone grid');
+      section.style.mobileColumns=columns;
+      for(const {style} of section.elements){
+        if(style.mobileSpan>columns)style.mobileSpan=columns;
+      }
+      const selected=section.elements[elementIndex].style;
+      if(span===null)delete selected.mobileSpan;
+      else selected.mobileSpan=span;
+      break;
+    }
     case 'move-section': {
       if (!Number.isInteger(operation.index) || operation.index < 0 || operation.index >= composition.sections.length) return fail('Invalid section index');
       composition.sections.splice(index,1);

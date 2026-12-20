@@ -15,7 +15,7 @@ export function reviewAiComposition(input, brief={}) {
   for(const section of sections){
     const columns=section.style?.mobileColumns??1;
     const bodySize=Math.max(0,...section.elements.filter(e=>['text','list'].includes(e.role))
-      .map(e=>Math.max(e.role==='list'?14:0,e.style.mobileFontSize??e.style.fontSize??16)));
+      .map(e=>Math.max(e.role==='list'?16:0,e.style.mobileFontSize??e.style.fontSize??16)));
     for(const [index,e] of section.elements.entries()){
       const style={};
       const size=e.style.mobileFontSize??e.style.fontSize??(e.role==='heading'?32:16);
@@ -31,13 +31,13 @@ export function reviewAiComposition(input, brief={}) {
         add('medium','Mobile reading width too narrow in '+section.id,section.id);
         style.mobileSpan=e.role==='action'?Math.ceil(columns/2):columns;
       }
-      if(['list','action'].includes(e.role)&&size<14)style.mobileFontSize=14;
-      if(['text','list'].includes(e.role)&&(e.style.mobileLineHeight??e.style.lineHeight??140)<120){
+      if(['list','action'].includes(e.role)&&size<16)style.mobileFontSize=16;
+      if(['text','list'].includes(e.role)&&(e.style.mobileLineHeight??e.style.lineHeight??150)<130){
         add('medium','Tight mobile line spacing in '+section.id,section.id);
-        style.mobileLineHeight=140;
+        style.mobileLineHeight=150;
       }
       if(Object.keys(style).length)adjustments.push({sectionId:section.id,index,style});
-      if(['text','list','action'].includes(e.role)&&(e.style.mobileFontSize??e.style.fontSize??16)<14) add('medium','Small mobile text in '+section.id,section.id);
+      if(['text','list','action'].includes(e.role)&&size<(e.role==='text'?14:16)) add('medium','Small mobile text in '+section.id,section.id);
       if(e.role==='heading'&&e.span<=3&&(e.style.fontSize??32)>48) add('medium','Large heading in narrow grid area: '+section.id,section.id);
     }
   }
