@@ -34,7 +34,7 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
  }else design=await generateAiDesign(brief,{request,signal});
  if(design.source==='ai'&&refine===true)design=await refineAiDesign(design,brief,{request,signal});
  if(design.source!=='ai'||signal?.aborted)return signal?.aborted?{source:'unavailable',stage:'cancelled',composition:null}:design;
- const context={direction:design.direction,architecture:design.architecture};
+ const context={direction:design.direction,architecture:design.architecture,visualConsistency:{palette:design.composition.palette??design.composition.theme??null,lighting:design.composition.lighting??null,guidance:'Coordinate vector colors, 3D materials and lighting with the validated composition; preserve text contrast and original subject-specific geometry.'}};
  const call=stage=>async prompt=>{
   if(signal?.aborted)throw new Error('Cancelled');
   const result=await request(prompt,{stage,signal});
