@@ -5063,6 +5063,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  function phoneSelect(label){
    const field=document.createElement('label');
    const select=document.createElement('select');
+   select.setAttribute('aria-label',label);
    field.append(label+' ',select);
    phoneGrid.append(field);
    return select;
