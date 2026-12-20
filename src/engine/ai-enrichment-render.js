@@ -24,7 +24,12 @@ export function renderEnrichment(rendered,composition,assets={},{interactive=fal
  if(['ai','procedural'].includes(assets.graphic?.source)){
   try{
    const svg=renderDecorativeSvg(assets.graphic.scene);
-   html=html.replace('</main>','<div class="ai-decoration" aria-hidden="true">'+svg+'</div></main>');
+   const decoration='<div class="ai-decoration" aria-hidden="true">'+svg+'</div>';
+   const placement=planScenePlacement(composition);
+   const hasSpatial=['ai','procedural','project','assembly'].includes(assets.spatial?.source);
+   const placed=!hasSpatial&&placement.status==='section'?insertSceneSection(html,placement,decoration):null;
+   html=placed??html.replace('</main>',()=>decoration+'</main>');
+   if(placed)css+='.ai-spatial{min-width:0;width:100%;grid-column:var(--scene-col)/span var(--scene-span);grid-row:var(--scene-row)}@media(max-width:700px){.ai-spatial{grid-column:1/-1;grid-row:auto;order:var(--scene-mobile)}}';
    css+='.ai-decoration{max-width:480px;margin:24px auto;pointer-events:none}.ai-decoration svg{display:block;width:100%;height:auto}';
   }catch{warnings.push('Invalid decorative scene');}
  }
