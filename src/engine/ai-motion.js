@@ -24,7 +24,9 @@ export async function generateMotionPlan(brief,sectionIds,{request}={}){
     const section=targets.find(s=>s.id===effect.sectionId);
     const elements=Array.isArray(section?.elements)?section.elements:[];
     const action=effect.elementIndex===undefined?elements.some(e=>e.role==='action'):elements.some(e=>e.index===effect.elementIndex&&e.role==='action');
-    return action&&effect.trigger==='enter'?{...effect,delay:0,opacity:1,translateY:0,scale:1}:effect;
+    if(action&&effect.trigger==='enter')return {...effect,delay:0,opacity:1,translateY:0,scale:1};
+    if(brief?.mobile===true)return {...effect,duration:Math.min(effect.duration,450),delay:Math.min(effect.delay,100),translateY:Math.max(-12,Math.min(12,effect.translateY)),scale:1};
+    return effect;
    });
   }
   return {...checked,source:checked.valid?'ai':'unavailable'};
