@@ -42,7 +42,16 @@ function fit(){
     var width=Math.max(1,el.clientWidth-padding-border),base=parseFloat(style.fontSize);
     if(!base||width<8)return;
     if(textWidth(el)<=width-6)return;
-    var low=Math.min(base,1),high=base;
+    // Keep the hierarchy when a headline cannot fit on a single readable line.
+    if(el.matches('.hero h1')){
+      var floor=Math.min(base,Math.max(28,Math.min(44,width*.085)));
+      el.style.fontSize=floor+'px';
+      if(textWidth(el)>width-10){
+        el.classList.add('uds-fit-text--wrap');
+        return;
+      }
+    }
+    var low=floor||Math.min(base,1),high=base;
     for(var i=0;i<14;i++){var mid=(low+high)/2;el.style.fontSize=mid+'px';if(textWidth(el)<=width-6)low=mid;else high=mid}
     el.style.fontSize=Math.max(1,low)+'px';
     // Correct late browser font metric changes without doing layout work during scrolling.
@@ -50,7 +59,7 @@ function fit(){
       var rendered=textWidth(el),contentWidth=Math.max(1,el.clientWidth-(parseFloat(style.paddingLeft)||0)-(parseFloat(style.paddingRight)||0)-(parseFloat(style.borderLeftWidth)||0)-(parseFloat(style.borderRightWidth)||0));
       if(rendered<=contentWidth-8)break;
       var current=parseFloat(getComputedStyle(el).fontSize)||1;
-      el.style.fontSize=Math.max(1,current*Math.max(.5,(contentWidth-10)/rendered))+'px';
+      el.style.fontSize=Math.max(floor||1,current*Math.max(.5,(contentWidth-10)/rendered))+'px';
     }
   });
 }
