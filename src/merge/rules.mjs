@@ -13,6 +13,8 @@ export const STALE_DAYS = 14;
 
 /** Пути, изменения в которых требуют ручной проверки владельцем. */
 export const SENSITIVE_PATTERNS = [
+  /^scripts\/merge-engine(?:\/|\.mjs$)/, // исполнитель слияния
+  /^src\/merge\//, // правила допуска к слиянию
   /^\.github\//,                       // CI и права исполнителей
   /(^|\/)wrangler\.(toml|jsonc?)$/,    // привязки и секреты Cloudflare
   /(^|\/)(auth|oauth|login|session|permissions?)[\w.-]*\.(m?js|ts|json)$/i,

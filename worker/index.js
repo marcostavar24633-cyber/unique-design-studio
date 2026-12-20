@@ -365,7 +365,10 @@ export default {
         return json({error:'Invalid content keys'},400,origin);
       }
 
-      // Up to three variants with two UI attempts, two refinements and three assets.
+      if (pipeline && input.compare === true && input.variantCount !== undefined && input.variantCount !== 2) {
+        return json({error:'Invalid comparison size'},400,origin);
+      }
+      // Legacy callers can compare ten variants. The editor requests two with a bounded diversity retry.
       const ceiling = pipeline ? 10 * 4 + 2 + 3 : 2;
       const { maxCalls = ceiling } = input;
       if (!Number.isInteger(maxCalls) || maxCalls < 0 || maxCalls > ceiling) {
@@ -398,7 +401,7 @@ export default {
       if (pipeline) {
         const design = await generateEnrichedDesign(brief, {
           svg:input.svg === true, motion:input.motion === true, scene:input.scene === true,
-          variants:input.compare === true ? 10 : 1, refine:input.refine === true, signal,
+          variants:input.compare === true ? (input.variantCount === 2 ? 2 : 10) : 1, refine:input.refine === true, signal,
           request: async (prompt, { stage, maxTokens }) => {
             const { result } = await call(prompt, stage, stage==='refine' ? 0.2 : 0.5, maxTokens);
             return extractJson(modelOutput(result));

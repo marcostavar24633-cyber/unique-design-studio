@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import {generateEnrichedDesign} from '../src/engine/ai-design-enrichment.js';
 const brief={content:{title:'Offer'},requiredKeys:['title']};
 const responses={creative:{concept:'Original',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']},ux:{sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]},ui:{sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]},svg:{width:100,height:100,shapes:[{type:'circle',cx:50,cy:50,r:20,fill:'#123456'}]},motion:{effects:[]}};
+test('one asset request each receives the actual subject and bounded element targets',async()=>{
+ const prompts=[];
+ await generateEnrichedDesign(brief,{request:async(prompt,{stage})=>{prompts.push([stage,prompt]);return responses[stage];}});
+ assert.equal(prompts.filter(([s])=>s==='svg').length,1);
+ assert.match(Object.fromEntries(prompts).svg,/"subject":\["Offer"\]/);
+ assert.match(Object.fromEntries(prompts).motion,/"index":0,"role":"heading"/);
+});
 test('optional failure preserves core design',async()=>{
  const result=await generateEnrichedDesign(brief,{scene:true,request:async(_, {stage})=>{if(stage==='scene')throw Error('offline');return responses[stage];}});
  assert.equal(result.source,'ai');assert.equal(result.assets.graphic.source,'ai');assert.equal(result.assets.animation.source,'ai');assert.deepEqual(result.warnings,['spatial unavailable']);
@@ -72,3 +79,16 @@ test('utility-only composition does not spend an AI scene request',async()=>{
  assert.equal(result.assets.spatial.reason,'no-suitable-section');
  assert.deepEqual(result.warnings,['spatial unavailable']);
 });
+
+ test('visual selection is optional and cannot override structural checks with an unknown variant',async()=>{
+  for(const mode of ['unknown','failure','valid']){
+   let ui=0,called=0;
+   const result=await generateEnrichedDesign(brief,{variants:2,svg:false,motion:false,request:async(_, {stage})=>{
+    if(stage==='ui'){ui++;return {sections:[{...responses.ui.sections[0],elements:[{...responses.ui.sections[0].elements[0],span:ui===1?12:10}]}]};}
+    return responses[stage];
+   },selectVisual:async candidates=>{called++;if(mode==='failure')throw Error('offline');return mode==='valid'?candidates.at(-1).variant:999;}});
+   assert.equal(result.source,'ai');assert.equal(called,1);
+   assert.equal(result.selectionMethod,mode==='valid'?'visual':'structural');
+   assert.equal(result.alternatives.some(c=>c.variant===result.variant),false);
+  }
+ });

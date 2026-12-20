@@ -140,7 +140,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     const w=Math.max(1,box.clientWidth),h=Math.max(1,box.clientHeight);
     camera.aspect=w/h;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,w<650?1:1.5,1600/Math.max(w,h)));
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,compact||w<650?1:1.5,(compact?1000:1600)/Math.max(w,h)));
     renderer.setSize(w,h,false);
     pipeline?.resize(w,h,renderer.getPixelRatio());
     render();
@@ -167,28 +167,85 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    }
    const reduce=matchMedia('(prefers-reduced-motion: reduce)');
    const spin=document.createElement('button'),reset=document.createElement('button');
-   for(const button of [spin,reset]){
+   const zoomIn=document.createElement('button'),zoomOut=document.createElement('button');
+   zoomIn.textContent='Приблизить';zoomOut.textContent='Отдалить';
+   let zoom=1;
+   function setZoom(value){zoom=Math.max(.65,Math.min(1.8,value));camera.zoom=zoom;camera.updateProjectionMatrix();zoomIn.disabled=zoom>=1.8;zoomOut.disabled=zoom<=.65;render();}
+   zoomIn.onclick=()=>setZoom(zoom*1.2);
+   zoomOut.onclick=()=>setZoom(zoom/1.2);
+   for(const button of [spin,reset,zoomIn,zoomOut]){
     button.type='button';
     button.style.cssText=toggle.style.cssText;
     button.style.minHeight='44px';
    }
    reset.textContent='Исходный ракурс';
+   const fit=document.createElement('button');
+   fit.type='button';fit.style.cssText=toggle.style.cssText;fit.style.minHeight='44px';
+   fit.textContent='Вписать в экран';
+   let cameraFrame=null;
+   const cameraTarget=camera.position.clone().set(0,0,0);
+   function cancelCamera(){if(cameraFrame!==null)cancelAnimationFrame(cameraFrame);cameraFrame=null;}
+   fit.onclick=()=>{
+    stopObjects();
+    setZoom(1);
+    cancelCamera();
+    pause();
+    group.updateMatrixWorld(true);
+    const min=cameraTarget.clone().set(Infinity,Infinity,Infinity),max=cameraTarget.clone().set(-Infinity,-Infinity,-Infinity);
+    const point=cameraTarget.clone();
+    for(const mesh of meshes){
+     mesh.geometry.computeBoundingBox();
+     const bounds=mesh.geometry.boundingBox;
+     if(!bounds||bounds.isEmpty())continue;
+     for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
+      point.set(x,y,z).applyMatrix4(mesh.matrixWorld);min.min(point);max.max(point);
+     }
+    }
+    if(!Number.isFinite(min.x)||!Number.isFinite(max.x))return;
+    const sphere={center:min.clone().add(max).multiplyScalar(.5),radius:min.distanceTo(max)*.5};
+    const halfVertical=camera.fov*Math.PI/360;
+    const halfHorizontal=Math.atan(Math.tan(halfVertical)*camera.aspect);
+    const distance=Math.max(2,sphere.radius/Math.sin(Math.min(halfVertical,halfHorizontal)))*1.12;
+    camera.far=Math.max(100,distance+sphere.radius*2);camera.updateProjectionMatrix();
+    const direction=cameraTarget.clone().set(...data.camera).normalize();
+    const destination=sphere.center.clone().addScaledVector(direction,distance);
+    if(reduce.matches){camera.position.copy(destination);cameraTarget.copy(sphere.center);camera.lookAt(cameraTarget);render();return;}
+    const origin=camera.position.clone(),targetOrigin=cameraTarget.clone();
+    let start,last=-Infinity;
+    function step(now){
+     start??=now;
+     const t=Math.min(1,(now-start)/650),e=t*t*(3-2*t);
+     if(t===1||now-last>=1000/(compact?24:48)-.5){
+      last=now;
+      camera.position.copy(origin).lerp(destination,e);
+      cameraTarget.copy(targetOrigin).lerp(sphere.center,e);
+      camera.lookAt(cameraTarget);render();
+     }
+     cameraFrame=t<1?requestAnimationFrame(step):null;
+    }
+    cameraFrame=requestAnimationFrame(step);
+   };
+
    let cancelTurn=null;
    function idle(){
     cancelTurn=null;
     spin.textContent=reduce.matches?'Повернуть на 45°':'Обзор 360°';
    }
    function pause(){
+    cancelCamera();
     cancelTurn?.();
     idle();
    }
    function resetView(){
     pause();
     group.rotation.set(0,0,0);
-    render();
+    camera.far=100;camera.updateProjectionMatrix();camera.position.set(...data.camera);cameraTarget.set(0,0,0);camera.lookAt(cameraTarget);
+    setZoom(1);
    }
    spin.onclick=()=>{
     if(cancelTurn){pause();return;}
+    cancelCamera();
+    stopObjects();
     if(reduce.matches){
      group.rotation.y+=Math.PI/4;
      render();
@@ -197,23 +254,80 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     spin.textContent='Остановить обзор';
     cancelTurn=turn(group.rotation,render,compact||box.clientWidth<650,idle);
    };
-   reset.onclick=resetView;
-   const visibility=()=>{if(document.hidden)pause();};
+   reset.onclick=()=>{stopObjects();resetView();};
+   const animated=data.objects.map((o,i)=>({o,mesh:meshes[i]})).filter(({o})=>o.motion);
+   const motionButton=document.createElement('button');
+   motionButton.type='button';motionButton.style.cssText=toggle.style.cssText;
+   motionButton.textContent='Запустить анимацию';
+   let motionFrame=null,motionStart=null,motionLast=-Infinity,motionVisible=true;
+   function stopObjects(){
+    if(motionFrame!==null)cancelAnimationFrame(motionFrame);
+    motionFrame=null;motionStart=null;motionLast=-Infinity;
+    for(const {o,mesh} of animated){mesh.position.set(...o.position);mesh.rotation.set(...o.rotation);}
+    motionButton.textContent='Запустить анимацию';
+   }
+   function animateObjects(now){
+    motionStart??=now;
+    if(now-motionLast>=1000/(compact?24:48)-.5){
+     motionLast=now;
+     for(const {o,mesh} of animated){
+      const m=o.motion,i=['x','y','z'].indexOf(m.axis);
+      const offset=Math.sin((now-motionStart)*Math.PI*2/(m.period*1000))*m.amplitude;
+      if(m.type==='float')mesh.position[m.axis]=o.position[i]+offset;
+      else mesh.rotation[m.axis]=o.rotation[i]+offset;
+     }
+     render();
+    }
+    motionFrame=requestAnimationFrame(animateObjects);
+   }
+   motionButton.disabled=reduce.matches;
+   motionButton.onclick=()=>{
+    if(motionFrame!==null){stopObjects();render();return;}
+    if(reduce.matches||document.hidden||!motionVisible)return;
+    pause();motionButton.textContent='Остановить анимацию';
+    motionFrame=requestAnimationFrame(animateObjects);
+   };
+   if(animated.length)toggle.after(motionButton);
+   const stopObjectMotion=()=>{stopObjects();motionButton.disabled=reduce.matches||!motionVisible;render();};
+
+   const visibility=()=>{if(document.hidden){pause();stopObjectMotion();}};
    const viewport=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
-    if(!entries.at(-1)?.isIntersecting)pause();
+    motionVisible=Boolean(entries.at(-1)?.isIntersecting);
+    if(!motionVisible){pause();stopObjectMotion();}
+    else motionButton.disabled=reduce.matches;
    }):null;
    releaseMotion=()=>{
-    pause();
+    pause();stopObjects();motionButton.remove();
+    reduce.removeEventListener('change',stopObjectMotion);
     viewport?.disconnect();
     document.removeEventListener('visibilitychange',visibility);
     reduce.removeEventListener('change',pause);
-    spin.remove();reset.remove();
+    spin.remove();reset.remove();zoomIn.remove();zoomOut.remove();fit.remove();
    };
    idle();
    viewport?.observe(canvas);
    document.addEventListener('visibilitychange',visibility);
    reduce.addEventListener('change',pause);
-   toggle.after(spin,reset);
+   toggle.after(spin,reset,zoomIn,zoomOut,fit);
+   reduce.addEventListener('change',stopObjectMotion);
+   // Handle two-finger zoom separately from single-pointer rotation.
+   let pinch=null;
+   const distance=touches=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
+   canvas.addEventListener('touchstart',e=>{
+    if(e.touches.length!==2){pinch=null;return;}
+    const span=distance(e.touches);
+    if(span<8)return;
+    pause();drag=null;
+    pinch={span,zoom};
+    if(e.cancelable)e.preventDefault();
+   },{passive:false});
+   canvas.addEventListener('touchmove',e=>{
+    if(!pinch||e.touches.length!==2)return;
+    if(e.cancelable)e.preventDefault();
+    setZoom(pinch.zoom*distance(e.touches)/pinch.span);
+   },{passive:false});
+   canvas.addEventListener('touchend',()=>{pinch=null;drag=null;});
+   canvas.addEventListener('touchcancel',()=>{pinch=null;drag=null;});
    let drag;
    canvas.onpointerdown=e=>{
     if(!e.isPrimary){drag=null;return;}
@@ -239,8 +353,8 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    canvas.onpointercancel=()=>{drag=null;};
    canvas.onlostpointercapture=()=>{drag=null;};
    canvas.onkeydown=e=>{
-    if(e.key==='Home'){e.preventDefault();resetView();return;}
-    if(e.key==='Escape'){pause();return;}
+    if(e.key==='Home'){e.preventDefault();stopObjects();resetView();return;}
+    if(e.key==='Escape'){pause();stopObjects();render();return;}
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
     e.preventDefault();
     pause();

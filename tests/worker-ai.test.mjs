@@ -1089,3 +1089,10 @@ test('direct AI composition enforces validated flat intent and retains strict sp
  assert.equal(body.spatialUi.extrusions,0);
  assert.equal(body.composition.sections[0].elements[0].style.fontSize,42);
 });
+
+test('invalid editor comparison size does not expand the provider budget', async () => {
+  const env = aiReturning(directionReply);
+  const response = await worker.fetch(request({...designRequest, compare:true, variantCount:'2'}), env);
+  assert.equal(response.status,400);
+  assert.equal(env.calls.length,0);
+});
