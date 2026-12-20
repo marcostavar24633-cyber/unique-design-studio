@@ -43,6 +43,10 @@ export function editAiComposition(input, operation) {
     case 'element-placement': {
       if (!Number.isInteger(operation.elementIndex) || !section.elements[operation.elementIndex]) return fail('Unknown element');
       const element = section.elements[operation.elementIndex];
+      if(operation.type==='element-placement'&&operation.swapMobile===true&&Number.isInteger(operation.mobileOrder)){
+        const occupied=section.elements.find(other=>other!==element&&other.mobileOrder===operation.mobileOrder);
+        if(occupied)occupied.mobileOrder=element.mobileOrder;
+      }
       if (operation.type === 'element-style') element.style = {...element.style,...operation.style};
       else for (const key of ['column','span','row','mobileOrder']) {
         if (Object.hasOwn(operation,key)) element[key] = operation[key];

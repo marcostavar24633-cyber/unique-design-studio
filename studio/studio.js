@@ -5127,9 +5127,11 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  aiApplyPlacement.type='button'; aiApplyPlacement.textContent='Применить расположение';
  aiApplyPlacement.addEventListener('click',()=>{
    const placement=Object.fromEntries(Object.entries(aiPlacementFields).map(([key,input])=>[key,input.valueAsNumber]));
-   applyAiEdit({type:'element-placement',sectionId:aiSectionSelect.value,elementIndex:Number(aiElementSelect.value),...placement});
+   applyAiEdit({type:'element-placement',sectionId:aiSectionSelect.value,elementIndex:Number(aiElementSelect.value),swapMobile:true,...placement});
  });
- aiEditPanel.append(aiApplyPlacement);
+ const mobileHint=document.createElement('small');
+ mobileHint.textContent='Если номер на телефоне занят, элементы поменяются местами только в мобильной версии.';
+ aiEditPanel.append(mobileHint,aiApplyPlacement);
  function syncAiElementFields(){
    const element=selectedElement();
    fillCopy(element);
