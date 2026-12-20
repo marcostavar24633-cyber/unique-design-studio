@@ -1,5 +1,6 @@
 name: CI
 on:
+  workflow_dispatch:
   # Проверки PR выполняются через pull_request; push нужен только после слияния в main.
   push:
     branches: [main]
@@ -12,6 +13,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         node: [20, 22]
     steps:
@@ -28,6 +30,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
       # Проверяем оба независимых Worker-конфига без публикации и без Cloudflare-секретов.
       - run: npx --yes wrangler@4 deploy --dry-run --config worker/wrangler.jsonc
       - run: npx --yes wrangler@4 deploy --dry-run --config worker/wrangler.toml
@@ -41,7 +45,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm install --no-save playwright
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
       - uses: actions/cache@v6
         with:
           path: node_modules/.cache/pw-browsers
@@ -51,5 +57,34 @@ jobs:
         env:
           UDS_BROWSER_MOTION_TEST: '1'
           PLAYWRIGHT_BROWSERS_PATH: node_modules/.cache/pw-browsers
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spatial-depth-preview
+          path: artifacts/spatial-depth
+          if-no-files-found: warn
       - run: npm run test:e2e
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-audit-report
+          path: e2e-report.json
+          if-no-files-found: warn
 
+  publish-merge-engine:
+    # Dispatch with GITHUB_TOKEN does not reliably produce a workflow_run event.
+    needs: [test, workers-build, e2e]
+    if: >-
+      success() &&
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'github-actions[bot]' &&
+      github.ref == 'refs/heads/main' &&
+      needs.test.result == 'success' &&
+      needs.workers-build.result == 'success' &&
+      needs.e2e.result == 'success'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml

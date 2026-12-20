@@ -23,3 +23,25 @@ test('AI scene generation enforces requested graphics budget',async()=>{
  assert.equal(result.valid,false);
  assert.equal((await generateScene({}, {request:async()=>scene})).valid,true);
 });
+
+test('art direction retains subject-specific hierarchy and accessible composition across modes',()=>{
+ for(const mode of ['minimal','professional','premium','cinematic','experimental']){
+  const prompt=graphicsDirectionPrompt(mode,{mobile:true,reducedMotion:true});
+  for(const instruction of [/focal silhouette/,/dominant-to-supporting scale/,/quiet space around text and calls to action/,/fewer meaningful objects/,/avoid obscuring navigation/,/without motion/])assert.match(prompt,instruction);
+  assert.ok(graphicsDirection(mode,{mobile:true}).maxObjects<=8);
+ }
+});
+
+test('static generation omits motion even if a model ignores device constraints',async()=>{
+ const motion={type:'float',axis:'y',amplitude:.1,period:4,delay:1};
+ const object={geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#ffffff',roughness:.5,metalness:0,motion};
+ const input={look:{lighting:'daylight',exposure:1,bloom:.9},background:'#ffffff',camera:[0,0,5],objects:[object]};
+ for(const graphicsMode of [undefined,'minimal','cinematic']){
+  const result=await generateScene({},{graphicsMode,deviceOptions:{mobile:true,reducedMotion:true},request:async()=>input});
+  assert.equal(result.valid,true);
+  assert.equal(result.scene.objects[0].motion,undefined);
+  assert.equal(result.scene.look.bloom,graphicsMode==='minimal'?0:.15);
+  assert.equal(result.scene.look.lighting,'daylight');
+ }
+ assert.deepEqual((await generateScene({},{request:async()=>input})).scene,input);
+});

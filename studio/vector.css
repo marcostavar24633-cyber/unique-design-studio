@@ -1,0 +1,32 @@
+*{box-sizing:border-box}
+body{margin:0 auto;padding:0 5vw 3rem;max-width:1480px;background:#10131a;color:#f7f8fb;font:1rem/1.5 system-ui,sans-serif}
+header,section div,figcaption{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header{padding:1.4rem 0;border-bottom:1px solid #353945;font-size:clamp(.75rem,2vw,1rem)}
+a{color:#b4c7ff;text-underline-offset:.25em;padding:.7rem 0}
+main{display:grid;grid-template-columns: minmax(0,2fr) minmax(0,3fr);gap:7vw;align-items:center;margin-top:5vh}
+h1{font-size:clamp(1.8rem,3.8vw,4rem);letter-spacing:-.05em;line-height:1.05;margin:0 0 2rem}
+p{color:#bcc3d2;font-size:.95rem}
+textarea,button{display:block;width:100%;border-radius:.7rem;padding:.9rem;font:inherit}
+textarea{background:#1b202c;color:inherit;border:1px solid #66728b;resize:vertical;margin-top:.5rem}
+button{border:none;background:#cad6ff;color:#10131a;font-weight:650;cursor:pointer;margin:1.5rem 0 .4rem}
+button:hover{background:#edf1ff}
+input{width:1.2rem;height:1.2rem;vertical-align:middle}
+figure{margin:0;min-width:0}
+img{display:block;width:100%;height:auto;background:#faf9f7;border-radius:1rem}
+figcaption{font: .85rem monospace;color:#bcc3d2;margin-top:.8rem}
+:focus-visible{outline:3px solid #ffa975;outline-offset:3px}
+@media(max-width:750px){main{grid-template-columns:100%;gap:2rem;margin-top:2rem}figure{grid-row:1;width:min(100%,42vh);margin:auto}header strong{display:none}h1{margin-bottom:1rem}}
+.variants{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.variants button{height:100%;margin:0;padding:.7rem .35rem}
+.variants{margin:1rem 0 .6rem}
+#previous,#save-vector,#saved button{background:#242d40;color:#e5edff;border:1px solid #536280}
+#previous:disabled{opacity:.55;cursor:default}
+#save-vector,#saved button{margin:0}
+#vector-status{font-size:.875rem;min-height:1.5em;margin:.6rem 0}
+summary{cursor:pointer;padding:.75rem 0}
+#saved{list-style:none;padding:0;max-height:20rem;overflow:auto;margin:0}
+#saved li{display:flex;align-items:center;gap:.4rem;padding:.4rem}
+#saved button{display:flex;gap:.6rem;align-items:center;padding:.5rem;text-align:left;overflow-wrap:anywhere;min-height:44px;font-size:.875rem}
+#saved button:last-child{width:auto;color:#ffc9c9}
+#saved img{width:3rem;flex:none;border-radius:.35rem}
+#saved button:hover,#save-vector:hover,#previous:enabled:hover{background:#394967}

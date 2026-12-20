@@ -5,6 +5,11 @@ const scene={background:'#ffffff',camera:[0,0,5],objects:[{geometry:'box',positi
 test('selected object exposes editable properties and control definitions',()=>{
  const model=createPropertyControlModel(scene,0);assert.equal(model.geometry,'box');assert.equal(model.controls.length,7);assert.equal(model.controls[0].type,'vector3');assert.equal(model.controls[3].type,'color');
 });
+test('geometry control model exposes the procedural knot option',()=>{
+ const model=createPropertyControlModel(scene,0);
+ const geometry=model.controls.find(control=>control.key==='geometry');
+ assert.ok(geometry.options.includes('knot'));
+});
 test('property updates are validated and immutable',()=>{
  const result=updateSelectedObjectProperty(scene,0,'roughness',.8);assert.equal(result.valid,true);assert.equal(result.scene.objects[0].roughness,.8);assert.equal(scene.objects[0].roughness,.5);
  assert.equal(updateSelectedObjectProperty(scene,0,'position',[50,0,0]).valid,false);assert.equal(updateSelectedObjectProperty(scene,0,'onClick','x').valid,false);

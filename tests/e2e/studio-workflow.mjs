@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
+import { checkPages } from './site-pages.mjs';
 import { root } from '../helpers.mjs';
 
 let chromium;
@@ -145,8 +146,8 @@ try {
     clientWidth: node.clientWidth,
   }));
   check(['auto', 'scroll'].includes(mobileToolbar.overflowX), 'мобильная панель действий не поддерживает горизонтальную прокрутку');
-  check(await page.locator('#ai-usage').evaluate(node => parseFloat(getComputedStyle(node).maxWidth) <= 145),
-    'счётчик AI Neurons занимает слишком много места на мобильном экране');
+  check(await page.locator('#ai-usage').evaluate(node => node.getBoundingClientRect().width <= 145),
+    'счётчик без данных занимает слишком много места на мобильном экране');
   const ownTab = await page.locator('#ptab-own').evaluate(node => ({
     whiteSpace: getComputedStyle(node).whiteSpace,
     height: node.getBoundingClientRect().height,
@@ -406,6 +407,17 @@ try {
 
   check(errors.length === 0, `ошибки браузерного JavaScript: ${errors.join('; ')}`);
   await context.close();
+
+  const siteContext = await browser.newContext({acceptDownloads:true});
+  const project = await siteContext.newPage();
+  project.on('pageerror',error => failures.push(error.message));
+  await project.goto(base+'/studio/index.html',{waitUntil:'networkidle'});
+  await project.fill('#qs-niche','Тестовая студия интерьерного света');
+  await project.fill('#qs-brand','LUMEN E2E');
+  await project.click('#quick-start [type="submit"]');
+  await project.waitForFunction(()=>document.querySelector('#auto-status').textContent.includes('Готово'));
+  await checkPages(project);
+  await siteContext.close();
 } finally {
   await browser.close();
   server.close();

@@ -48,6 +48,6 @@ test("rejects unknown palette and shape identifiers", () => {
 test("exposes reusable option catalogs", () => {
   const options = listVisualIdentityOptions();
   assert.ok(options.palettes.length >= 12);
-  assert.equal(options.shapes.length, 5);
+  assert.equal(options.shapes.length, 10);
   assert.equal(options.archetypes.length, 10);
 });

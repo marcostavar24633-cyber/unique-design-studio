@@ -55,6 +55,39 @@ try {
   await page.waitForFunction(()=>document.querySelector('#frame')?.srcdoc.includes('E2E'));
   const unwanted=/id="(?:beforeAfter|calculator|pricing|cases|metrics|comparisons|team|stats)"|data-uds-quiz|15 000 ₽|демонстрационные ставки|Иллюстративная схема|demo@example.invalid/;
   assert.doesNotMatch(await page.locator('#frame').getAttribute('srcdoc'),unwanted);
+  const compare = page.locator('[data-compare-design]');
+  const choices = page.locator('.design-comparison');
+  const original = await page.locator('#frame').getAttribute('srcdoc');
+  await compare.click();
+  await choices.waitFor();
+  assert.equal(await choices.locator('iframe[sandbox=""]').count(),10);
+  await choices.locator('.design-shot span').first().waitFor({state:'detached'});
+  for(const frame of await choices.locator('iframe').all()) await frame.contentFrame().locator('h1').first().waitFor({state:'visible'});
+  for (const width of [320,375,390,768,1024,1280,1440]) {
+    await page.setViewportSize({width,height:844});
+    assert.ok(await choices.evaluate(el=>el.scrollWidth <= el.clientWidth+1),'comparison overflow '+width);
+  }
+  await choices.locator('[data-size="390"]').click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.design-shot iframe')].every(frame=>
+    frame.contentWindow && frame.offsetWidth===390 && Math.abs(frame.getBoundingClientRect().width-frame.parentElement.clientWidth)<2));
+  await choices.locator('[data-size="1280"]').click();
+  assert.equal(await choices.locator('iframe').first().evaluate(frame=>frame.offsetWidth),1280);
+  await page.keyboard.press('Escape');
+  await choices.waitFor({state:'detached'});
+  assert.equal(await page.locator('#frame').getAttribute('srcdoc'),original);
+  await compare.click();
+  const pick = choices.getByRole('button',{name:/^Применить вариант/}).first();
+  const chosen = Number(await pick.getAttribute('data-variant'));
+  await pick.click();
+  await page.waitForFunction(id=>JSON.parse(localStorage.getItem('uds:studio:v1'))?.raw?.designVariant===id,chosen);
+  const applied = await page.locator('#frame').getAttribute('srcdoc');
+  assert.notEqual(applied,original);
+  assert.match(applied,/E2E/);
+  await page.locator('#canvas-undo').evaluate(el=>el.click());
+  assert.equal(await page.locator('#frame').getAttribute('srcdoc'),original);
+  await page.locator('#canvas-redo').evaluate(el=>el.click());
+  assert.equal(await page.locator('#frame').getAttribute('srcdoc'),applied);
+  await page.setViewportSize({width:1280,height:720});
   const legacy=JSON.parse(readFileSync(root+'tests/fixtures/legacy-interior.json','utf8'));
   await page.locator('#file').setInputFiles({name:'legacy.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify({...legacy,id:'legacy',niche:'Дизайн интерьера',brand:'Архив',title:'Проект из архива'}))});

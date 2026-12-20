@@ -1,3 +1,4 @@
+import {improvesVisualReview} from '../src/engine/ai-visual-critic.js';
 import {generateAiComposition} from '../src/engine/ai-composition.js';
 import {renderAiComposition} from '../src/engine/ai-composition-render.js';
 import {renderEnrichment} from '../src/engine/ai-enrichment-render.js';
@@ -81,21 +82,35 @@ export async function refineVisualPreview(design, brief, content, options = {}) 
   let visual = await reviewer.inspect(design);
   const history = [];
   for (let i=0; i<2 && reviewer.available() && visual.source === 'ai' && !visual.passed && typeof request === 'function'; i++) {
-    const candidate = await generateAiComposition({...brief, creativeDirection:design.direction,
-      uxArchitecture:design.architecture, previousComposition:composition, correction:visual.issues.map(x=>x.message)},
+    let candidate;
+    try {
+      candidate = await generateAiComposition({...brief, creativeDirection:design.direction,
+      uxArchitecture:design.architecture, previousComposition:composition, correction:visual.issues.map(x=>x.message).concat(history.length&&!history.at(-1).accepted?['Previous refinement was not accepted. Address the reported issues with a different targeted change while preserving the original content, architecture and visual identity.']:[])},
       {request:prompt => request(prompt, {stage:'refine', signal})});
+    } catch {
+      history.push({accepted:false, reason:signal?.aborted?'cancelled':'composition generation failed'});
+      break;
+    }
     if (signal?.aborted) break;
     if (candidate.source !== 'ai') {
       history.push({accepted:false, reason:'composition generation unavailable'});
       break;
     }
     const next = await reviewer.inspect({...design, composition:candidate.composition});
-    const accepted = next.source === 'ai' && !signal?.aborted && !blocking(next) && next.score > visual.score;
-    history.push({accepted, score:next.score, reason:next.reason});
+    const accepted = next.source === 'ai' && !signal?.aborted && improvesVisualReview(visual, next);
+    history.push({accepted, score:next.score, reason:next.reason ?? (accepted ? undefined : 'visual quality gate')});
     if (accepted) {
       composition = candidate.composition;
       visual = next;
     }
   }
-  return {...design, composition, visual, history, visionRequests:reviewer.calls, publicationApproved:false};
+  return {...design, composition, visual, history, cancelled:Boolean(signal?.aborted), visionRequests:reviewer.calls, publicationApproved:false};
+}
+
+// Adapter for generateEnrichedDesign's optional selector. Never approve publication.
+export function createVisualSelector(brief, content, options = {}) {
+  return async (candidates, {signal} = {}) => {
+    const result = await rankVisualPreviews(candidates, brief, content, {...options, signal:signal ?? options.signal});
+    return result.source === 'ai' ? result.recommended?.variant : undefined;
+  };
 }

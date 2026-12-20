@@ -1,6 +1,8 @@
+import {visualReview} from './visual-review.js';
 import { generateEnrichedDesign } from '../src/engine/ai-design-enrichment.js';
 import { designBudget } from './design-budget.js';
 import { buildAiCompositionPrompt, generateAiComposition } from '../src/engine/ai-composition.js';
+import { SPATIAL_UI_CAPABILITY } from '../src/engine/ai-spatial-intent.js';
 import { IMAGE_LIMIT, NO_THINKING, modelOutput, MAX_OUTPUT_TOKENS, RETRY_NOTE, missingFields, aboutNiche, allowRequest, usageOf, addUsage, FORMAT_NOTE } from './ai-utils.js';
 import { runTextModel, DEFAULT_NVIDIA_MODEL, isFreeAiMode, isNvidiaFallbackEnabled } from './nvidia.js';
 import { gatewayStatus, isGatewayConfigured } from './gateway.js';
@@ -107,7 +109,7 @@ export default {
       }, 200, origin);
     }
     if (url.pathname === '/health') {
-      return json({ ok: true, service: 'unique-design-studio-ai' }, 200, origin);
+      return json({ ok: true, service: 'unique-design-studio-ai', capabilities:{ spatialUi:SPATIAL_UI_CAPABILITY,designDiagnostics:3,layoutRecovery:1,elementContractRecovery:2,typedRoleRecovery:1 } }, 200, origin);
     }
     if (url.pathname === '/api/diagnostics') {
       if (request.method !== 'GET') return json({ error: 'Метод не поддерживается' }, 405, origin);
@@ -306,6 +308,16 @@ export default {
       }
       return json({ error: 'Не удалось сгенерировать изображение', details: lastError }, 502, origin);
     }
+    if(url.pathname==='/api/visual-review'){
+      if(request.method!=='POST')return json({error:'Method'},405,origin);
+      if(!ALLOWED_ORIGINS.has(origin))return json({error:'Origin'},403,origin);
+      if(!env.AI?.run)return json({error:'Unavailable'},503,origin);
+      if(!await allowRequest(request,env,Date.now(),{bucket:'visual',requests:4,windowMs:60000}))return json({error:'Limit'},429,origin);
+      const {status,review,failure}=await visualReview(request,env,MODEL,extractJson);
+      const response=json(review?{review}:{error:'Visual review unavailable',failure},status,origin);
+      response.headers.set('Cache-Control','no-store');
+      return response;
+    }
     if (url.pathname !== '/api/generate-landing') {
       return json({ error: 'Маршрут не найден' }, 404, origin);
     }
@@ -326,6 +338,22 @@ export default {
       return json({ error: 'Некорректный JSON' }, 400, origin);
     }
 
+    if(input?.task==='ai-component-variants'){
+      if(typeof input.prompt!=='string'||!input.prompt.trim()||input.prompt.length>6000)return json({error:'Invalid component prompt'},400,origin);
+      const budget=designBudget(1,request.signal);
+      try {
+        const {result}=await runTextModel(env,MODEL,{
+          messages:[{role:'system',content:'Return only JSON with a styles array of at most ten numeric component style objects. Never return HTML, CSS or scripts.'},{role:'user',content:input.prompt}],
+          max_tokens:4000,temperature:0.6,...NO_THINKING
+        },budget.forStage('component'));
+        const parsed=extractJson(modelOutput(result));
+        if(!Array.isArray(parsed?.styles))return json({error:'Invalid component response'},502,origin);
+        return json({styles:parsed.styles.slice(0,10),budget:budget.snapshot(),stageUsage:budget.usage},200,origin);
+      } catch {
+        return json({error:'Component generation unavailable',budget:budget.snapshot()},502,origin);
+      }
+    }
+
     if (input?.task === 'ai-design-pipeline' || input?.task === 'ai-composition') {
       const pipeline = input.task === 'ai-design-pipeline';
       const brief = input.brief;
@@ -337,8 +365,11 @@ export default {
         return json({error:'Invalid content keys'},400,origin);
       }
 
-      // Up to three variants with two UI attempts, two refinements and three assets.
-      const ceiling = pipeline ? 3 * 4 + 2 + 3 : 2;
+      if (pipeline && input.compare === true && input.variantCount !== undefined && input.variantCount !== 2) {
+        return json({error:'Invalid comparison size'},400,origin);
+      }
+      // Legacy callers can compare ten variants. The editor requests two with a bounded diversity retry.
+      const ceiling = pipeline ? 10 * 4 + 2 + 3 : 2;
       const { maxCalls = ceiling } = input;
       if (!Number.isInteger(maxCalls) || maxCalls < 0 || maxCalls > ceiling) {
         return json({error:'Invalid maxCalls', maxAllowed:ceiling},400,origin);
@@ -360,20 +391,23 @@ export default {
         }
         return json({ ...data, ...accounting, budget:stats }, status, origin);
       };
-      const call = (prompt, stage, temperature) => runTextModel(env, MODEL, {
-        messages:[{role:'user', content:prompt}], max_tokens:MAX_OUTPUT_TOKENS, temperature, ...NO_THINKING,
-      }, budget.forStage(stage));
+      const call = (prompt, stage, temperature, maxTokens=MAX_OUTPUT_TOKENS) => {
+        const limit=Math.min(MAX_OUTPUT_TOKENS,maxTokens);
+        return runTextModel(env, MODEL, {
+          messages:[{role:'user', content:prompt}], max_tokens:limit, temperature, ...NO_THINKING,
+        }, budget.forStage(stage,limit));
+      };
 
       if (pipeline) {
         const design = await generateEnrichedDesign(brief, {
           svg:input.svg === true, motion:input.motion === true, scene:input.scene === true,
-          variants:input.compare === true ? 2 : 1, refine:input.refine === true, signal,
-          request: async (prompt, { stage }) => {
-            const { result } = await call(prompt, stage, 0.5);
+          variants:input.compare === true ? (input.variantCount === 2 ? 2 : 10) : 1, refine:input.refine === true, signal,
+          request: async (prompt, { stage, maxTokens }) => {
+            const { result } = await call(prompt, stage, stage==='refine' ? 0.2 : 0.5, maxTokens);
             return extractJson(modelOutput(result));
           },
         });
-        if (design.source !== 'ai') return reply({error:'AI design generation failed',stage:design.stage},502);
+        if (design.source !== 'ai') return reply({error:'AI design generation failed',stage:design.stage,failureKind:design.failureKind,failureDetails:design.failureDetails},502);
         return reply({design},200);
       }
 
@@ -384,9 +418,9 @@ export default {
           const {result, provider, model} = await call(prompt, 'ui', attempt ? 0.3 : 0.65);
           let parsed;
           try { parsed = extractJson(modelOutput(result)); } catch { feedback = 'Return valid JSON.'; continue; }
-          const checked = await generateAiComposition(brief, { request: async () => parsed });
+          const checked = await generateAiComposition(brief, { request: async () => parsed, honorFlat:true });
           if (checked.source !== 'ai') { feedback = checked.fallbackReason.slice(0, 1000); continue; }
-          return reply({composition:checked.composition, provider, model, attempts:attempt + 1},200);
+          return reply({composition:checked.composition, spatialUi:checked.spatialUi, provider, model, attempts:attempt + 1},200);
         }
         return reply({error:'AI returned invalid composition after correction'},502);
       } catch {

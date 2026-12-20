@@ -45,5 +45,16 @@ export function createGitHub({ repo, token = process.env.GITHUB_TOKEN || process
     deleteBranch: ref => api(`${r}/git/refs/heads/${ref.split('/').map(encodeURIComponent).join('/')}`, { method: 'DELETE' }),
     dispatchWorkflow: (file, ref) => api(`${r}/actions/workflows/${file}/dispatches`, { method: 'POST', body: { ref } }),
     workflowRuns: (file, params = '') => api(`${r}/actions/workflows/${file}/runs?per_page=10${params}`).then(d => d.workflow_runs || []),
+    // Read the public release manifest without sending GitHub credentials.
+    publishedRelease: async expected => {
+      const [owner, name] = repo.split('/');
+      const url = new URL(`https://${owner.toLowerCase()}.github.io/${encodeURIComponent(name)}/release.json`);
+      url.searchParams.set('expected', expected);
+      const response = await fetchImpl(url.href, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+      if (!response.ok) return null;
+      const data = await response.json();
+      return data?.schema === 1 && typeof data.commit === 'string' ? data.commit : null;
+    },
+
   };
 }

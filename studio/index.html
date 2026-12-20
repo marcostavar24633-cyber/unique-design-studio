@@ -16,9 +16,9 @@
 <body class="dashboard-mode">
 <header class="top">
   <div class="top__brand"><span class="logo" aria-hidden="true"></span><strong>Unique Design Studio</strong></div>
-  <div class="top__actions">
-    <span class="ai-usage" id="ai-usage" role="status" aria-live="polite" title="Фактическая статистика Cloudflare Workers AI"><span aria-hidden="true">✦</span> AI Neurons: <b id="ai-usage-count">—</b><small id="ai-usage-details">Ожидание статистики</small><select id="ai-usage-range" aria-label="Период статистики AI"><option value="24h">24 часа</option><option value="7d">7 дней</option><option value="30d">30 дней</option></select></span>
+  <span class="ai-usage" id="ai-usage" role="status" aria-live="polite" title="Фактическая статистика Cloudflare Workers AI"><span aria-hidden="true">✦</span><span class="usage-unit">Neurons</span> <b id="ai-usage-count">—</b><small id="ai-usage-details">Ожидание статистики</small><select id="ai-usage-range" aria-label="Период статистики AI"><option value="24h">24 часа</option><option value="7d">7 дней</option><option value="30d">30 дней</option></select></span>
 
+  <div class="top__actions">
     <button type="button" id="dashboard-back" aria-label="Вернуться на главную панель">←<span class="ws-wide"> Главная</span></button>
     <button type="button" id="new" aria-label="Новый проект"><span class="ws-wide">Новый</span><span class="ws-narrow">＋</span></button>
     <button type="button" id="save">В реестр</button>
@@ -54,6 +54,7 @@
 <div class="ws-section">Инструменты</div>
 <button data-dash="editor"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20 5 15 17 3 21 7 9 19ZM14 6 18 10"/></svg><span>Редактор</span></button>
 <button data-dash="visual"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 22 8 12 13 2 8ZM3 12 12 17 21 12M3 16 12 21 21 16"/></svg><span>Дизайн и визуал</span></button>
+<a class="dash-nav-link" href="vector.html"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 22 12 12 22 2 12Z M12 2V22 M2 12H22"/></svg><span>SVG-орнаменты</span></a>
 <a class="dash-nav-link" href="scene-editor.html"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 21 7V17L12 22 3 17V7ZM3 7 12 12 21 7M12 12V22"/></svg><span>3D-редактор</span></a>
 <a class="dash-nav-link" href="templates.html"><svg class="ws-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4H21V20H3ZM3 9H21M10 9V20"/></svg><span>Анализ и шаблоны</span></a>
 <div class="ws-section">Проект</div>
@@ -147,6 +148,7 @@
         <p class="note">Впишите любую нишу — студия сама составит анализ аудитории, ТЗ, тексты, промт и соберёт сайт. Свой промт, контакты и AI-сервер — во вкладке «Свои настройки».</p>
         <div class="field"><label for="auto-niche">Чем вы занимаетесь?</label><input id="auto-niche" required placeholder="Например: ювелирная мастерская, школа сёрфинга, доставка устриц"></div>
         <div class="field"><label for="auto-tier">Стиль</label><select id="auto-tier"><option value="standard">Стандарт</option><option value="premium">Премиум</option><option value="luxury">Люкс</option></select></div>
+        <div class="field"><label for="auto-surface-depth">Пространственный дизайн (3D)</label><select id="auto-surface-depth"><option value="off">Без объёма</option><option value="soft">Мягкий рельеф</option><option value="spatial" selected>Выраженный 3D</option><option value="cinematic">Глубокий 3D</option></select><small>Для архитектуры «Полноэкранная / иммерсивная» с галереей и четырьмя разными фотографиями «Глубокий 3D» включает вращаемую фотогалерею. В фотопроектах она доступна и в режиме «Выраженный 3D».</small></div>
         <div class="row2">
           <div class="field"><label for="auto-brand">Название бренда</label><input id="auto-brand" placeholder="Необязательно"></div>
           <div class="field"><label for="auto-city">Город</label><input id="auto-city" placeholder="Необязательно"></div>

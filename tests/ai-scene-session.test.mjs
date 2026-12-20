@@ -35,3 +35,22 @@ test('adds and removes objects while keeping valid selection and undo history',(
 test('refuses invalid or over-limit object additions',()=>{
  const s=createSceneEditorSession(scene);assert.equal(s.addObject({geometry:'invalid'}),false);for(let i=0;i<23;i++)assert.equal(s.addObject(),true);assert.equal(s.addObject(),false);assert.equal(s.snapshot().scene.objects.length,24);
 });
+
+test('batch append validates every object before one undoable autosave',()=>{
+ const saves=[];
+ const editor=createSceneEditorSession(scene,{autosave:{schedule:value=>saves.push(value)}});
+ const box=scene.objects[0];
+ for(const invalid of [[],[box,{...box,scale:-1}],Array(24).fill(box)]){
+  assert.equal(editor.appendObjects(invalid),false);
+  assert.equal(editor.snapshot().canUndo,false);
+ }
+ assert.equal(saves.length,0);
+ assert.ok(editor.appendObjects([box,box]));
+ assert.equal(saves.length,1);
+ assert.equal(editor.snapshot().selectedIndex,1);
+ assert.ok(editor.undo());
+ assert.equal(editor.snapshot().selectedIndex,0);
+ assert.equal(editor.snapshot().scene.objects.length,1);
+ assert.ok(editor.redo());
+ assert.equal(editor.snapshot().scene.objects.length,3);
+});

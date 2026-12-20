@@ -10,8 +10,9 @@ const profiles = [
 
 export function directions(input, niche = '') {
   const [,profile,paper,ink,ratio,first,imageSpan] = profiles.find(([pattern]) => pattern.test(niche));
-  const names = ['Редакционный', 'Контрастный', 'Компактный'];
-  return [first, ...[0,1,2].filter(i => i !== first)].map(mode => {
+  const names = ['Редакционный', 'Контрастный', 'Компактный','Минимализм','Журнальный','Монументальный','Асимметричный','Воздушный','Модульный','Тёмный премиум'];
+  return [first, ...Array.from({length:10},(_,i)=>i).filter(i => i !== first)].map(variant => {
+    const mode=variant%3;
     const {valid,composition} = validateAiComposition(input);
     if (!valid) throw new Error('Некорректная композиция');
     composition.sections.forEach(({elements, style}, index) => {
@@ -49,7 +50,24 @@ export function directions(input, niche = '') {
         }
       }
     });
-    return {name:names[mode], profile, composition};
+    if(variant>=3){
+      const settings=[
+        [12,32,0,36,400],[28,56,4,56,600],[24,64,8,72,800],
+        [18,40,16,44,700],[36,72,24,44,400],[16,28,12,36,700],[24,48,20,52,800]
+      ][variant-3];
+      composition.sections.forEach(({style,elements},index)=>{
+        const [gap,padding,radius,fontSize,fontWeight]=settings;
+        Object.assign(style,{gap,padding,radius});
+        if(variant===9)Object.assign(style,{background:ink,foreground:paper});
+        for(const e of elements){
+          if(e.role==='heading')Object.assign(e.style,{fontSize,fontWeight,mobileFontSize:28,align:variant===7?'center':'start'});
+          if(e.role==='image')Object.assign(e.style,{imageRadius:radius,imageRatio:variant===4?'3/4':variant===8?'1/1':ratio});
+        }
+      });
+    }
+    const checked=validateAiComposition(composition);
+    if(!checked.valid)throw new Error('Некорректный вариант композиции');
+    return {name:names[variant], profile, composition:checked.composition};
   });
 }
 

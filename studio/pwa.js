@@ -45,16 +45,31 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
       const notice = document.createElement('p');
       notice.id = 'pwa-update';
       notice.setAttribute('role', 'status');
-      notice.textContent = 'Доступна новая версия. Сохраните проект и закройте все окна студии, затем откройте её снова.';
-      document.body.prepend(notice);
+      notice.textContent = 'Доступна новая версия. Сохраните проект, закройте все окна студии и откройте её снова.';
+      const dismiss = document.createElement('button');
+      dismiss.type = 'button';
+      dismiss.textContent = 'Позже';
+      dismiss.addEventListener('click', () => notice.hidden = true);
+      notice.append(dismiss);
+      const placeUpdate = () => {
+        if (document.body.classList.contains('dashboard-mode')) {
+          document.querySelector('.dash-top')?.after(notice);
+        } else {
+          document.querySelector('.layout > .panel')?.prepend(notice);
+        }
+      };
+      placeUpdate();
+      new MutationObserver(placeUpdate).observe(document.body, {attributes:true, attributeFilter:['class']});
     };
     showUpdate();
     let lastCheck = Date.now();
-    document.addEventListener('visibilitychange', () => {
+    const checkUpdate = () => {
       if (document.hidden || !navigator.onLine || Date.now() - lastCheck < 60000) return;
       lastCheck = Date.now();
       registration.update().catch(() => {});
-    });
+    };
+    document.addEventListener('visibilitychange', checkUpdate);
+    window.addEventListener('online', checkUpdate);
     registration.addEventListener('updatefound', () => {
       const worker = registration.installing;
       worker?.addEventListener('statechange', showUpdate);
@@ -84,6 +99,7 @@ async function updateNetworkNotice() {
   const revision = ++networkCheck;
   clearTimeout(retryTimer);
   if (!navigator.onLine) {
+    networkNotice.textContent = 'Нет сети. Можно редактировать локально. Для AI нужно подключение.';
     networkNotice.hidden = false;
     return;
   }

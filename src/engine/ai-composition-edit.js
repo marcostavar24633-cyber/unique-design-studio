@@ -6,6 +6,12 @@ export function editAiComposition(input, operation) {
   if (!initial.valid) return initial;
   const composition = initial.composition;
   const fail = message => ({valid:false,errors:[message],composition:null});
+  if(operation?.type==='page-lighting'){
+    if(operation.lighting===null)delete composition.lighting;
+    else if(operation.lighting&&typeof operation.lighting==='object')composition.lighting={...operation.lighting};
+    else return fail('Invalid lighting');
+    return validateAiComposition(composition);
+  }
   const index = composition.sections.findIndex(section => section.id === operation?.sectionId);
   if (index < 0) return fail('Unknown section');
   const section = composition.sections[index];
