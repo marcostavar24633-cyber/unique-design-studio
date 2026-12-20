@@ -39,6 +39,7 @@ export function compileSceneAssembly(input,{maxObjects=24,maxDepth=5}={}){
  if(!input||typeof input!=='object'||!Array.isArray(input.assemblies)||!input.assemblies.length||
   !Number.isInteger(maxObjects)||maxObjects<1||maxObjects>24||
   !Number.isInteger(maxDepth)||maxDepth<1||maxDepth>8)return bad();
+ if(input.objects!==undefined&&!Array.isArray(input.objects))return bad();
  const output=Array.isArray(input.objects)?[...input.objects]:[];
  if(output.length>maxObjects||input.assemblies.length>maxObjects)return bad();
  const active=new Set();
@@ -58,7 +59,7 @@ export function compileSceneAssembly(input,{maxObjects=24,maxDepth=5}={}){
   if(node.geometry!==undefined){
    if(output.length>=maxObjects||!finite(worldScale,.1,5)||!vec3(worldPos,-10,10))return false;
    const material={...parent.material};
-   for(const key of ['color','roughness','metalness','physical','relief','profile','holes','depth','deformations']){
+   for(const key of ['color','roughness','metalness','physical','relief','profile','holes','depth','bevelRadius','bevelSegments','deformations','materialPreset']){
     if(Object.hasOwn(node,key))material[key]=node[key];
    }
    const part={geometry:node.geometry,position:worldPos,rotation:euler(q),scale:worldScale,...material,...(name?{part:name}:{})};

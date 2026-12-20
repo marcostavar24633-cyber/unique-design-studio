@@ -62,7 +62,7 @@ export function transitionCss(tr, sectionLayout = '') {
   // Градиент лежит поверх стыка, но переход не добавляет секциям пустую полосу в потоке.
   const base = `.uds-transition{display:block;position:relative;z-index:1;width:100%;height:0;pointer-events:none;--ut-from:${from};--ut-to:${to}}.uds-transition::before{content:"";position:absolute;inset-inline:0;top:-${tr.height}px;height:${tr.height * 2}px;pointer-events:none}`;
   const looks = {
-    fade: `.uds-transition--fade::before{background:radial-gradient(ellipse 72% 90% at 50% 50%,var(--ut-from),transparent 72%),linear-gradient(${tr.angle}deg,transparent 15%,var(--ut-to) 50%,transparent 85%);filter:blur(12px);mask-image:linear-gradient(transparent,#000 35%,#000 65%,transparent)}`,
+    fade: `.uds-transition--fade::before{background:radial-gradient(ellipse 85% 98% at 22% 50%,var(--ut-from),transparent 75%),radial-gradient(ellipse 80% 95% at 80% 50%,var(--ut-to),transparent 80%),linear-gradient(${tr.angle}deg,transparent 10%,color-mix(in srgb,var(--ut-to) 32%,transparent) 50%,transparent 90%);filter:blur(16px);mask-image:linear-gradient(transparent,rgba(0,0,0,.68) 35%,rgba(0,0,0,.68) 65%,transparent)}`,
     glow: `.uds-transition--glow::before{background:radial-gradient(ellipse 55% 60% at 50% 50%,var(--ut-from),var(--ut-to) 55%,transparent 75%)}`,
     diagonal: `.uds-transition--diagonal::before{background:linear-gradient(${tr.angle}deg,var(--ut-from),var(--ut-to));clip-path:polygon(0 35%,100% 0,100% 65%,0 100%)}`,
     wave: `.uds-transition--wave::before{background:linear-gradient(${tr.angle}deg,var(--ut-from),var(--ut-to));-webkit-mask:${svgMask(WAVE)} center/100% 100% no-repeat;mask:${svgMask(WAVE)} center/100% 100% no-repeat}`,

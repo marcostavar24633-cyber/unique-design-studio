@@ -101,16 +101,6 @@ export function auditSite(html, concept, input) {
   if (repeatedAlts.length) add('warn', 'img-alt-duplicates', `Повторяются ALT-описания: ${[...new Set(repeatedAlts)].slice(0, 3).join('; ')}. Уточните описания для разных изображений`);
   const weakAlts = descriptiveAlts.filter(alt => alt.length < 8 || alt.length > 160 || /\.(jpe?g|png|webp|gif|avif)$/i.test(alt) || /^img[_ -]?\d+/i.test(alt));
   if (weakAlts.length) add('warn', 'img-alt-quality', `Есть ${weakAlts.length} ALT-описаний, похожих на имя файла, слишком коротких или длинных. Опишите смысл изображения кратко и конкретно`);
-  const labelled = new Set(of('label').map(l => l.attrs.for).filter(Boolean));
-  const controls = tags.filter(t => ['input', 'select', 'textarea'].includes(t.name) && t.attrs.type !== 'hidden');
-  test(controls.every(c => (c.attrs.id && labelled.has(c.attrs.id)) || c.attrs['aria-label']), 'form-labels', `Поля форм подписаны (${controls.length})`, 'Есть поля формы без подписи <label>');
-  if (!imgs.length) add('warn', 'no-images', 'Изображения не предоставлены: вместо фотографий используется абстрактный графический мотив');
-  // Заготовки автопилота вида «[Опишите категорию]» — их должен заменить владелец до публикации.
-  const visible = html.replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ');
-  const holes = [...new Set(visible.match(/\[[А-ЯЁа-яё][^\]\n]{2,120}\]/g) || [])];
-  test(!holes.length, 'placeholders', 'Незаполненных заготовок нет', `На странице остались заготовки — замените их фактами: ${holes.slice(0, 4).join(', ')}${holes.length > 4 ? ` и ещё ${holes.length - 4}` : ''}`, 'warn');
-
-  // Доступные имена ссылок и кнопок, безопасность внешних вкладок и порядок заголовков.
   const textFor = tag => {
     const tail = html.slice(tag.index);
     const openEnd = tail.indexOf('>');
@@ -119,6 +109,17 @@ export function auditSite(html, concept, input) {
     return tail.slice(openEnd + 1, closeAt).replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/gi, ' ').replace(/\s+/g, ' ').trim();
   };
   const idText = new Map(tags.filter(tag => tag.attrs.id).map(tag => [tag.attrs.id, textFor(tag)]));
+  const labelled = new Set(of('label').filter(l => textFor(l).trim()).map(l => l.attrs.for).filter(Boolean));
+  const controls = tags.filter(t => ['input', 'select', 'textarea'].includes(t.name) && t.attrs.type !== 'hidden');
+  test(controls.every(c => (c.attrs.id && labelled.has(c.attrs.id)) || c.attrs['aria-label']?.trim() || (c.attrs['aria-labelledby'] || '').trim().split(/\s+/).some(id => id && idText.get(id)?.trim())), 'form-labels', `Поля форм подписаны (${controls.length})`, 'Есть поля формы без подписи <label>');
+  if (!imgs.length) add('warn', 'no-images', 'Изображения не предоставлены: вместо фотографий используется абстрактный графический мотив');
+  // Заготовки автопилота вида «[Опишите категорию]» — их должен заменить владелец до публикации.
+  const visible = html.replace(/<(style|script)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ');
+  const holes = [...new Set(visible.match(/\[[А-ЯЁа-яё][^\]\n]{2,120}\]/g) || [])];
+  test(!holes.length, 'placeholders', 'Незаполненных заготовок нет', `На странице остались заготовки — замените их фактами: ${holes.slice(0, 4).join(', ')}${holes.length > 4 ? ` и ещё ${holes.length - 4}` : ''}`, 'warn');
+
+  // Доступные имена ссылок и кнопок, безопасность внешних вкладок и порядок заголовков.
+
   const hasName = tag => {
     const a = tag.attrs;
     if (a['aria-label']?.trim() || a.title?.trim()) return true;
@@ -140,8 +141,9 @@ export function auditSite(html, concept, input) {
   const weak = concept.visualSystem.palette.pairs.filter(p => p.ratio < 4.5);
   test(!weak.length, 'contrast', 'Контраст всех текстовых пар не ниже 4.5:1 (WCAG AA)', `Недостаточный контраст: ${weak.map(p => `${p.name} ${p.ratio}:1`).join('; ')}`);
   test(!/<link\b[^>]*stylesheet|<script\b[^>]*\bsrc=/i.test(html), 'self-contained', 'Страница самодостаточна: нет внешних стилей, шрифтов и скриптов', 'Есть внешние ресурсы — проверьте скорость загрузки', 'warn');
-  const kb = Math.round(html.length / 102.4) / 10;
-  test(kb < 150, 'weight', `Вес HTML: ${kb} КБ`, `HTML весит ${kb} КБ — сократите встроенные изображения`, 'warn');
+  const utf8Bytes = new TextEncoder().encode(html).length;
+  const kb = Math.round(utf8Bytes / 102.4) / 10;
+  test(utf8Bytes < 150 * 1024, 'weight', `Вес HTML: ${kb} КБ`, `HTML весит ${kb} КБ — сократите встроенные изображения`, 'warn');
 
   // Визуальные механики: проверяем не только доступность, но и наличие premium motion layer.
   test(/<section\b[^>]*class="[^"]*\bhero\b[^"]*"[^>]*data-scene="[^"]+"/.test(html), 'cinematic-scene', 'У Hero есть визуальная сцена', 'У Hero не задан тип визуальной сцены', 'warn');
@@ -150,7 +152,6 @@ export function auditSite(html, concept, input) {
   test(/@media\s*\([^)]*max-width\s*:/.test(css) && /prefers-reduced-motion/.test(html), 'motion-responsive', 'Анимации учитывают мобильные устройства и reduced motion', 'Не найдены мобильные и reduced-motion ограничения', 'warn');
 
   // Производительность: статические признаки, не реальные замеры Core Web Vitals.
-  const utf8Bytes = new TextEncoder().encode(html).length;
   const inlineImages = imgs.map(i => i.attrs.src || '').filter(src => src.startsWith('data:image/'));
   const inlineBytes = inlineImages.reduce((sum, src) => {
     const payload = (src.split(',')[1] || '').replace(/\s/g, '');
@@ -160,7 +161,7 @@ export function auditSite(html, concept, input) {
   const externalImages = imgs.filter(i => { const src = i.attrs.src || ''; return src.startsWith('http://') || src.startsWith('https://'); }).length;
   const imageKb = Math.round(inlineBytes / 102.4) / 10;
   const documentKb = Math.round(utf8Bytes / 102.4) / 10;
-  test(documentKb <= 250, 'performance-document-size', `Размер HTML: ${documentKb} КБ`, `HTML весит ${documentKb} КБ. Сократите встроенные данные и CSS; ориентир для автономного лендинга — до 250 КБ`, 'warn');
+  test(utf8Bytes <= 250 * 1024, 'performance-document-size', `Размер HTML: ${documentKb} КБ`, `HTML весит ${documentKb} КБ. Сократите встроенные данные и CSS; ориентир для автономного лендинга — до 250 КБ`, 'warn');
   test(inlineBytes <= 250 * 1024, 'performance-inline-images', `Встроенные изображения: ${imageKb} КБ (${inlineImages.length})`, `Встроенные изображения занимают ${imageKb} КБ. Оптимизируйте фотографии или используйте внешнее CDN-хранилище`, 'warn');
   const missingDimensions = imgs.filter(i => !i.attrs.width || !i.attrs.height);
   test(!missingDimensions.length, 'performance-image-dimensions', 'У изображений заданы width и height', `У ${missingDimensions.length} изображений нет width/height. Задайте размеры или резервируйте место через aspect-ratio, чтобы снизить риск CLS`, 'warn');

@@ -44,6 +44,31 @@ try{
  const context=await browser.newContext();
  const page=await context.newPage();
  const base='http://127.0.0.1:'+server.address().port;
+ // Reproduce the reported unstyled, uninitialised scene editor on mobile.
+ const recovery=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ const recoveryPage=await recovery.newPage();
+ await recoveryPage.route('**/studio/scene-editor.css',route=>route.abort());
+ await recoveryPage.route('**/studio/scene-editor.js',route=>route.abort());
+ await recoveryPage.route('https://cdn.jsdelivr.net/**',route=>route.abort());
+ await recoveryPage.goto(base+'/studio/scene-editor.html#orbit');
+ await recoveryPage.locator('#scene-boot-notice[data-state="error"]').waitFor();
+ assert.equal(await recoveryPage.locator('body').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(13, 20, 22)');
+ assert.equal(await recoveryPage.locator('#scene-workspace').evaluate(el=>el.inert),true);
+ assert.equal(await recoveryPage.locator('#save-status').textContent(),'Ошибка загрузки');
+ assert.equal(await recoveryPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.equal(await recoveryPage.locator('style#scene-editor-style').count(),1);
+ await recoveryPage.evaluate(()=>localStorage.setItem('test-scene-recovery','keep'));
+ await recoveryPage.unroute('**/studio/scene-editor.js');
+ await recoveryPage.locator('#scene-retry').click();
+ await recoveryPage.waitForFunction(()=>document.querySelector('#scene-boot-notice')?.dataset.state==='ready');
+ await recoveryPage.locator('#scene-canvas path[fill-rule="evenodd"]').waitFor();
+ assert.equal(await recoveryPage.locator('#scene-workspace').evaluate(el=>el.inert),false);
+ assert.equal(await recoveryPage.locator('#scene-boot-notice').isVisible(),false);
+ assert.equal(await recoveryPage.evaluate(()=>location.hash),'#orbit');
+ assert.equal(await recoveryPage.evaluate(()=>localStorage.getItem('test-scene-recovery')),'keep');
+ assert.equal(await recoveryPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await recovery.close();
+
  await page.goto(base+'/studio/');
  await page.waitForFunction(()=>navigator.serviceWorker.getRegistration().then(r=>r?.active?.state==='activated'),null,{timeout:60000});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
@@ -125,6 +150,15 @@ try{
  await scene.selectOption('#vector-mode','extrude');
  await scene.setInputFiles('#vector-file',{name:'ornament.json',mimeType:'application/json',buffer:downloadedArt});
  await scene.waitForFunction(()=>document.querySelectorAll('#scene-canvas polygon').length===16);
+ await scene.fill('#bevel-radius','0.00001');
+ await scene.locator('#bevel-radius').blur();
+ await scene.fill('#bevel-segments','5');
+ await scene.locator('#bevel-segments').blur();
+ assert.equal(await scene.inputValue('#bevel-segments'),'5');
+ await scene.click('#undo');
+ assert.equal(await scene.inputValue('#bevel-segments'),'3');
+ await scene.click('#undo');
+ assert.equal(await scene.inputValue('#bevel-radius'),'0');
  await scene.fill('#profile-depth','0.35');
  await scene.locator('#profile-depth').blur();
  await scene.click('#undo');
@@ -160,6 +194,11 @@ try{
  assert.equal(await scene.inputValue('#bloom'),'0.05');
  await scene.locator('#scene-canvas circle').waitFor();
  assert.equal(await scene.locator('#object option').count(),2);
+ const standalone=scene.waitForEvent('download');
+ await scene.click('#export-scene-offline');
+ const offlineHtml=readFileSync(await (await standalone).path(),'utf8');
+ assert.match(offlineHtml,/data:text\/javascript;base64,/);
+ assert.doesNotMatch(offlineHtml,/cdn\.jsdelivr\.net/);
  const orbit=await context.newPage();
  await orbit.goto(base+'/studio/scene-editor.html#orbit');
  await orbit.locator('#scene-canvas path[fill-rule="evenodd"]').waitFor();
@@ -178,7 +217,11 @@ try{
  await page.evaluate(() => window.dispatchEvent(new Event('online')));
  await page.waitForFunction(()=>document.querySelector('#network-offline').textContent.includes('Нет связи'));
  assert.equal(await page.locator('#network-offline').isVisible(),true);
+ await context.setOffline(true);
+ await page.waitForFunction(()=>document.querySelector('#network-offline').textContent.startsWith('Нет сети.'));
+ assert.equal(await page.locator('#network-offline').isVisible(),true);
  originUnavailable=false;
+ await context.setOffline(false);
  await page.evaluate(() => window.dispatchEvent(new Event('online')));
  await page.locator('#network-offline').waitFor({state:'hidden'});
  assert.ok(await page.evaluate(async () => (await caches.keys()).includes('uds-shell-'+encodeURIComponent(location.origin+'/studio/')+':previous')));
@@ -196,6 +239,12 @@ try{
  previous = false;
  await page.evaluate(async () => (await navigator.serviceWorker.ready).update());
  await page.waitForSelector('#pwa-update',{state:'attached'});
+ const waitingScene=await context.newPage();
+ await waitingScene.goto(base+'/studio/scene-editor.html');
+ await waitingScene.locator('#scene-update').waitFor({state:'visible'});
+ assert.match(await waitingScene.locator('#scene-update').textContent(),/Сохраните сцену/);
+ await waitingScene.close();
+
  await page.setViewportSize({width:375,height:812});
  await page.evaluate(()=>{
    document.body.classList.remove('dashboard-mode','workspace-settings-collapsed');
@@ -220,6 +269,22 @@ try{
  assert.equal(await reopened.locator('meta[name="test-new-shell"]').count(),1,'new shell is served after activation');
  await reopened.waitForFunction(()=>document.querySelector('#form [data-path="brand"]')?.value==='OFFLINE E2E');
  assert.equal(await reopened.locator('#dashboard').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(13, 20, 22)');
+ // Simulate partial eviction while offline. Recover the exact editor URL
+ // on retry rather than redirecting to the dashboard.
+ await reopened.evaluate(async () => {
+   const prefix = 'uds-shell-'+encodeURIComponent(location.origin+'/studio/')+':';
+   const key = (await caches.keys()).find(name=>name.startsWith(prefix));
+   if (!await (await caches.open(key)).delete('./vector.html')) throw Error('missing vector shell');
+ });
+ originUnavailable=true;
+ await context.setOffline(true);
+ await reopened.goto(base+'/studio/vector.html');
+ await reopened.getByRole('heading',{name:'Не удалось открыть студию'}).waitFor();
+ originUnavailable=false;
+ await context.setOffline(false);
+ await reopened.getByRole('link',{name:'Повторить'}).click();
+ await reopened.locator('#brief').waitFor();
+ assert.equal(reopened.url(),base+'/studio/vector.html');
  await context.close();
  const apple = await browser.newContext({userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',isMobile:true,hasTouch:true});
  const applePage = await apple.newPage();

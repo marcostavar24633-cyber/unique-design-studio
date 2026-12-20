@@ -30,7 +30,7 @@ test('comparison preserves drafts and prioritizes different first screens before
 test('manual architecture stays locked and the last variant remains selectable',()=>{
   const raw={...full,architecture:'editorial',designVariant:1000000};
   const {variants}=rankDesignVariants(raw,{diverse:true,count:99});
-  assert.equal(variants.length,5);
+  assert.equal(variants.length,10);
   assert.ok(variants.some(v=>v.variant===1000000));
   assert.ok(variants.every(v=>v.variant<=1000000 && v.generated.entry.fingerprint.archetype==='editorial'));
   assert.equal(rankDesignVariants(raw,{count:1}).reason,'single');

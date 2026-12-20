@@ -14,7 +14,7 @@ export const SEVERITY_LABELS = { critical: 'Critical', high: 'High', medium: 'Me
 /** Не показываем контроль качества как завершённый без замечаний, требующих просмотра. */
 export function qualityStageStatus(report) {
   if (!report || !report.counts || !Array.isArray(report.findings)) return 'attention';
-  if (report?.counts?.critical || report?.counts?.high) return 'attention';
+  if (report.counts.critical || report.counts.high || report.findings.some(f => !f || !SEVERITIES.includes(f.severity) || f.severity === 'critical' || f.severity === 'high')) return 'attention';
   return report?.findings?.length ? 'review' : 'done';
 }
 
@@ -38,7 +38,7 @@ export const CATEGORIES = Object.freeze({
 // Проверки technical audit → направление. Неизвестные id попадают в «UX».
 const AUDIT_CATEGORY = {
   lang: 'seo', title: 'seo', description: 'seo', 'seo-title-length': 'seo', 'seo-description-length': 'seo', 'og-title': 'seo', 'og-description': 'seo', 'og-image': 'seo',
-  h1: 'hierarchy', landmarks: 'accessibility', 'skip-link': 'accessibility', focus: 'accessibility', 'reduced-motion': 'accessibility', 'form-labels': 'accessibility',
+  'heading-order': 'hierarchy', 'interactive-names': 'accessibility', 'external-target-rel': 'security', h1: 'hierarchy', landmarks: 'accessibility', 'skip-link': 'accessibility', focus: 'accessibility', 'reduced-motion': 'accessibility', 'form-labels': 'accessibility',
   'img-alt': 'accessibility', 'img-alt-empty': 'accessibility', 'img-alt-duplicates': 'accessibility', 'img-alt-quality': 'accessibility',
   'unique-ids': 'functionality', links: 'functionality', 'external-links-unverified': 'functionality', cta: 'commercial', 'cta-path': 'commercial', 'cta-target-unavailable': 'commercial', 'cta-target-invalid': 'commercial', 'booking-path': 'commercial', 'form-delivery': 'functionality',
   'safe-urls': 'security', 'self-contained': 'security',

@@ -20,7 +20,7 @@ export function resolveLayeredValue(options = {}) {
 
 const normalizeFieldStates = raw => Object.fromEntries(Object.entries(raw && typeof raw === 'object' ? raw : {})
   .filter(([, state]) => Object.hasOwn(FIELD_STATES, state)));
-const SITE_INHERITABLE_FIELDS = ['palette', 'accent', 'brandProfile', 'fonts', 'tier', 'navStyle', 'buttonStyle', 'sectionLayout', 'motionStyle', 'imageMask', 'artDirectionPreset', 'cta', 'ctaUrl', 'formAction'];
+const SITE_INHERITABLE_FIELDS = ['palette', 'accent', 'brandProfile', 'fonts', 'tier', 'navStyle', 'buttonStyle', 'surfaceDepth', 'sectionLayout', 'motionStyle', 'imageMask', 'artDirectionPreset', 'cta', 'ctaUrl', 'formAction'];
 
 export const TIERS = { standard: 'Стандарт', premium: 'Премиум', luxury: 'Люкс' };
 /** Класс проекта из любой записи: id, русское название или синоним. */

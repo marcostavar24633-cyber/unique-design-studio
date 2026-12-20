@@ -60,7 +60,7 @@ test('чувствительные файлы допускаются тольк�
   const f = good({ sensitiveFiles: ['worker/wrangler.toml'] });
   assert.equal(evaluate(f, { now: NOW }).eligible, false);
   assert.equal(evaluate({ ...f, labels: [REVIEWED_LABEL] }, { now: NOW }).eligible, true);
-  for (const p of ['.github/workflows/x.yml', 'worker/wrangler.jsonc', 'package.json', 'src/auth.js', 'db/migrations/001.sql', '.env.local']) assert.ok(isSensitivePath(p), p);
+  for (const p of ['.github/workflows/x.yml', 'worker/wrangler.jsonc', 'package.json', 'src/auth.js', 'db/migrations/001.sql', '.env.local', 'scripts/merge-engine/auto.mjs', 'scripts/merge-engine.mjs', 'src/merge/rules.mjs']) assert.ok(isSensitivePath(p), p);
   for (const p of ['studio/studio.js', 'src/engine/render.js', 'tests/studio.test.mjs']) assert.ok(!isSensitivePath(p), p);
 });
 
@@ -366,7 +366,43 @@ test('автоматизация: метка автослияния ставит
   assert.match(label, /head\.repo\.full_name == github\.repository/);
   assert.match(label, /--add-label "merge-engine:auto-merge"/);
   const auto = read('scripts/merge-engine/auto.mjs');
+  assert.match(auto, /p\.head\?\.repo\?\.full_name === REPO/);
   assert.match(auto, /export const HOLD_LABEL = 'merge-engine:hold';/);
   assert.match(auto, /!\(p\.labels \|\| \[\]\)\.some\(label => label\.name === HOLD_LABEL\)/);
   assert.match(read('.github/workflows/update-handoff.yml'), /push:\n    branches: \[main\]/);
+});
+
+ test('published revision does not authorize next merge when main advanced', async () => {
+  const sha = 'm'.repeat(40);
+  const { gh, state } = fakeGitHub({ published: sha });
+  const publishedRelease = gh.publishedRelease.bind(gh);
+  gh.publishedRelease = async (...args) => {
+    const result = await publishedRelease(...args);
+    state.mainSha = 'a'.repeat(40);
+    return result;
+  };
+  const result = await verifyAfterMerge(gh, { mergeSha: sha, sleep: noSleep, attempts: 1 });
+  assert.equal(result.deploy, 'deployed');
+  assert.equal(result.mainMatches, false);
+  assert.equal(result.mainSha, 'a'.repeat(40));
+});
+
+test('release polling stops at elapsed time budget', async () => {
+  const { gh } = fakeGitHub({ runs: [] });
+  let clock = 0;
+  const sleeps = [];
+  const result = await verifyAfterMerge(gh, { mergeSha: 'm'.repeat(40), attempts: 60, intervalMs: 15000, maxWaitMs: 20000, now: () => clock, sleep: async ms => { sleeps.push(ms); clock += ms; } });
+  assert.deepEqual(sleeps, [15000, 5000]);
+  assert.equal(result.deploy, 'unknown');
+});
+
+test('Worker dispatch rechecks main after triggering CI', async () => {
+  const sha='m'.repeat(40);
+  const {gh,calls}=fakeGitHub({runs:[]});
+  gh.getBranch=async()=>({commit:{sha:calls.some(c=>c.url.includes('ci.yml/dispatches'))?'b'.repeat(40):sha}});
+  const result=await verifyAfterMerge(gh,{mergeSha:sha,sleep:noSleep,attempts:1});
+  assert.equal(result.deployDispatched,true);
+  assert.equal(result.workerDeployDispatched,false);
+  assert.match(result.workerDeployError,/main/);
+  assert.ok(!calls.some(c=>c.url.includes('deploy-worker.yml/dispatches')));
 });

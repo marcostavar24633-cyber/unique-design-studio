@@ -26,6 +26,12 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.map(removePreviousShell))).then(() => self.clients.claim()));
 });
+async function readShell(key) {
+  // Storage may be unavailable or evicted after installation. Don't create
+  // an empty cache or let a storage error prevent an online navigation.
+  try { return await caches.match(key, {cacheName: CACHE}); }
+  catch { return undefined; }
+}
 self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || request.headers.has('Authorization') || request.headers.has('Range')) return;
@@ -38,12 +44,16 @@ self.addEventListener('fetch', event => {
   const key = navigation && url.href === home ? index : url.origin + url.pathname;
   if (!allowed.has(key) || (navigation && url.href !== home && url.href !== index && url.href !== sceneEditor && url.href !== vectorEditor)) return;
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE);
     // Keep HTML and its assets on the same installed build until activation.
     // Network-first HTML can mix a new document with old cached JavaScript.
-    const hit = await cache.match(key);
+    const hit = await readShell(key);
     if (hit) return hit;
-    try { return await fetch(request); }
-    catch { return (await cache.match(key)) || (navigation && await cache.match(offline)) || Response.error(); }
+    let response;
+    try { response = await fetch(request); }
+    catch { response = Response.error(); }
+    if (response.type !== 'error' && (!navigation || response.status < 500)) return response;
+    // A concurrent install can finish while the network request is pending.
+    // Never serve HTML for a missing script or mask a permission error.
+    return (await readShell(key)) || (navigation && await readShell(offline)) || response;
   })());
 });

@@ -1,3 +1,4 @@
+import {maxBevelRadius} from '../src/engine/scene-contour.js';
 import {mountSceneBrief} from './scene-brief.js';
 import {orbitExample} from './orbit-example.js';
 import {syncSceneRenderer} from '../src/engine/scene-render-sync.js';
@@ -75,7 +76,16 @@ function refresh(){
  $('relief-value').textContent=Number($('relief').value).toFixed(2);
  $('part-name').value=o.part??'';
  $('edit-depth').hidden=o.geometry!=='extrusion';
+ $('edit-bevel').hidden=!['box','extrusion'].includes(o.geometry);
  $('profile-depth').value=o.depth??'';
+ if(!$('edit-bevel').hidden){
+  const limit=o.geometry==='box'?.25:maxBevelRadius(o);
+  $('bevel-limit').textContent='Максимальный радиус для объекта — '+limit;
+  $('bevel-radius').max=limit;
+  $('bevel-radius').value=o.bevelRadius??0;
+  $('bevel-segments').value=o.bevelSegments??3;
+  $('bevel-segments').disabled=!o.bevelRadius;
+ }
  $('geometry').value=o.geometry;$('color').value=o.color;
  ['x','y','z'].forEach((a,i)=>{$('p'+a).value=o.position[i];$('r'+a).value=o.rotation[i];});
  $('scale').value=o.scale;$('scale-value').value=Number(o.scale).toFixed(1);
@@ -99,7 +109,14 @@ function refreshDeformations(object){
  $('deformation-clear').disabled=!operations.length;
 }
 function choose(index){selected=session.select(Number(index))??0;refresh();}
-function patch(values){if(!session.update(values))refresh();}
+function patch(values){
+ if(!session.update(values)){
+  refresh();
+  if('depth' in values||'bevelRadius' in values||'bevelSegments' in values)status('Проверьте глубину, допустимый радиус и число сегментов.');
+ }
+}
+$('bevel-radius').addEventListener('change',e=>patch({bevelRadius:e.target.valueAsNumber}));
+$('bevel-segments').addEventListener('change',e=>patch({bevelSegments:e.target.valueAsNumber}));
 function updateProjects(){
  if(!store)return;const items=store.list();$('projects').innerHTML='<option value="">Выберите проект</option>'+items.map(x=>'<option value="'+x.id+'">'+x.name.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))+'</option>').join('');
 }
@@ -177,18 +194,21 @@ $('redo').addEventListener('click',()=>{session.redo();});
 $('save').addEventListener('click',()=>{if(!store){status('Хранилище недоступно');return;}autosave?.flush();const ok=store.save(projectId,session.snapshot().scene,{name:projectName});status(ok?'Сохранено':'Ошибка сохранения');updateProjects();});
 $('load').addEventListener('click',()=>{const id=$('projects').value;if(!id||!store)return;const item=store.load(id);if(!item.valid){status('Не удалось загрузить проект');return;}if(!canSwitchProject())return;projectId=id;projectName=item.name;session.reset(item.scene);updateProjects();status('Проект загружен');});
 $('remove').addEventListener('click',()=>{const id=$('projects').value;if(!id||!store)return;if(store.remove(id)){if(id===projectId)autosave?.cancel();updateProjects();status('Проект удалён');}});
-$('export-scene-html').addEventListener('click',async()=>{
+$('export-scene-html').addEventListener('click',()=>downloadScene(false));
+$('export-scene-offline').addEventListener('click',()=>downloadScene(true));
+async function downloadScene(offline){
  const snapshot=session.snapshot().scene;
  try{
   const {scenePlayerMarkup}=await import('../src/engine/scene-player.js');
-  const html='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3D · UNIQUE</title><body>'+scenePlayerMarkup(snapshot)+'</body></html>';
+  let html='<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3D · UNIQUE</title><body>'+scenePlayerMarkup(snapshot)+'</body></html>';
+  if(offline)html=await (await import('./offline-scene.js')).embedSceneRuntime(html);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
-  a.download='unique-3d.html';
+  a.download=offline?'unique-3d-offline.html':'unique-3d.html';
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
  }catch{status('Не удалось подготовить HTML.');}
-});
+}
 $('export').addEventListener('click',()=>{const file=exportSceneProject(session.snapshot().scene,{name:projectName});if(!file)return;const url=URL.createObjectURL(new Blob([file],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='scene-project.json';a.click();URL.revokeObjectURL(url);});
 $('vector-mode').addEventListener('change',()=>{$('depth-field').hidden=$('vector-mode').value!=='extrude';});
 $('add-vector').addEventListener('click',()=>$('vector-file').click());

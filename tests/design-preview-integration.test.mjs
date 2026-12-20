@@ -56,7 +56,7 @@ test('a server limit retains accounting and never sends another request',async()
   assert.equal(result.failureCode,'call_budget_exhausted');
   assert.equal(result.stageUsage.length,1);
   assert.equal(result.budget.blocked,true);
-  assert.equal(result.source,'library');
+  assert.equal(result.source,'unavailable');
 });
 
 test('studio pipeline builds local scene without sharing its brief or spending a fourth AI call',async()=>{
@@ -74,4 +74,29 @@ test('studio pipeline builds local scene without sharing its brief or spending a
  assert.equal(result.assets.spatial.scene.objects.length,3);
  assert.match(result.html,/ai-scene-fallback/);
  assert.doesNotMatch(result.html,/<script/);
+});
+
+test('preview retains every metered dispatch up to the Worker ceiling even after failure',async()=>{
+ for(const [pipeline,limit] of [[true,45],[false,2]]){
+  const usage=Array.from({length:60},(_,i)=>({stage:'ui',usage:{totalTokens:i+1}}));
+  const result=await generateAiPreview(project,{endpoint,pipeline,maxCalls:limit,
+   fetch:async()=>new Response(JSON.stringify({usage,budget:{limit,used:limit}}),{status:502})});
+  assert.equal(result.stageUsage.length,limit);
+  assert.equal(result.stageUsage.at(-1).usage.totalTokens,limit);
+ }
+});
+test('two-design comparison stops after two distinct layouts even with spare budget',async()=>{
+  const answers=[direction,ux,layout(12),direction,ux,layout(8)];
+  const stages=[];
+  const env={AI:{run:async(_,opts)=>{
+    stages.push(opts.messages[0].content);
+    return {response:JSON.stringify(answers.shift()??{})};
+  }}};
+  const preview=await generateAiPreview(project,{...options,maxCalls:12,fetch:(url,init)=>worker.fetch(new Request(url,{
+    ...init,headers:{...init.headers,Origin:'https://marcostavar24633-cyber.github.io'}
+  }),env)});
+  assert.equal(preview.source,'ai');
+  assert.equal(preview.alternatives.length,1);
+  assert.equal(stages.length,6);
+  assert.equal(preview.budget.remaining,6);
 });

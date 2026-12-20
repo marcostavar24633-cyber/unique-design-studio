@@ -1,7 +1,7 @@
 import test from 'node:test';
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
 import assert from 'node:assert/strict';
-import {rankVisualPreviews,refineVisualPreview} from '../scripts/refine-visual-preview.mjs';
+import {rankVisualPreviews,refineVisualPreview,createVisualSelector} from '../scripts/refine-visual-preview.mjs';
 
 const content = {title:'Studio'};
 const brief = {content, requiredKeys:['title']};
@@ -110,4 +110,30 @@ test('failed composition proposal is recorded without spending another vision re
   assert.equal(result.visionRequests,1);
   assert.deepEqual(result.history,[{accepted:false,reason:'composition generation unavailable'}]);
   assert.equal(result.publicationApproved,false);
+});
+
+test('a higher total cannot hide worse usability in screenshot refinement',async()=>{
+ for(const key of ['mobile','typography','ux']){
+  const next=scores(20);
+  next.scores[key]--;
+  const reviews=[scores(5),next];
+  const initial=variants[0].design;
+  const result=await refineVisualPreview(initial,brief,content,{
+   ...options,maxVisionRequests:2,visionRequest:async()=>reviews.shift(),
+   request:async()=>variants[1].design.composition
+  });
+  assert.equal(result.visionRequests,2);
+  assert.equal(result.composition,initial.composition);
+  assert.equal(result.history[0].reason,'visual quality gate');
+ }
+});
+
+test('visual selector returns only a verified winner and honors cancellation',async()=>{
+ const results=[scores(5),scores(20)];
+ const select=createVisualSelector(brief,content,{...options,visionRequest:async()=>results.shift()});
+ assert.equal(await select(variants.slice(0,2)),10);
+ const limited=createVisualSelector(brief,content,{...options,maxVisionRequests:1});
+ assert.equal(await limited(variants.slice(0,2)),undefined);
+ const controller=new AbortController();controller.abort();
+ assert.equal(await select(variants.slice(0,2),{signal:controller.signal}),undefined);
 });

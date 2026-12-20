@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { rankDesignVariants } from '../src/engine/index.js';
 import { buildConcept } from '../src/engine/concept.js';
 
 const project = { brand: 'Studio', niche: 'Дизайн интерьера', title: 'Дизайн интерьера' };
@@ -23,4 +24,19 @@ test('nonfinite variant identifiers use the original design', () => {
   for (const designVariant of ['Infinity', '-Infinity', 'NaN']) {
     assert.deepEqual(buildConcept({ ...project, designVariant }).designDNA, buildConcept(project).designDNA);
   }
+});
+
+test('diverse ranking preserves manual architecture and deterministic variant selection', () => {
+  const input = {...project, architecture:'editorial', designVariant:999999};
+  const options = {diverse:true,count:3,registry:[]};
+  const first = rankDesignVariants(input,options);
+  const second = rankDesignVariants(input,options);
+  assert.equal(first.variants.length,3);
+  assert.equal(new Set(first.variants.map(v=>v.variant)).size,3);
+  assert.deepEqual(first.variants.map(v=>v.variant),second.variants.map(v=>v.variant));
+  for(const v of first.variants){
+    assert.equal(v.generated.concept.designDNA.primaryArchetype,'editorial');
+    assert.ok(v.variant>=0 && v.variant<=1000000);
+  }
+  assert.equal(input.designVariant,999999);
 });

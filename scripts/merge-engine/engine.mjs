@@ -144,7 +144,7 @@ export async function deleteHeadBranch(gh, pr, number) {
  * Упавшую публикацию запускаем заново (до deployRetries раз) отдельным запуском workflow: «Re-run» того же
  * запуска не помогает — GitHub видит в нём два артефакта github-pages и снова падает.
  */
-export async function verifyAfterMerge(gh, { mergeSha, dispatchDeploy = true, sleep, attempts = 60, intervalMs = 15000, deployRetries = 1 }) {
+export async function verifyAfterMerge(gh, { mergeSha, dispatchDeploy = true, sleep, attempts = 60, intervalMs = 15000, deployRetries = 1, maxWaitMs = 10 * 60 * 1000, now = Date.now }) {
   const out = { mainSha: null, mainMatches: false, deploy: 'unknown', deployRetries: 0, failedRuns: [] };
   const main = await gh.getBranch(BASE);
   out.mainSha = main.commit.sha;
@@ -164,6 +164,9 @@ export async function verifyAfterMerge(gh, { mergeSha, dispatchDeploy = true, sl
   if (dispatchDeploy && out.mainMatches) {
     out.deployDispatched = await dispatch();
     try {
+      if ((await gh.getBranch(BASE)).commit.sha !== mergeSha) {
+        throw new Error('main изменился перед запуском Worker');
+      }
       await gh.dispatchWorkflow('deploy-worker.yml', BASE);
       out.workerDeployDispatched = true;
     } catch (e) {
@@ -172,7 +175,8 @@ export async function verifyAfterMerge(gh, { mergeSha, dispatchDeploy = true, sl
     }
   }
   const failed = new Set();
-  for (let i = 0; i < attempts; i++) {
+  const deadline = now() + maxWaitMs;
+  for (let i = 0; i < attempts && now() < deadline; i++) {
     const runs = await gh.workflowRuns('pages.yml', `&branch=${BASE}`).catch(() => []);
     // Самый свежий запуск для коммита слияния, кроме уже признанных неудачными.
     const run = runs.filter(r => r.head_sha === mergeSha && !failed.has(r.id))
@@ -182,6 +186,9 @@ export async function verifyAfterMerge(gh, { mergeSha, dispatchDeploy = true, sl
     out.publishedSha = await gh.publishedRelease(mergeSha).catch(() => null);
     if (out.publishedSha === mergeSha) {
       if (run?.conclusion === 'success') out.deployRun = run.html_url;
+      const current = await gh.getBranch(BASE);
+      out.mainSha = current.commit.sha;
+      out.mainMatches = out.mainSha === mergeSha;
       out.deploy = 'deployed';
       return out;
     }
@@ -198,7 +205,7 @@ export async function verifyAfterMerge(gh, { mergeSha, dispatchDeploy = true, sl
         out.deploy = 'retrying';
       }
     }
-    if (i < attempts - 1) await sleep(intervalMs);
+    if (i < attempts - 1 && now() < deadline) await sleep(Math.min(intervalMs, deadline - now()));
   }
   return out; // не подтверждено — так и сообщаем, сайт не считается опубликованным
 }

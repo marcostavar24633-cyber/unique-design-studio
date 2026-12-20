@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-16T20:09:28.443Z
+Время обновления: 2026-12-19T18:56:22.814Z
 Ветка: main
-Последний commit: 4fe445a7fbfc83847b871f725f6b447bb46a8c49
-Дата коммита: 2026-12-17T00:09:12+04:00
-Сообщение: Validate dense vectors in compound scene assembly (#443)
+Последний commit: ea3c9d3ca61fc45bb13565aba4b94e8dce7d3cc6
+Дата коммита: 2026-12-19T22:56:05+04:00
+Сообщение: Spatial typography: raised, engraved-inspired and satin finishes (#512)
 
 Последние коммиты:
-- 4fe445a · 2026-12-17 · Validate dense vectors in compound scene assembly (#443)
-- 0b4e949 · 2026-12-17 · AI First: expose custom 3D contours and semantic parts (#442)
-- d3ec229 · 2026-12-16 · docs: refresh project handoff
-- b72ec72 · 2026-12-17 · Reject non-indexable deformation buffers (#441)
-- 0846d2e · 2026-12-16 · docs: refresh project handoff
-- 936decf · 2026-12-16 · feat(ai): direct original brief-driven spatial compositions (#440)
-- 88b3178 · 2026-12-16 · docs: refresh project handoff
-- 701634d · 2026-12-16 · Integrate 3D deformation pipeline on current main (#439)
+- ea3c9d3 · 2026-12-19 · Spatial typography: raised, engraved-inspired and satin finishes (#512)
+- 23f21f6 · 2026-12-19 · docs: refresh project handoff
+- f3af6a5 · 2026-12-19 · Adaptive spatial typography: shallower mobile relief (#511)
+- 5b5e24b · 2026-12-19 · docs: refresh project handoff
+- db1c92f · 2026-12-19 · Add accessible zoom controls to interactive 3D scenes (#508)
+- b9822bf · 2026-12-19 · docs: refresh project handoff
+- 09d77c4 · 2026-12-19 · Honor compact device budget when sizing WebGL canvas (#507)
+- 3823e52 · 2026-12-19 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
