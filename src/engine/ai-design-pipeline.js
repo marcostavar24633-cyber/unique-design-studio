@@ -65,7 +65,7 @@ export async function generateAiDesign(brief,{request,signal}={}){
     failureKind='structural-review';
     continue;
   }
-  if(attempt===1&&creative.direction.spatialIntent.mode==='relief'&&!assessSpatialIntent(result.composition,creative.direction.spatialIntent)?.applied){
+  if(creative.direction.spatialIntent.mode==='relief'&&!assessSpatialIntent(result.composition,creative.direction.spatialIntent)?.applied){
    Object.assign(result,completeDepth({...result,direction:creative.direction},true));
   }
   const spatialIntent=assessSpatialIntent(result.composition,creative.direction.spatialIntent);
