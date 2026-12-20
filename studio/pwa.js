@@ -63,11 +63,13 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     };
     showUpdate();
     let lastCheck = Date.now();
-    document.addEventListener('visibilitychange', () => {
+    const checkUpdate = () => {
       if (document.hidden || !navigator.onLine || Date.now() - lastCheck < 60000) return;
       lastCheck = Date.now();
       registration.update().catch(() => {});
-    });
+    };
+    document.addEventListener('visibilitychange', checkUpdate);
+    window.addEventListener('online', checkUpdate);
     registration.addEventListener('updatefound', () => {
       const worker = registration.installing;
       worker?.addEventListener('statechange', showUpdate);
@@ -97,6 +99,7 @@ async function updateNetworkNotice() {
   const revision = ++networkCheck;
   clearTimeout(retryTimer);
   if (!navigator.onLine) {
+    networkNotice.textContent = 'Нет сети. Можно редактировать локально. Для AI нужно подключение.';
     networkNotice.hidden = false;
     return;
   }

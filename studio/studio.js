@@ -261,13 +261,27 @@ function flushScheduledPersist() {
   if (timer || persistIdleRequest || persistTimeout) persist();
   flushEmergencyBackup();
 }
+function canReplaceCurrentProject() {
+  flushScheduledPersist();
+  return !persistFailed || window.confirm(
+    (persistBackupFailed ? PERSIST_ERROR : PERSIST_PENDING) +
+    '\nОткрыть другой проект с риском потерять текущие изменения?'
+  );
+}
+window.addEventListener('beforeunload', event => {
+  flushScheduledPersist();
+  if (!persistFailed) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
 window.addEventListener('pagehide', flushScheduledPersist);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushScheduledPersist(); });
 let emergencyRestorePromise;
 function restoreEmergencyBackupIfNewer() {
   if (!emergencyRestorePromise) emergencyRestorePromise = (async () => {
     try {
-      const backup = await loadEmergencyBackup();
+      // A connection can abort during a navigation. Retry a failed read once.
+      const backup = await loadEmergencyBackup().catch(() => loadEmergencyBackup());
       if (!backup || backup.savedAt <= localSavedAt || !validSnapshot(backup.state)) return false;
       state = {
         raw: backup.state.raw,
@@ -614,7 +628,7 @@ function showDashboardSection(section) {
 }
 function openSavedProject(index) {
   const item = state.library[index];
-  if (!item) return;
+  if (!item || !canReplaceCurrentProject()) return;
   state.analysis = item.analysis ? { projectId: item.raw.id, data: item.analysis } : null;
   load(item.raw, 'Проект открыт из главной панели');
   openWorkspace('editor');
@@ -1286,7 +1300,7 @@ function updateChangePreviewButton() {
   button.disabled = !available;
   button.title = available ? 'Открыть сравнение в отдельной вкладке' : 'Сначала внесите изменение в текущий проект';
 }
-function run() {
+function run(saveChanges = true) {
   const previousResult = result;
   const previousRaw = lastRenderedRaw;
   let changedPreview = null;
@@ -1317,7 +1331,7 @@ function run() {
   renderSpec(); renderConcept(); renderAudit(); renderProduction(); renderRegistry();
   renderPublishManager();
   updateChangePreviewButton();
-  schedulePersist();
+  if (saveChanges) schedulePersist();
 }
 
 // ---------- Publish Manager: local deployment history only ---------- 
@@ -4788,10 +4802,11 @@ $('#change-preview')?.addEventListener('click', () => {
 });
 window.addEventListener('message', event => {
   if (event.origin !== window.location.origin || event.data?.type !== 'uds:apply-preview' || !event.data.raw) return;
+  if (!canReplaceCurrentProject()) return;
   load(event.data.raw, 'Предложенная версия применена в редакторе. Проверьте её перед сохранением или публикацией.');
   window.focus();
 });
-$('#new').addEventListener('click', () => load({ ...EMPTY }, 'Новый проект'));
+$('#new').addEventListener('click', () => canReplaceCurrentProject() && load({ ...EMPTY }, 'Новый проект'));
 $('#import').addEventListener('click', () => $('#file').click());
 $('#file').addEventListener('change', async e => {
   const file = e.target.files[0]; e.target.value = '';
@@ -4801,6 +4816,7 @@ $('#file').addEventListener('change', async e => {
     try { raw = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); } catch { throw new Error('файл повреждён или не является JSON'); }
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('ожидался объект проекта');
     if (!looksLikeProject(raw)) throw new Error('в файле нет проекта студии: нет бренда, ниши, заголовка и позиций. Текущий проект не изменён');
+    if (!canReplaceCurrentProject()) return;
     load(raw, `Импортирован проект: ${file.name}`);
     if (document.body.classList.contains('dashboard-mode')) openWorkspace('editor');
   } catch (err) { toast(`Не удалось импортировать: ${err.message}`); }
@@ -4832,7 +4848,7 @@ $('#save').addEventListener('click', () => {
 });
 $('#view-registry').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.load) { const item = state.library[b.dataset.load]; state.analysis = item.analysis ? { projectId: item.raw.id, data: item.analysis } : null; load(item.raw, 'Проект открыт из реестра'); return; }
+  if (b.dataset.load) { if (!canReplaceCurrentProject()) return; const item = state.library[b.dataset.load]; state.analysis = item.analysis ? { projectId: item.raw.id, data: item.analysis } : null; load(item.raw, 'Проект открыт из реестра'); return; }
   if (b.dataset.del) { state.library.splice(Number(b.dataset.del), 1); run(); return; }
   try {
     if (b.hasAttribute('data-history-save')) {
@@ -4892,7 +4908,8 @@ $('#view-registry').addEventListener('click', async e => {
 });
 
 await restoreEmergencyBackupIfNewer();
-run();
+// Startup is a read. Never promote an empty fallback to the newest snapshot.
+run(false);
 buildForm();
 renderDashboard();
 
@@ -4957,10 +4974,10 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    const pipeline=aiPipelineToggle.checked;
    const compareDesigns=pipeline && aiAssetOptions[3].input.checked;
    const extras=aiAssetOptions.slice(0,3).filter(o=>o.input.checked).length;
-   const maximum=pipeline?(compareDesigns?40:4)+extras+(aiAssetOptions[4].input.checked?2:0):2;
+   const maximum=pipeline?(compareDesigns?12:4)+extras+(aiAssetOptions[4].input.checked?2:0):2;
    limitInput.min=String(pipeline?(compareDesigns?6:3):1);
    limitInput.max=String(maximum);
-   limitInput.value=String(compareDesigns?Math.min(maximum,12+extras+(aiAssetOptions[4].input.checked?2:0)):maximum);
+   limitInput.value=String(maximum);
    budgetNote.textContent='От '+limitInput.min+' до '+maximum+'. Лимит одного запуска на Worker, включая повторы. Не ограничивает Neurons или внутренние запросы стороннего сервера.';
  }
  aiPipelineToggle.addEventListener('change',()=>{

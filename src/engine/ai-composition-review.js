@@ -4,7 +4,7 @@ import {validateAiComposition} from './ai-composition.js';
 export function reviewAiComposition(input, brief={}) {
   const checked=validateAiComposition(input);
   if(!checked.valid) return {score:0,issues:checked.errors.map(message=>({severity:'critical',message})),method:'structural'};
-  const issues=[];
+  const issues=[],adjustments=[];
   const add=(severity,message,sectionId)=>issues.push({severity,message,...(sectionId?{sectionId}:{})});
   const sections=checked.composition.sections;
   const elements=sections.flatMap(s=>s.elements);
@@ -13,11 +13,29 @@ export function reviewAiComposition(input, brief={}) {
   if(!elements.some(e=>e.role==='heading')) add('high','No page heading');
   if(brief.content?.cta&&!elements.some(e=>e.role==='action'&&e.contentKey==='cta')) add('high','Primary action missing');
   for(const section of sections){
-    for(const e of section.elements){
+    const columns=section.style?.mobileColumns??1;
+    const bodySize=Math.max(0,...section.elements.filter(e=>e.role==='text')
+      .map(e=>e.style.mobileFontSize??e.style.fontSize??16));
+    for(const [index,e] of section.elements.entries()){
+      const style={};
+      const size=e.style.mobileFontSize??e.style.fontSize??(e.role==='heading'?32:16);
+      if(e.role==='heading'&&bodySize>0&&size<=bodySize&&bodySize<=56){
+        add('medium','Mobile heading loses hierarchy in '+section.id,section.id);
+        style.mobileFontSize=bodySize+8;
+      }
+      // Estimate width at 320px. Reserve at least half the grid for prose
+      // and the full line for a large headline.
+      const span=e.style.mobileSpan??columns;
+      if((e.role==='text'&&span*2<columns)||
+         (e.role==='heading'&&(style.mobileFontSize??size)>=32&&span<columns)){
+        add('medium','Mobile reading width too narrow in '+section.id,section.id);
+        style.mobileSpan=columns;
+      }
+      if(Object.keys(style).length)adjustments.push({sectionId:section.id,index,style});
       if(['text','list','action'].includes(e.role)&&(e.style.mobileFontSize??e.style.fontSize??16)<14) add('medium','Small mobile text in '+section.id,section.id);
       if(e.role==='heading'&&e.span<=3&&(e.style.fontSize??32)>48) add('medium','Large heading in narrow grid area: '+section.id,section.id);
     }
   }
   const weights={critical:25,high:10,medium:3};
-  return {score:Math.max(0,100-issues.reduce((sum,i)=>sum+weights[i.severity],0)),issues,method:'structural'};
+  return {score:Math.max(0,100-issues.reduce((sum,i)=>sum+weights[i.severity],0)),issues,...(adjustments.length?{adjustments}:{}),method:'structural'};
 }

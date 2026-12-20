@@ -1,7 +1,7 @@
 import test from 'node:test';
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
 import assert from 'node:assert/strict';
-import {rankVisualPreviews,refineVisualPreview} from '../scripts/refine-visual-preview.mjs';
+import {rankVisualPreviews,refineVisualPreview,createVisualSelector} from '../scripts/refine-visual-preview.mjs';
 
 const content = {title:'Studio'};
 const brief = {content, requiredKeys:['title']};
@@ -126,4 +126,14 @@ test('a higher total cannot hide worse usability in screenshot refinement',async
   assert.equal(result.composition,initial.composition);
   assert.equal(result.history[0].reason,'visual quality gate');
  }
+});
+
+test('visual selector returns only a verified winner and honors cancellation',async()=>{
+ const results=[scores(5),scores(20)];
+ const select=createVisualSelector(brief,content,{...options,visionRequest:async()=>results.shift()});
+ assert.equal(await select(variants.slice(0,2)),10);
+ const limited=createVisualSelector(brief,content,{...options,maxVisionRequests:1});
+ assert.equal(await limited(variants.slice(0,2)),undefined);
+ const controller=new AbortController();controller.abort();
+ assert.equal(await select(variants.slice(0,2),{signal:controller.signal}),undefined);
 });

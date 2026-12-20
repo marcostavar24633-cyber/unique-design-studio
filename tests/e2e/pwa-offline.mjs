@@ -217,7 +217,11 @@ try{
  await page.evaluate(() => window.dispatchEvent(new Event('online')));
  await page.waitForFunction(()=>document.querySelector('#network-offline').textContent.includes('Нет связи'));
  assert.equal(await page.locator('#network-offline').isVisible(),true);
+ await context.setOffline(true);
+ await page.waitForFunction(()=>document.querySelector('#network-offline').textContent.startsWith('Нет сети.'));
+ assert.equal(await page.locator('#network-offline').isVisible(),true);
  originUnavailable=false;
+ await context.setOffline(false);
  await page.evaluate(() => window.dispatchEvent(new Event('online')));
  await page.locator('#network-offline').waitFor({state:'hidden'});
  assert.ok(await page.evaluate(async () => (await caches.keys()).includes('uds-shell-'+encodeURIComponent(location.origin+'/studio/')+':previous')));

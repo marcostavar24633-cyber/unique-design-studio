@@ -85,3 +85,18 @@ test('preview retains every metered dispatch up to the Worker ceiling even after
   assert.equal(result.stageUsage.at(-1).usage.totalTokens,limit);
  }
 });
+test('two-design comparison stops after two distinct layouts even with spare budget',async()=>{
+  const answers=[direction,ux,layout(12),direction,ux,layout(8)];
+  const stages=[];
+  const env={AI:{run:async(_,opts)=>{
+    stages.push(opts.messages[0].content);
+    return {response:JSON.stringify(answers.shift()??{})};
+  }}};
+  const preview=await generateAiPreview(project,{...options,maxCalls:12,fetch:(url,init)=>worker.fetch(new Request(url,{
+    ...init,headers:{...init.headers,Origin:'https://marcostavar24633-cyber.github.io'}
+  }),env)});
+  assert.equal(preview.source,'ai');
+  assert.equal(preview.alternatives.length,1);
+  assert.equal(stages.length,6);
+  assert.equal(preview.budget.remaining,6);
+});

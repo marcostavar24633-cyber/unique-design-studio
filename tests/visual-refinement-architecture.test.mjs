@@ -11,11 +11,27 @@ test('visual refinement rejects renamed planned sections before screenshot revie
  motionAudit:async()=>({method:'computed-style',reducedMotionViolations:[]}),
  capture:async()=>{captures++;return {desktop:png,mobile:png}},
  visionRequest:async()=>({scores:{originality:10,composition:10,business:10,typography:5,color:5,imagery:5,mobile:5,ux:3,motion:0},issues:[{severity:'medium',message:'Improve hierarchy'}]}),
- request:async()=>{requests++;return {sections:[{id:'changed',purpose:'Offer',elements}]}}
+ request:async(prompt)=>{requests++;if(requests===2)assert.match(typeof prompt==='string'?prompt:JSON.stringify(prompt),/different targeted change/);return {sections:[{id:'changed',purpose:'Offer',elements}]}}
  });
  assert.equal(requests,2);
  assert.equal(captures,1);
  assert.deepEqual(result.composition,composition);
  assert.deepEqual(result.history.map(x=>x.reason),['architecture drift','architecture drift']);
+ assert.equal(result.publicationApproved,false);
+});
+
+test('cancelled refinement retains the original composition without provider calls',async()=>{
+ const composition={sections:[]};
+ const controller=new AbortController();
+ controller.abort();
+ const result=await refineVisualPreview({composition},{},{},{
+  signal:controller.signal,
+  visionRequest:async()=>{assert.fail('cancelled vision request');},
+  request:async()=>{assert.fail('cancelled generation request');}
+ });
+ assert.equal(result.cancelled,true);
+ assert.equal(result.visionRequests,0);
+ assert.deepEqual(result.composition,composition);
+ assert.deepEqual(result.history,[]);
  assert.equal(result.publicationApproved,false);
 });
