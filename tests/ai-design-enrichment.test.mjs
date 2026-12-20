@@ -101,3 +101,17 @@ test('default enrichment creates validated procedural geometry without a scene r
  assert.ok(result.assets.spatial.scene.objects.length>0);
  assert.deepEqual(stages,['creative','ux','ui']);
 });
+
+test('AI SVG failure recovers original local vector artwork',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign(brief,{scene:false,motion:false,request:async(_, {stage})=>{
+  stages.push(stage);
+  if(stage==='svg')throw Error('offline');
+  return responses[stage];
+ }});
+ assert.equal(result.source,'ai');
+ assert.equal(result.assets.graphic.source,'procedural');
+ assert.ok(result.assets.graphic.scene.shapes.length>0);
+ assert.match(result.assets.graphic.svg,/<svg/);
+ assert.equal(stages.filter(s=>s==='svg').length,1);
+});
