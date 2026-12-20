@@ -10,3 +10,12 @@ test('generates bounded motion and respects reduced motion',async()=>{
 test('rejects invalid targets and excessive motion',()=>{
  for(const e of [{...effect,sectionId:'unknown'},{...effect,duration:9000},{...effect,translateY:'bad'}])assert.equal(validateMotionPlan({effects:[e]},['intro']).valid,false);
 });
+
+test('entry motion never hides or delays primary actions or their parent section',async()=>{
+ const targets=[{id:'intro',elements:[{index:0,role:'heading'},{index:1,role:'action'}]}];
+ const animated={...effect,delay:500,opacity:0,scale:.95};
+ const result=await generateMotionPlan({targets},['intro'],{request:async()=>({effects:[animated,{...animated,elementIndex:1},{...animated,elementIndex:0}]})});
+ assert.equal(result.source,'ai');
+ for(const e of result.effects.slice(0,2))assert.deepEqual([e.delay,e.opacity,e.translateY,e.scale],[0,1,0,1]);
+ assert.deepEqual(result.effects[2],{...animated,elementIndex:0});
+});
