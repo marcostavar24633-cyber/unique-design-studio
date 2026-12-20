@@ -242,6 +242,14 @@ function heroBackground(c) {
 }
 
 // ---------- Hero: 30 композиций ----------
+// The autopilot can reuse the same source sentence for description and offer.
+// Compare only copy already visible in this hero, preserving model and SEO fields.
+function supportingCopy(c,...options) {
+  const key=value=>(value||'').normalize('NFC').trim().replace(/\s+/gu,' ');
+  const visible=new Set(['',key(c.title),key(c.p.niche),key(c.p.description)]);
+  return options.find(value=>!visible.has(key(value)));
+}
+
 const HERO = {
   'product-first'(c) {
     const it = c.p.services[0];
@@ -251,14 +259,15 @@ const HERO = {
     return `<div class="ds-container hero__grid"><div class="hero__copy">${kicker(c)}${h1(c)}${lede(c)}<div class="actions">${cta(c)}${secondary(c, 'items')}</div></div><article class="spotlight ds-card"><div class="spotlight__media">${media}</div>${body}</article></div>`;
   },
   editorial(c) {
-    const aside = c.p.mainOffer ? `<p>${esc(c.p.mainOffer)}</p>` : '';
+    const offer = supportingCopy(c,c.p.mainOffer);
+    const aside = offer ? `<p>${esc(offer)}</p>` : '';
     return `<div class="ds-container">${kicker(c)}${h1(c)}<div class="hero__cols">${lede(c, 'lede dropcap')}<div class="hero__aside">${aside}<div class="actions">${cta(c)}</div></div></div><figure class="hero__figure visual">${visual(c)}</figure></div>`;
   },
   immersive(c) {
     return `<div class="hero__bg" data-parallax>${visual(c)}</div><div class="hero__scrim"></div><div class="ds-container hero__content">${kicker(c)}${h1(c)}${lede(c)}<div class="actions">${cta(c)}${c.order[0] !== 'contact' ? secondary(c, c.order[0]) : ''}</div></div>`;
   },
   asymmetric(c) {
-    const tag = c.p.advantages[0]?.title || c.p.mainOffer;
+    const tag = supportingCopy(c,c.p.advantages[0]?.title,c.p.mainOffer);
     return `<div class="ds-container hero__canvas">${h1(c)}<div class="visual">${visual(c)}</div><div class="hero__note">${kicker(c)}${lede(c)}<div class="actions">${cta(c)}</div></div>${tag ? `<p class="hero__tag">${esc(tag)}</p>` : ''}</div>`;
   },
   catalog(c) {
@@ -342,7 +351,7 @@ const HERO = {
     return `<div class="ds-container campaign-landing__layout"><div class="campaign-landing__copy">${kicker(c)}${h1(c)}${lede(c)}<div class="actions">${cta(c)}${secondary(c, 'items')}</div>${proof ? `<ul class="proof">${proof}</ul>` : ''}</div><figure class="campaign-landing__visual">${visual(c)}</figure></div>`;
   },
   'cover-story'(c) {
-    const caption = c.p.gallery.find(photo => photo.caption)?.caption || c.p.mainOffer;
+    const caption = supportingCopy(c,c.p.gallery.find(photo => photo.caption)?.caption,c.p.mainOffer);
     return `<div class="ds-container cover-story__layout"><div class="cover-story__copy">${kicker(c)}<span class="cover-story__issue">${esc(c.brand)}</span>${h1(c)}${lede(c)}${caption ? `<p class="cover-story__caption">${esc(caption)}</p>` : ''}<div class="actions">${cta(c)}</div></div><figure class="cover-story__visual">${visual(c)}</figure></div>`;
   },
   'split-screen'(c) {
