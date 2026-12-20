@@ -14,8 +14,8 @@ export function reviewAiComposition(input, brief={}) {
   if(brief.content?.cta&&!elements.some(e=>e.role==='action'&&e.contentKey==='cta')) add('high','Primary action missing');
   for(const section of sections){
     const columns=section.style?.mobileColumns??1;
-    const bodySize=Math.max(0,...section.elements.filter(e=>e.role==='text')
-      .map(e=>e.style.mobileFontSize??e.style.fontSize??16));
+    const bodySize=Math.max(0,...section.elements.filter(e=>['text','list'].includes(e.role))
+      .map(e=>Math.max(e.role==='list'?14:0,e.style.mobileFontSize??e.style.fontSize??16)));
     for(const [index,e] of section.elements.entries()){
       const style={};
       const size=e.style.mobileFontSize??e.style.fontSize??(e.role==='heading'?32:16);
@@ -26,10 +26,15 @@ export function reviewAiComposition(input, brief={}) {
       // Estimate width at 320px. Reserve at least half the grid for prose
       // and the full line for a large headline.
       const span=e.style.mobileSpan??columns;
-      if((e.role==='text'&&span*2<columns)||
+      if((['text','list','action'].includes(e.role)&&span*2<columns)||
          (e.role==='heading'&&(style.mobileFontSize??size)>=32&&span<columns)){
         add('medium','Mobile reading width too narrow in '+section.id,section.id);
-        style.mobileSpan=columns;
+        style.mobileSpan=e.role==='action'?Math.ceil(columns/2):columns;
+      }
+      if(['list','action'].includes(e.role)&&size<14)style.mobileFontSize=14;
+      if(['text','list'].includes(e.role)&&(e.style.mobileLineHeight??e.style.lineHeight??140)<120){
+        add('medium','Tight mobile line spacing in '+section.id,section.id);
+        style.mobileLineHeight=140;
       }
       if(Object.keys(style).length)adjustments.push({sectionId:section.id,index,style});
       if(['text','list','action'].includes(e.role)&&(e.style.mobileFontSize??e.style.fontSize??16)<14) add('medium','Small mobile text in '+section.id,section.id);

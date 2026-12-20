@@ -59,3 +59,25 @@ test('mobile hierarchy and reading width improve without an inference call or de
  const disabled=await refineAiDesign({composition:input},brief,{maxAttempts:0});
  assert.equal(disabled.composition,input);
 });
+
+test('mobile list and action repairs preserve copy, reading order and desktop layout',async()=>{
+ const input={sections:[{id:'intro',purpose:'Offer',style:{mobileColumns:4},elements:[
+  {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{mobileFontSize:14}},
+  {role:'list',contentKey:'features',column:1,span:8,row:2,mobileOrder:3,style:{fontSize:12,mobileSpan:1,lineHeight:110}},
+  {role:'action',contentKey:'cta',column:9,span:4,row:2,mobileOrder:2,style:{mobileSpan:1,mobileFontSize:13}}
+ ]}]};
+ const before=structuredClone(input);
+ let calls=0;
+ const run=composition=>refineAiDesign({composition},brief,{target:100,request:()=>calls++});
+ const result=await run(input);
+ assert.equal(calls,0);
+ assert.equal(result.review.score,100);
+ assert.deepEqual(input,before);
+ const [heading,list,cta]=before.sections[0].elements;
+ heading.style.mobileFontSize=22;
+ Object.assign(list.style,{mobileSpan:4,mobileFontSize:14,mobileLineHeight:140});
+ Object.assign(cta.style,{mobileSpan:2,mobileFontSize:14});
+ assert.deepEqual(result.composition,before);
+ assert.deepEqual((await run(result.composition)).composition,before);
+ assert.equal(calls,0);
+});
