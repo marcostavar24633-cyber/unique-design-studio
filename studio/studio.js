@@ -5640,13 +5640,14 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  const interactiveScene=document.createElement('input');
  interactiveScene.type='checkbox';
  interactiveScene.id='ai-webgl-export';
+ interactiveScene.checked=true;
  interactiveLabel.append(interactiveScene,' Интерактивное 3D в HTML');
  const offlineLabel=document.createElement('label');
  const offlineScene=document.createElement('input');
  offlineScene.type='checkbox';
  offlineScene.id='ai-offline-3d';
  offlineScene.checked=false;
- offlineLabel.hidden=true;
+ offlineLabel.hidden=!interactiveScene.checked;
  offlineLabel.append(offlineScene,' Встроить Three.js для 3D без сети. Если отключить, библиотека загрузится с jsDelivr.');
  interactiveScene.addEventListener('change',()=>{offlineLabel.hidden=!interactiveScene.checked;});
  sceneFile.onchange=async()=>{
@@ -5685,7 +5686,8 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    if(!draft || draft.projectId!==result.project.id) return;
    try {
      const rendered=renderDraft(draft,{interactive:interactiveScene.checked});
-     if(interactiveScene.checked&&!rendered.html.includes('data-uds-player')&&!rendered.html.includes('data-ai-transition-geometry=')){
+     const hasSpatialAsset=Boolean(draft.assets?.spatial?.scene);
+     if(interactiveScene.checked&&hasSpatialAsset&&!rendered.html.includes('data-uds-player')&&!rendered.html.includes('data-ai-transition-geometry=')){
        aiPreviewStatus.textContent='Сначала добавьте 3D-сцену или отключите интерактивное 3D.';
        return;
      }
@@ -5694,7 +5696,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      const bodyHtml=hasTransitions?(await import('../src/engine/ai-transition-player.js')).appendTransitionPlayer(rendered.html):rendered.html;
      if(!currentDraft(draft)||dirtyCopy)return;
      let html='<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(draft.content.title || result.project.brand || 'Индивидуальный сайт')+'</title><meta name="description" content="'+esc(draft.content.description || result.project.description || '')+'"><style>body{margin:0}'+rendered.css+'</style></head><body>'+bodyHtml+'</body></html>';
-     const offline=interactiveScene.checked&&offlineScene.checked;
+     const offline=interactiveScene.checked&&offlineScene.checked&&bodyHtml.includes('data-uds-player');
 
      if(offline){
        html=await (await import('./offline-scene.js')).embedSceneRuntime(html);

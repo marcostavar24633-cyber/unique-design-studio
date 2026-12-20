@@ -155,14 +155,14 @@ export async function generateAiPreview(input, options = {}) {
       const finish=design=>completeDepth(design,options.spatialDepth??project.passthrough.surfaceDepth??true);
       result=finish(result);
       if(result.alternatives)result.alternatives=result.alternatives.map(finish);
-      if(options.scene==='procedural'){
+      if(options.scene==='procedural'||!result.assets?.spatial?.scene){
         const {generateProceduralScene}=await import('./procedural-scene.js');
         const text=options.sceneBrief?.trim()||[project.title,project.visualDirection].filter(Boolean).join(', ')||project.brand;
         const spatial=generateProceduralScene(text.slice(0,1000),{mobile:options.mobile===true,mode:'cinematic'});
         result.assets={...result.assets,spatial};
       }
       const base=renderAiComposition(result.composition,content);
-      const rendered=result.assets?(await import('./ai-enrichment-render.js')).renderEnrichment(base,result.composition,result.assets):base;
+      const rendered=result.assets?(await import('./ai-enrichment-render.js')).renderEnrichment(base,result.composition,result.assets,{interactive:options.interactive===true}):base;
       return {...result,...rendered,...diagnostics,warnings:[...(result.warnings??[]),...(rendered.warnings??[])],review:reviewAiComposition(result.composition,modelBrief),project,content};
     } catch {
       return {...diagnostics,failureStage:'rendering',source:'unavailable',fallbackReason:'AI rendering failed'};

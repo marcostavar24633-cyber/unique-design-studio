@@ -8,7 +8,7 @@ import {generateDecorativeSvg} from './ai-svg.js';
 import {generateMotionPlan} from './ai-motion.js';
 import {generateScene} from './ai-scene.js';
 import {scenePlacementCandidates} from './ai-scene-placement.js';
-export async function generateEnrichedDesign(brief,{request,signal,svg=true,motion=true,scene=false,variants=1,refine=false,selectVisual}={}){
+export async function generateEnrichedDesign(brief,{request,signal,svg=true,motion=true,scene='procedural',variants=1,refine=false,selectVisual}={}){
  let design;
  let ranking,variant,alternatives,selectionMethod;
  if(variants>1){
@@ -34,7 +34,7 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
  }else design=await generateAiDesign(brief,{request,signal});
  if(design.source==='ai'&&refine===true)design=await refineAiDesign(design,brief,{request,signal});
  if(design.source!=='ai'||signal?.aborted)return signal?.aborted?{source:'unavailable',stage:'cancelled',composition:null}:design;
- const context={direction:design.direction,architecture:design.architecture};
+ const context={direction:design.direction,architecture:design.architecture,visualConsistency:{palette:design.composition.palette??design.composition.theme??null,lighting:design.composition.lighting??null,guidance:'Coordinate vector colors, 3D materials and lighting with the validated composition; preserve text contrast and original subject-specific geometry.'}};
  const call=stage=>async prompt=>{
   if(signal?.aborted)throw new Error('Cancelled');
   const result=await request(prompt,{stage,signal});
@@ -47,14 +47,20 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
   .map(e=>brief.content?.[e.contentKey])).filter(t=>typeof t==='string').slice(0,4).map(t=>t.slice(0,120));
  const sceneBrief=typeof brief.sceneBrief==='string'?brief.sceneBrief.trim().slice(0,1000):'';
  const candidates=scene?scenePlacementCandidates(design.composition):[];
- const [graphic,animation,spatial]=await Promise.all([
+ const [requestedGraphic,animation,requestedSpatial]=await Promise.all([
   svg==='procedural'?generateVectorArt(JSON.stringify(brief)??''):svg?generateDecorativeSvg({...context,subject},{request:call('svg')}):{source:'disabled',svg:null},
   motion?generateMotionPlan({...context,targets},ids,{request:call('motion')}):{source:'disabled',effects:[]},
-  // Explicit opt-in only: arbitrary sites never receive decorative geometry by default.
+  // Default to local brief-derived geometry without extra provider calls; explicit modes remain supported.
   scene==='assembly'?compileSceneAssembly(brief.sceneAssembly??{}):
   scene==='procedural'?generateProceduralScene(String(brief.sceneBrief??brief.content?.title??design.direction.concept).slice(0,1000)):
   scene?(candidates.length?generateScene({...context,...(sceneBrief?{sceneBrief}:{})},{request:call('scene'),sectionCandidates:candidates}):{source:'unavailable',scene:null,valid:false,reason:'no-suitable-section'}):{source:'disabled',scene:null}
  ]);
  if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
+ const graphic=svg===true&&(!requestedGraphic.scene||requestedGraphic.source==='unavailable')
+  ?generateVectorArt(JSON.stringify({subject,direction:design.direction}).slice(0,2000))
+  :requestedGraphic;
+ const spatial=scene===true&&(!requestedSpatial.scene||requestedSpatial.valid===false)
+  ?generateProceduralScene(sceneBrief||String(brief.content?.title??design.direction.concept).slice(0,1000))
+  :requestedSpatial;
  return {...design,ranking,variant,alternatives,selectionMethod,assets:{graphic,animation,spatial},warnings:[...(design.warnings??[]),...Object.entries({graphic,animation,spatial}).filter(([,v])=>v.source==='unavailable'||v.valid===false).map(([key])=>key+' unavailable')]};
 }
