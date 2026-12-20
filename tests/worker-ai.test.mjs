@@ -846,9 +846,10 @@ test('Worker preserves a validated UI layout with malformed optional decoration 
  const body=await response.json();
  assert.equal(response.status,200);
  assert.equal(body.design.source,'ai');
- assert.deepEqual(body.design.spatialUi,{surfaces:0,extrusions:0,contours:0});
+ assert.deepEqual(body.design.spatialUi,{surfaces:0,extrusions:1,contours:0});
  assert.ok(body.design.warnings.includes('invalid spatial decoration omitted'));
- assert.equal(body.design.composition.sections[0].elements[0].style.spatial,undefined);
+ assert.equal(body.design.composition.sections[0].elements[0].style.spatial.type,'extrusion');
+ assert.ok(body.design.composition.sections[0].elements[0].style.spatial.depth<99);
  assert.equal(body.budget.used,3);
  assert.equal(env.calls.length,3);
 });
@@ -963,7 +964,8 @@ test('one budget covers variant ranking, extra attempts and concurrent optional 
   assert.equal(body.design.ranking.length, 1);
   assert.equal(body.design.assets.graphic.source, 'ai');
   assert.equal(body.design.assets.animation.source, 'unavailable');
-  assert.equal(body.design.assets.spatial.source, 'unavailable');
+  assert.equal(body.design.assets.spatial.source, 'procedural');
+  assert.ok(body.design.assets.spatial.scene.objects.length>0);
 });
 
 test('composition aggregates usage for rejected and accepted UI attempts, checking content roles', async () => {

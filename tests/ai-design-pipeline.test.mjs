@@ -84,7 +84,7 @@ test('recovery retains valid spatial details and limits excess contours without 
  assert.equal(input.sections[3].elements[15].style.spatial.contour.length,4);
 });
 
-test('failed contour correction retains the recovered layout and both warnings',async()=>{
+test('failed mandatory contour correction rejects incomplete generation',async()=>{
  const broken=structuredClone(ui);
  broken.sections[0].style={spatial:{type:'surface',depth:4,contour:[[0,0],[100,100],[0,100],[100,0]]}};
  const calls=[];
@@ -93,9 +93,8 @@ test('failed contour correction retains the recovered layout and both warnings',
   if(stage==='ux')return ux;
   return calls.length===3?broken:null;
  }});
- assert.equal(result.source,'ai');assert.deepEqual(calls,['creative','ux','ui','ui']);
- assert.equal(result.spatialIntent.applied,false);assert.equal(result.spatialUi.surfaces,1);
- assert.deepEqual(result.warnings,['invalid spatial decoration omitted','spatial UI intent not applied']);
+ assert.equal(result.source,'unavailable');assert.deepEqual(calls,['creative','ux','ui','ui']);
+ assert.equal(result.composition,null);
 });
 
 test('model-only numeric repair preserves valid placement, spatial effects and content',async()=>{

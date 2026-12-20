@@ -24,7 +24,12 @@ export function renderEnrichment(rendered,composition,assets={},{interactive=fal
  if(['ai','procedural'].includes(assets.graphic?.source)){
   try{
    const svg=renderDecorativeSvg(assets.graphic.scene);
-   html=html.replace('</main>','<div class="ai-decoration" aria-hidden="true">'+svg+'</div></main>');
+   const decoration='<div class="ai-decoration" aria-hidden="true">'+svg+'</div>';
+   const placement=planScenePlacement(composition);
+   const hasSpatial=['ai','procedural','project','assembly'].includes(assets.spatial?.source);
+   const placed=!hasSpatial&&placement.status==='section'?insertSceneSection(html,placement,decoration):null;
+   html=placed??html.replace('</main>',()=>decoration+'</main>');
+   if(placed)css+='.ai-spatial{min-width:0;width:100%;grid-column:var(--scene-col)/span var(--scene-span);grid-row:var(--scene-row)}@media(max-width:700px){.ai-spatial{grid-column:1/-1;grid-row:auto;order:var(--scene-mobile)}}';
    css+='.ai-decoration{max-width:480px;margin:24px auto;pointer-events:none}.ai-decoration svg{display:block;width:100%;height:auto}';
   }catch{warnings.push('Invalid decorative scene');}
  }
@@ -46,7 +51,12 @@ export function renderEnrichment(rendered,composition,assets={},{interactive=fal
   try{
    const placement=planScenePlacement(composition,assets.spatial.placement?.sectionId);
    if(placement.status==='no-fit'){
-    warnings.push('No suitable section for spatial scene');
+    if(assets.spatial.source==='procedural'){
+     const markup=interactive?scenePlayerMarkup(assets.spatial.scene):'<div class="ai-scene-fallback" aria-hidden="true">'+renderSceneFallback(assets.spatial.scene,{thumbnail:true})+'</div>';
+     if(!html.includes('</main>'))throw new Error('Spatial appendix target missing');
+     html=html.replace('</main>',()=>'<section class="ai-spatial-appendix" aria-label="3D">'+markup+'</section></main>');
+     css+='.ai-spatial-appendix{width:100%;max-width:640px;margin:24px auto;min-width:0}.ai-spatial-appendix svg,.ai-spatial-appendix [data-uds-player]{display:block;width:100%;max-width:100%;height:auto}';
+    }else warnings.push('No suitable section for spatial scene');
    }else{
     const markup=interactive?scenePlayerMarkup(assets.spatial.scene):
      '<div class="ai-scene-fallback" aria-hidden="true">'+renderSceneFallback(assets.spatial.scene,{thumbnail:true})+'</div>';

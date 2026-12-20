@@ -2,7 +2,7 @@ import worker from '../worker/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-test('Worker scopes typography fixes while enforcing flat art direction within four dispatches',async()=>{
+test('Worker scopes typography fixes while normalizing flat art direction to relief within four dispatches',async()=>{
   const direction={concept:'Grid',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain'],spatialIntent:{mode:'flat',rationale:'Readable archive'}};
   const content={title:'Hidden headline',a:'One',b:'Two',c:'Three',d:'Four'};
   const ux={sections:[['title'],['a','b','c','d']].map((contentKeys,i)=>({
@@ -27,7 +27,8 @@ test('Worker scopes typography fixes while enforcing flat art direction within f
   const body=await response.json();
   assert.equal(response.status,200);
   assert.equal(body.design.review.score,100);
-  assert.equal(body.design.spatialUi.extrusions,0);
+  assert.equal(body.design.spatialUi.extrusions,1);
+  assert.equal(body.design.direction.spatialIntent.mode,'relief');
   assert.equal(body.design.composition.sections[1].elements[0].span,12);
   assert.equal(body.design.composition.lighting.angle,70);
   assert.equal(body.budget.used,4);

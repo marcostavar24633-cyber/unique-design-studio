@@ -2,7 +2,8 @@ import {reviewAiComposition} from './ai-composition-review.js';
 import {generateCreativeDirection} from './ai-creative-direction.js';
 import {generateUxArchitecture} from './ai-ux-architecture.js';
 import {generateAiComposition,planSectionRepair,validateAiComposition} from './ai-composition.js';
-import {assessSpatialIntent,SPATIAL_INTENT_WARNING} from './ai-spatial-intent.js';
+import {completeDepth} from './ai-spatial-depth.js';
+import {assessSpatialIntent} from './ai-spatial-intent.js';
 export async function generateAiDesign(brief,{request,signal}={}){
  const stages=[];
  const call=(stage,maxTokens)=>async prompt=>{
@@ -15,12 +16,13 @@ export async function generateAiDesign(brief,{request,signal}={}){
  if(typeof request!=='function')return fail('creative',['AI provider unavailable']);
  const creative=await generateCreativeDirection(brief,{request:call('creative')});
  if(creative.source!=='ai')return fail('creative',creative.errors);
+ if(!creative.direction.spatialIntent||creative.direction.spatialIntent.mode==='flat')creative.direction.spatialIntent={mode:'relief',rationale:'Required dimensional focal treatment adapted to the brief.'};
  stages.push('creative');
  const ux=await generateUxArchitecture(brief,creative.direction,{request:call('ux')});
  if(ux.source!=='ai')return fail('ux',ux.errors);
  stages.push('ux');
  let repair=null;
- let feedback='',safeCandidate=null,attempts=0,failureKind='stage-response',failureDetails=[];
+ let feedback='',attempts=0,failureKind='stage-response',failureDetails=[];
  for(let attempt=0;attempt<2&&!signal?.aborted;attempt++){
   attempts=attempt+1;
   const context={...brief,creativeDirection:creative.direction,uxArchitecture:ux.architecture,correction:feedback};
@@ -63,20 +65,17 @@ export async function generateAiDesign(brief,{request,signal}={}){
     failureKind='structural-review';
     continue;
   }
+  if(creative.direction.spatialIntent.mode==='relief'&&!assessSpatialIntent(result.composition,creative.direction.spatialIntent)?.applied){
+   Object.assign(result,completeDepth({...result,direction:creative.direction},true));
+  }
   const spatialIntent=assessSpatialIntent(result.composition,creative.direction.spatialIntent);
   const candidate={...result,review,direction:creative.direction,architecture:ux.architecture,stages,spatialIntent};
   if(spatialIntent&&!spatialIntent.applied){
-   // Preserve the valid functional layout if the already-budgeted correction
-   // cannot achieve optional styling, rather than invent geometry or fail it.
-   if(!safeCandidate||review.score>safeCandidate.review.score)safeCandidate=candidate;
+   failureKind='spatial-intent-missing';
    feedback=spatialIntent.correction;continue;
   }
   stages.push('ui');
   return {...candidate,attempts};
- }
- if(safeCandidate&&!signal?.aborted){
-  stages.push('ui');
-  return {...safeCandidate,attempts,warnings:[...(safeCandidate.warnings??[]),SPATIAL_INTENT_WARNING]};
  }
  return fail('ui',[signal?.aborted?'Cancelled':feedback],signal?.aborted?'cancelled':failureKind,failureDetails);
 }
