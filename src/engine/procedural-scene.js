@@ -62,6 +62,53 @@ function parse(text){
  return {groups,background};
 }
 
+// These are explicit art-direction phrases, not material or color names.
+// A golden object alone must not silently change the lighting profile.
+const lightPhrases=[
+ [/\bsoftbox\b|софтбокс|мягк[а-яё]*\s+(?:свет|освещен)|\bsoft\s+light(?:ing)?\b/,'softbox'],
+ [/\bdaylight\b|дневн[а-яё]*\s+(?:свет|освещен)|естественн[а-яё]*\s+свет|\bnatural\s+light(?:ing)?\b/,'daylight'],
+ [/(?:драматич|контрастн)[а-яё]*\s+(?:свет|освещен)|\bdramatic\s+light(?:ing)?\b/,'dramatic'],
+ [/кинематограф[а-яё]*\s+(?:свет|освещен)|\bcinematic\s+light(?:ing)?\b/,'cinematic'],
+ [/т[её]пл[а-яё]*\s+(?:свет|освещен)|\bwarm\s+light(?:ing)?\b/,'warm'],
+ [/студийн[а-яё]*\s+(?:свет|освещен)|\bstudio\s+light(?:ing)?\b/,'studio']
+];
+const cameraPhrases=[
+ [/вид\s+спереди|фронтальн[а-яё]*\s+ракурс|\bfront\s+(?:view|camera)\b/,[0,0,7.5],'front'],
+ [/три\s+четверти|изометри|\bthree[- ]quarter(?:s)?\b|\bisometric\b/,[4.1,2.5,5.8],'three-quarter'],
+ [/вид\s+сверху|верхн[а-яё]*\s+ракурс|\btop\s+view\b|\boverhead\b/,[0,6.8,3.2],'high'],
+ [/вид\s+сбоку|боков[а-яё]*\s+ракурс|\bside\s+view\b/,[7.1,0,2.3],'side'],
+ [/вид\s+снизу|нижн[а-яё]*\s+ракурс|\blow[- ]angle\b/,[0,-3.3,6.7],'low']
+];
+const clamp=(n,min,max)=>Math.min(max,Math.max(min,n));
+function numberSetting(text,pattern){
+ const match=text.match(pattern);
+ if(!match)return undefined;
+ const n=Number(match[1].replace(',','.'));
+ return Number.isFinite(n)?n*(match[2]?0.01:1):undefined;
+}
+function sceneArtDirection(text,direction){
+ const overrides={};
+ const lighting=lightPhrases.find(([pattern])=>pattern.test(text))?.[1];
+ if(lighting)overrides.lighting=lighting;
+ const exposure=numberSetting(text,/(?:экспозици[яию]|\bexposure\b)\s*[:=]?\s*([+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+))/);
+ if(exposure!==undefined)overrides.exposure=clamp(exposure,.25,3);
+ const bloom=numberSetting(text,/(?:свечени[ея]|\bbloom\b)\s*[:=]?\s*([+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+))\s*(%)?/);
+ const maxBloom=direction.quality==='economy'?0:direction.mobile ? .15 : 1;
+ if(/без\s+свечения|\bno\s+bloom\b/.test(text))overrides.bloom=0;
+ else if(bloom!==undefined)overrides.bloom=clamp(bloom,0,maxBloom);
+ const camera=cameraPhrases.find(([pattern])=>pattern.test(text));
+ return {look:{lighting:direction.lighting,exposure:direction.exposure,bloom:direction.bloom,...overrides},
+  lookOverrides:overrides,camera:camera?[...camera[1]]:[0,0,7.5],cameraAngle:camera?.[2]??'front'};
+}
+
+// Preserve manually authored lighting fields unless the new brief explicitly
+// replaces them. The exact combined model is used for preview and application.
+export function proceduralPreviewScene(result,previousLook){
+ if(!result?.valid)return null;
+ const look=previousLook?{...previousLook,...result.lookOverrides}:result.scene.look;
+ return validateScene({...result.scene,look}).scene;
+}
+
 // Only numeric geometry, bounded materials and validated colors reach the renderer.
 export function generateProceduralScene(brief,{variant=0,mode='professional',mobile=false,reducedMotion=false}={}){
  if(typeof brief!=='string'||!brief.trim()||brief.length>1000||!Number.isSafeInteger(variant)||variant<0){
@@ -113,6 +160,7 @@ export function generateProceduralScene(brief,{variant=0,mode='professional',mob
   const appearance=surface(part.text,palette[(start+i)%palette.length]);
   return {...(surfaceShape?{relief}:{}),geometry:part.geometry,position,rotation,scale:size,...appearance};
  });
- const checked=validateScene({background:backdrop,camera:[0,0,7.5],objects});
- return {...checked,layout,source:checked.valid?'procedural':'unavailable',direction,requested,limited:requested>count,automatic:auto};
+ const art=sceneArtDirection(text,{...direction,mobile});
+ const checked=validateScene({background:backdrop,camera:art.camera,look:art.look,objects});
+ return {...checked,layout,lookOverrides:art.lookOverrides,cameraAngle:art.cameraAngle,source:checked.valid?'procedural':'unavailable',direction,requested,limited:requested>count,automatic:auto};
 }
