@@ -106,6 +106,11 @@ try{
   await page.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+depth.css+'</style>'+depth.html);
   const photo=page.locator('[data-ai-spatial-role="image"]');
   const action=page.getByRole('link',{name:'Catalog'});
+  const reading=page.locator('[data-ai-spatial-role="text"]');
+  const surface=page.locator('#ai-hero');
+  assert.notEqual(await reading.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  assert.match(await surface.evaluate(el=>getComputedStyle(el).backgroundImage),/data:image\/svg\+xml/);
+  assert.notEqual(await surface.evaluate(el=>getComputedStyle(el).boxShadow),'none');
   for(const block of [photo,action])assert.notEqual(await block.evaluate(el=>getComputedStyle(el).boxShadow),'none');
   assert.equal(await action.evaluate(el=>getComputedStyle(el).color),'rgb(23, 34, 28)');
   assert.equal(await action.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(232, 255, 202)');
@@ -117,7 +122,8 @@ try{
    await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-ai-spatial-role="image"]')).transform!=='none');
   }
   await page.emulateMedia({forcedColors:'active'});
-  for(const block of [photo,action])assert.equal(await block.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  for(const block of [photo,action,reading,surface])assert.equal(await block.evaluate(el=>getComputedStyle(el).boxShadow),'none');
+  assert.equal(await surface.evaluate(el=>getComputedStyle(el).backgroundImage),'none');
   await page.emulateMedia({forcedColors:'none',reducedMotion:'reduce'});
   await page.route('https://**/*',route=>route.abort());
   await page.setContent(classic,{waitUntil:'domcontentloaded'});

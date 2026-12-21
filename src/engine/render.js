@@ -755,7 +755,7 @@ export function renderCss(concept, scene = null, identity = null, project = {}, 
     '.ds-button{border-radius:999px!important}',
     geometry,
     TEXT_FIT_CSS,
-    siteDepthCss(project),
+    siteDepthCss(project, used, vs.archetype),
   ].join('\n').replace(/\n\s*/g, '');
 }
 

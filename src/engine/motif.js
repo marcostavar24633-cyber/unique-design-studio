@@ -80,5 +80,5 @@ export function motifSvg(visualSystem, variant = 0) {
   const colors = { a: mix(base, p.accent, 0.3), b: mix(base, p.text, p.mode === 'dark' ? 0.3 : 0.16), accent: p.accent };
   const kind = MOTIFS.includes(visualSystem.motif) ? visualSystem.motif : 'blocks';
   const draw = DRAW[variant ? MOTIFS[(MOTIFS.indexOf(kind) + variant * 3) % MOTIFS.length] : kind];
-  return `<svg class="ds-media motif" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="800" height="600" fill="${base}"/>${draw(r, colors)}</svg>`;
+  return `<svg class="ds-media motif" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><rect width="800" height="600" fill="${base}"/><g class="motif__geometry">${draw(r, colors)}</g><path class="motif__rim" d="M16 584V16H784" fill="none" stroke="${colors.b}" stroke-width="2" opacity="0"/></svg>`;
 }

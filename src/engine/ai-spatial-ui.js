@@ -88,6 +88,11 @@ export function spatialStyleAttributes(style,role,palette){
    const image=spatialContourImage(s,palette);
    if(image){variables.push('--sp-contour-image:'+image);contourAttribute=' data-ai-spatial-contour="true"';}
   }
+  if(role==='section'&&!s.contour){
+   // A local vector bevel follows the validated light angle, no provider markup.
+   const rim=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M2 96V2H96" fill="none" stroke="white" stroke-opacity="${.10+s.gloss*.002}" stroke-width="1" vector-effect="non-scaling-stroke" transform="rotate(${s.lightAngle-135} 50 50)"/><path d="M98 4V98H4" fill="none" stroke="black" stroke-opacity=".12" stroke-width="1" vector-effect="non-scaling-stroke" transform="rotate(${s.lightAngle-135} 50 50)"/></svg>`;
+   variables.push('--sp-facet-image:url(data:image/svg+xml,'+encodeURIComponent(rim).replace(/[!'()*]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase())+')');
+  }
   if(role==='action')variables.push('--sp-tilt-x:'+s.tiltX+'deg','--sp-tilt-y:'+s.tiltY+'deg');
  }
  return {attribute:' data-ai-spatial-ui="'+s.type+'"'+contourAttribute,variables:variables.join(';')};
@@ -101,6 +106,14 @@ export const spatialUiCss=`
  box-sizing:border-box;min-width:0;background-color:var(--sp-section-bg,#fff);border:1px solid currentColor;border-radius:var(--sp-radius);box-shadow:calc(var(--sp-x)*var(--sp-scale)) calc(var(--sp-y)*var(--sp-scale)) calc(var(--sp-depth)*1.25*var(--sp-scale)) rgba(0,0,0,.24),inset var(--sp-light-x) var(--sp-light-y) 0 rgba(255,255,255,calc(.14 + var(--sp-gloss)*.24)),inset calc(-1*var(--sp-light-x)) calc(-1*var(--sp-light-y)) 0 rgba(0,0,0,.16)
 }
 .ai-section[data-ai-spatial-ui="surface"]{margin-block:calc(var(--sp-depth)*var(--sp-scale))}
+.ai-section[data-ai-spatial-ui="surface"]:not([data-ai-spatial-contour]):not([style*="background-image:"]){background-image:var(--sp-facet-image,none);background-size:100% 100%;background-repeat:no-repeat}
+.ai-section[data-ai-spatial-ui="surface"]:not([data-ai-spatial-contour]){
+ box-shadow:inset var(--sp-light-x) var(--sp-light-y) 2px rgb(255 255 255/.24),calc(var(--sp-x)*var(--sp-scale)) calc(var(--sp-y)*var(--sp-scale)) 0 color-mix(in srgb,var(--sp-section-bg,#fff) 84%,#000),calc(var(--sp-x)*var(--sp-scale)) calc(var(--sp-y)*var(--sp-scale)*1.5) calc(var(--sp-depth)*2*var(--sp-scale)) #0003
+}
+.ai-element[data-ai-spatial-ui="surface"]:is([data-ai-spatial-role="text"],[data-ai-spatial-role="list"]):not([data-ai-spatial-contour]){
+ border-color:color-mix(in srgb,currentColor 22%,transparent);border-inline-start:2px solid color-mix(in srgb,currentColor 36%,transparent);box-shadow:inset 1px 1px 1px #fff3,0 calc(var(--sp-depth)*var(--sp-scale)) calc(var(--sp-depth)*2*var(--sp-scale)) #0002
+}
+.ai-element[data-ai-spatial-ui="surface"]:is([data-ai-spatial-role="text"],[data-ai-spatial-role="list"])>p{margin-block:0;overflow-wrap:anywhere}
 .ai-element[data-ai-spatial-ui="surface"]:not([data-ai-spatial-role="action"]){padding:clamp(8px,2vw,16px)}
 .ai-element[data-ai-spatial-ui="surface"][data-ai-spatial-role="action"]>a{padding:10px 18px;min-height:44px;max-width:100%;overflow-wrap:anywhere}
 .ai-element[data-ai-spatial-ui="extrusion"]>:is(h1,h2,p){text-shadow:var(--sp-text-shadow)}
@@ -128,7 +141,7 @@ export const spatialUiCss=`
 .ai-element[data-ai-spatial-role="action"]:not([data-ai-spatial-contour])>a{
  color:var(--sp-section-bg,#fff);background-color:var(--face);border-color:transparent;
  box-shadow:var(--wall);text-decoration:none;font-weight:600;justify-content:center;
- background-image:linear-gradient(180deg,rgb(255 255 255 / calc(.36*var(--sp-gloss))),transparent 22%,transparent 80%,#0002)
+ background-image:var(--ai-material,linear-gradient(180deg,rgb(255 255 255 / calc(.36*var(--sp-gloss))),transparent 22%,transparent 80%,#0002))
 }
 .ai-element[data-ai-spatial-role="action"]>a:focus-visible{outline:3px solid currentColor;outline-offset:-5px;text-decoration:underline}
 .ai-element[data-ai-spatial-ui="surface"][data-ai-spatial-role="image"]:not([data-ai-spatial-contour]){
@@ -168,7 +181,7 @@ export const spatialUiCss=`
  .ai-element[data-ai-spatial-ui="surface"][data-ai-spatial-role="action"]>a{transform:none;transition:none}
 }
 @media(forced-colors:active),(prefers-contrast:more){
- .ai-section[data-ai-spatial-ui="surface"],.ai-element[data-ai-spatial-ui="surface"]:not([data-ai-spatial-role="action"]),.ai-element[data-ai-spatial-ui="surface"][data-ai-spatial-role="action"]>a{box-shadow:none}
+ .ai-section[data-ai-spatial-ui="surface"],.ai-element[data-ai-spatial-ui="surface"]:not([data-ai-spatial-role="action"]),.ai-element[data-ai-spatial-ui="surface"][data-ai-spatial-role="action"]>a{box-shadow:none!important;background-image:none!important}
  .ai-element[data-ai-spatial-ui="extrusion"]>:is(h1,h2,p){text-shadow:none}
  .ai-section[data-ai-spatial-contour="true"],.ai-element[data-ai-spatial-contour="true"]:not([data-ai-spatial-role="action"]),.ai-element[data-ai-spatial-contour="true"][data-ai-spatial-role="action"]>a{background-image:none;border-color:currentColor;border-radius:var(--sp-radius)}
 
