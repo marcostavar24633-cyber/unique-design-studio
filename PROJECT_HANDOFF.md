@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-21T16:06:51.076Z
+Время обновления: 2026-12-21T17:20:34.275Z
 Ветка: main
-Последний commit: daee48e3e5672946c70e5ed0f61a62f2504498af
-Дата коммита: 2026-12-21T20:06:31+04:00
-Сообщение: Derive procedural 3D compositions from site niche and brand (#556)
+Последний commit: 99497fd54bf44cefb57702ad8755385d5486347e
+Дата коммита: 2026-12-21T21:20:14+04:00
+Сообщение: Autoplay visitor 3D scenes in AI preview and HTML export (#559)
 
 Последние коммиты:
+- 99497fd · 2026-12-21 · Autoplay visitor 3D scenes in AI preview and HTML export (#559)
+- e167472 · 2026-12-21 · Устранить сжатие кнопок связи в шапке на планшетах (#558)
+- 2afd706 · 2026-12-21 · AI First · Генерировать SVG-волны и дуги с переносом в 3D (#557)
+- 5106749 · 2026-12-21 · docs: refresh project handoff
 - daee48e · 2026-12-21 · Derive procedural 3D compositions from site niche and brand (#556)
 - ab28896 · 2026-12-21 · docs: refresh project handoff
 - f9638d2 · 2026-12-21 · Keep clip reveals observable inside CSS columns (#554)
 - de74cad · 2026-12-21 · 3D editor: authored camera presets and save current view (#553)
-- a9b1b9f · 2026-12-21 · 3D: procedural brief lighting, exposure and camera direction (#552)
-- 038a727 · 2026-12-21 · AI First: expressive default spatial design for site elements (#550)
-- 43a8a43 · 2026-12-21 · 3D/SVG: directional lighting and material shading in scene previews (#551)
-- 4bfb88e · 2026-12-21 · AI First: expand scene lighting and expose profiles to generation (#503)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
