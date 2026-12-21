@@ -1,15 +1,43 @@
 import {surfaceNames, surfacePoint} from './scene-surface.js';
 import {validateScene} from './ai-scene.js';
+import {sceneLightingProfile} from './ai-scene-lighting.js';
+import {mix} from './color.js';
+import {hash} from './util.js';
 export function renderSceneFallback(input,{thumbnail=false}={}){
  const checked=validateScene(input);
  if(!checked.valid)throw new Error('Invalid scene');
- const {camera,background,objects}=checked.scene;
+ const {camera,background,objects,look}=checked.scene;
  const norm=v=>{const n=Math.hypot(...v);return v.map(x=>x/n);};
  const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
  const forward=norm(camera.map(x=>-x));
  const right=norm(cross(forward,Math.abs(forward[1])>.99?[0,0,1]:[0,1,0]));
  const up=cross(right,forward);
+ // Approximate the same key light in the projected image. These gradients
+ // are bounded vector shading, not a PBR simulation or a new WebGL context.
+ const profile=sceneLightingProfile(look?.lighting??'studio');
+ const exposure=look?.exposure??1;
+ const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+ const light=norm([5,8,6]);
+ const lx=Math.round(clamp(50+dot(light,right)*42,12,88));
+ const ly=Math.round(clamp(50-dot(light,up)*42,12,88));
+ const sceneId=hash(JSON.stringify(checked.scene)).toString(36);
+ const defs=[];
+ const shade=(o,index)=>{
+  const gloss=(1-o.roughness)*(.65+.35*o.metalness);
+  const glass=o.physical?.transmission??0;
+  const opacity=o.physical?.opacity??1;
+  const base=mix(o.color,background,glass*.3+(1-opacity)*.35);
+  const key=mix(base,profile.keyColor,clamp(.17+gloss*.43+profile.key*.035+(exposure-1)*.12+(o.physical?.clearcoat??0)*.10,.08,.84));
+  const dark=mix(mix(base,profile.fillColor,.08), '#000000',clamp(.28+o.metalness*.17-profile.ambient*.07-(exposure-1)*.1,.08,.68));
+  const rim=mix(base,profile.rimColor,clamp(.10+profile.rim*.08+gloss*.13,.09,.55));
+  const id='uds-svg-'+sceneId+'-'+index;
+  const stop=(offset,color)=>'<stop offset="'+offset+'%" stop-color="'+color+'"/>';
+  const radius=Math.round(13+o.roughness*27);
+  if(o.geometry==='sphere'||surfaceNames.includes(o.geometry))defs.push('<radialGradient id="'+id+'" cx="'+lx+'%" cy="'+ly+'%" r="85%">'+stop(0,key)+stop(radius,base)+stop(80,dark)+stop(100,rim)+'</radialGradient>');
+  else defs.push('<linearGradient id="'+id+'" x1="'+lx+'%" y1="'+ly+'%" x2="'+(100-lx)+'%" y2="'+(100-ly)+'%">'+stop(0,key)+stop(radius,base)+stop(76,dark)+stop(100,rim)+'</linearGradient>');
+  return {paint:'url(#'+id+')',key,dark};
+ };
  // Fit the static fallback using its own drawn extents. The player
  // separately fits the deformed WebGL mesh and the full motion envelope.
  const projection=thumbnail?160/Math.tan(Math.PI/8):180;
@@ -29,8 +57,9 @@ export function renderSceneFallback(input,{thumbnail=false}={}){
  const radius=thumbnail&&o.geometry!=='extrusion' ? .5 : 1;
  return {...o,depth,x:240+dot(delta,right)*k,y:160-dot(delta,up)*k,r:Math.min(180,o.scale*k*radius)};
  }).filter(Boolean).sort((a,b)=>b.depth-a.depth);
- const body=projected.map(o=>{
- const {x,y,r,color}=o;
+ const body=projected.map((o,index)=>{
+ const {x,y,r}=o;
+ const {paint:color,key,dark}=shade(o,index);
  if(surfaceNames.includes(o.geometry)){
   const left=[],right=[],scale=r*(thumbnail?2:1);
   for(let j=0;j<=24;j++){
@@ -58,10 +87,10 @@ export function renderSceneFallback(input,{thumbnail=false}={}){
  if(o.geometry==='sphere')return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'"/>';
  if(o.geometry==='torus')return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="none" stroke="'+color+'" stroke-width="'+r*.45+'"/>';
  if(o.geometry==='knot')return '<path d="M '+(x-r)+' '+y+' C '+(x-r)+' '+(y-r*1.6)+' '+(x+r)+' '+(y+r*1.6)+' '+(x+r)+' '+y+' C '+(x+r)+' '+(y-r*1.6)+' '+(x-r)+' '+(y+r*1.6)+' '+(x-r)+' '+y+' Z" fill="none" stroke="'+color+'" stroke-width="'+r*.32+'" stroke-linecap="round"/>';
- if(o.geometry==='octahedron')return '<path d="M '+x+' '+(y-r)+' L '+(x+r)+' '+y+' L '+x+' '+(y+r)+' L '+(x-r)+' '+y+' Z" fill="'+color+'"/><path d="M '+x+' '+(y-r)+' L '+x+' '+(y+r)+' L '+(x+r)+' '+y+' Z" fill="#ffffff" opacity=".2"/>';
- if(o.geometry==='cylinder')return '<rect x="'+(x-r)+'" y="'+(y-r*.7)+'" width="'+2*r+'" height="'+1.4*r+'" fill="'+color+'"/><ellipse cx="'+x+'" cy="'+(y-r*.7)+'" rx="'+r+'" ry="'+r*.3+'" fill="'+color+'" stroke="#ffffff" stroke-opacity=".3"/><ellipse cx="'+x+'" cy="'+(y+r*.7)+'" rx="'+r+'" ry="'+r*.3+'" fill="'+color+'"/>';
+ if(o.geometry==='octahedron')return '<path d="M '+x+' '+(y-r)+' L '+(x+r)+' '+y+' L '+x+' '+(y+r)+' L '+(x-r)+' '+y+' Z" fill="'+color+'"/><path d="M '+x+' '+(y-r)+' L '+x+' '+(y+r)+' L '+(x+r)+' '+y+' Z" fill="'+key+'" opacity=".24"/>';
+ if(o.geometry==='cylinder')return '<rect x="'+(x-r)+'" y="'+(y-r*.7)+'" width="'+2*r+'" height="'+1.4*r+'" fill="'+color+'"/><ellipse cx="'+x+'" cy="'+(y-r*.7)+'" rx="'+r+'" ry="'+r*.3+'" fill="'+key+'" stroke="#ffffff" stroke-opacity=".3"/><ellipse cx="'+x+'" cy="'+(y+r*.7)+'" rx="'+r+'" ry="'+r*.3+'" fill="'+dark+'"/>';
  if(o.geometry==='cone')return '<path d="M '+x+' '+(y-r)+' L '+(x+r)+' '+(y+r)+' L '+(x-r)+' '+(y+r)+' Z" fill="'+color+'"/>';
  return '<rect x="'+(x-r)+'" y="'+(y-r)+'" width="'+2*r+'" height="'+2*r+'"'+(o.bevelRadius?' rx="'+2*r*o.bevelRadius+'"':'')+' fill="'+color+'"/>';
  }).join('');
- return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" aria-hidden="true"><rect width="480" height="320" fill="'+background+'"/>'+body+'</svg>';
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" aria-hidden="true"><rect width="480" height="320" fill="'+background+'"/><defs>'+defs.join('')+'</defs>'+body+'</svg>';
 }
