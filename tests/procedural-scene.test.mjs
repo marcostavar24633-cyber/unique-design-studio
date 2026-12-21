@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {generateProceduralScene as generate} from '../src/engine/procedural-scene.js';
+import {generateProceduralScene as generate,proceduralPreviewScene} from '../src/engine/procedural-scene.js';
+import {renderSceneFallback} from '../src/engine/ai-scene-preview.js';
 import {createSceneEditorSession} from '../src/engine/ai-scene-session.js';
 import {renderEnrichment} from '../src/engine/ai-enrichment-render.js';
 import {importSceneProject,exportSceneProject} from '../src/engine/ai-scene-project.js';
@@ -74,4 +75,51 @@ test('the brief assigns distinct physical finishes to each procedural shape',()=
  assert.equal(byForm.cone.metalness,1);
  assert.equal(byForm.box.physical.clearcoat,1);
  assert.equal(byForm.torus.physical.ior,1.49);
+});
+
+
+test('explicit bilingual scene direction is validated and persisted',()=>{
+ const ru=generate('Сфера, тёплый свет, экспозиция 1,4, свечение 50%, вид сверху');
+ assert.deepEqual(ru.scene.look,{lighting:'warm',exposure:1.4,bloom:.5});
+ assert.equal(ru.cameraAngle,'high');
+ assert.deepEqual(ru.scene.camera,[0,6.8,3.2]);
+ const en=generate('cube, dramatic lighting, exposure 2.2, bloom 0.6, three-quarter view');
+ assert.deepEqual(en.scene.look,{lighting:'dramatic',exposure:2.2,bloom:.6});
+ assert.equal(en.cameraAngle,'three-quarter');
+ assert.deepEqual(importSceneProject(exportSceneProject(en.scene)).scene,en.scene);
+ assert.deepEqual(generate('5 golden spheres').lookOverrides,{});
+ assert.equal(generate('sphere, daylight, side view').scene.look.lighting,'daylight');
+ assert.equal(generate('sphere, softbox, low angle').cameraAngle,'low');
+ assert.equal(generate('sphere, studio lighting, front view').cameraAngle,'front');
+ assert.equal(generate('sphere, cinematic lighting').scene.look.lighting,'cinematic');
+});
+
+test('exposure and new bloom requests honor device budgets',()=>{
+ assert.equal(generate('sphere, exposure -5').scene.look.exposure,.25);
+ assert.equal(generate('sphere, exposure 900').scene.look.exposure,3);
+ assert.equal(generate('sphere, bloom .5').scene.look.bloom,.5);
+ assert.equal(generate('sphere, bloom -5').scene.look.bloom,0);
+ assert.equal(generate('sphere, bloom 900').scene.look.bloom,1);
+ assert.equal(generate('sphere, bloom 90%',{mobile:true}).scene.look.bloom,.15);
+ assert.equal(generate('sphere, bloom 90%',{mode:'minimal'}).scene.look.bloom,0);
+ assert.equal(generate('sphere, bloom .5, no bloom',{mode:'cinematic'}).scene.look.bloom,0);
+});
+
+test('preview retains existing look and applies the same model with opt-in overrides',()=>{
+ const initial=generate('cube').scene;
+ initial.look={lighting:'softbox',exposure:1.75,bloom:.4};
+ const base=generate('sphere');
+ const preview=proceduralPreviewScene(base,initial.look);
+ assert.deepEqual(preview.look,initial.look);
+ const explicit=generate('sphere, warm light, top view, no bloom');
+ const updated=proceduralPreviewScene(explicit,initial.look);
+ assert.deepEqual(updated.look,{lighting:'warm',exposure:1.75,bloom:0});
+ assert.deepEqual(initial.look,{lighting:'softbox',exposure:1.75,bloom:.4});
+ assert.notEqual(renderSceneFallback({...updated,look:initial.look}),renderSceneFallback(updated));
+ assert.notEqual(renderSceneFallback({...updated,camera:[0,0,7.5]}),renderSceneFallback(updated));
+ const editor=createSceneEditorSession(initial);
+ assert.ok(editor.applyComposition(updated));
+ assert.deepEqual(editor.snapshot().scene,updated);
+ editor.undo();
+ assert.deepEqual(editor.snapshot().scene,initial);
 });
