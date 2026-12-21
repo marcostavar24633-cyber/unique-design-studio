@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-21T15:56:37.818Z
+Время обновления: 2026-12-21T16:06:51.076Z
 Ветка: main
-Последний commit: f9638d23ef334845f9be3961c9351fe4ac25ad88
-Дата коммита: 2026-12-21T19:56:20+04:00
-Сообщение: Keep clip reveals observable inside CSS columns (#554)
+Последний commit: daee48e3e5672946c70e5ed0f61a62f2504498af
+Дата коммита: 2026-12-21T20:06:31+04:00
+Сообщение: Derive procedural 3D compositions from site niche and brand (#556)
 
 Последние коммиты:
+- daee48e · 2026-12-21 · Derive procedural 3D compositions from site niche and brand (#556)
+- ab28896 · 2026-12-21 · docs: refresh project handoff
 - f9638d2 · 2026-12-21 · Keep clip reveals observable inside CSS columns (#554)
 - de74cad · 2026-12-21 · 3D editor: authored camera presets and save current view (#553)
 - a9b1b9f · 2026-12-21 · 3D: procedural brief lighting, exposure and camera direction (#552)
 - 038a727 · 2026-12-21 · AI First: expressive default spatial design for site elements (#550)
 - 43a8a43 · 2026-12-21 · 3D/SVG: directional lighting and material shading in scene previews (#551)
 - 4bfb88e · 2026-12-21 · AI First: expand scene lighting and expose profiles to generation (#503)
-- dfa49db · 2026-12-21 · Prevent architecture drift during AI visual refinement (#331)
-- 5a65fa7 · 2026-12-21 · Align AI UX and UI generation contracts (#330)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
