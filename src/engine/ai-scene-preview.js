@@ -23,7 +23,7 @@ export function renderSceneFallback(input,{thumbnail=false}={}){
  const ly=Math.round(clamp(50-dot(light,up)*42,12,88));
  const sceneId=hash(JSON.stringify(checked.scene)).toString(36);
  const defs=[];
- const shade=(o,index)=>{
+ const shade=(o,index,points=null)=>{
   const gloss=(1-o.roughness)*(.65+.35*o.metalness);
   const glass=o.physical?.transmission??0;
   const opacity=o.physical?.opacity??1;
@@ -34,8 +34,21 @@ export function renderSceneFallback(input,{thumbnail=false}={}){
   const id='uds-svg-'+sceneId+'-'+index;
   const stop=(offset,color)=>'<stop offset="'+offset+'%" stop-color="'+color+'"/>';
   const radius=Math.round(13+o.roughness*27);
-  if(o.geometry==='sphere'||surfaceNames.includes(o.geometry))defs.push('<radialGradient id="'+id+'" cx="'+lx+'%" cy="'+ly+'%" r="85%">'+stop(0,key)+stop(radius,base)+stop(80,dark)+stop(100,rim)+'</radialGradient>');
-  else defs.push('<linearGradient id="'+id+'" x1="'+lx+'%" y1="'+ly+'%" x2="'+(100-lx)+'%" y2="'+(100-ly)+'%">'+stop(0,key)+stop(radius,base)+stop(76,dark)+stop(100,rim)+'</linearGradient>');
+  let gradientSpace='', x1=lx+'%',y1=ly+'%',x2=(100-lx)+'%',y2=(100-ly)+'%',extent='85%';
+  if(points){
+   // These silhouettes rotate in local user space. Use an isotropic paint
+   // coordinate system and counter-rotate it about the silhouette's center;
+   // objectBoundingBox rotation would distort the light on non-square shapes.
+   const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+   const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+   const cx=(minX+maxX)/2,cy=(minY+maxY)/2,span=Math.max(maxX-minX,maxY-minY,.001);
+   const dx=(lx-50)*span/100,dy=(ly-50)*span/100;
+   const fmt=n=>String(Number(n.toFixed(4)));
+   x1=fmt(cx+dx);y1=fmt(cy+dy);x2=fmt(cx-dx);y2=fmt(cy-dy);extent=fmt(span*.85);
+   gradientSpace=' gradientUnits="userSpaceOnUse" gradientTransform="rotate('+fmt(o.rotation[2]*180/Math.PI)+' '+fmt(cx)+' '+fmt(cy)+')"';
+  }
+  if(o.geometry==='sphere'||surfaceNames.includes(o.geometry))defs.push('<radialGradient id="'+id+'"'+gradientSpace+' cx="'+x1+'" cy="'+y1+'" r="'+extent+'">'+stop(0,key)+stop(radius,base)+stop(80,dark)+stop(100,rim)+'</radialGradient>');
+  else defs.push('<linearGradient id="'+id+'"'+gradientSpace+' x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'">'+stop(0,key)+stop(radius,base)+stop(76,dark)+stop(100,rim)+'</linearGradient>');
   return {paint:'url(#'+id+')',key,dark};
  };
  // Fit the static fallback using its own drawn extents. The player
@@ -59,7 +72,6 @@ export function renderSceneFallback(input,{thumbnail=false}={}){
  }).filter(Boolean).sort((a,b)=>b.depth-a.depth);
  const body=projected.map((o,index)=>{
  const {x,y,r}=o;
- const {paint:color,key,dark}=shade(o,index);
  if(surfaceNames.includes(o.geometry)){
   const left=[],right=[],scale=r*(thumbnail?2:1);
   for(let j=0;j<=24;j++){
@@ -71,12 +83,15 @@ export function renderSceneFallback(input,{thumbnail=false}={}){
     const horizontal=u*Math.cos(o.rotation[1])+w*Math.sin(o.rotation[1]);
     lo=Math.min(lo,horizontal);hi=Math.max(hi,horizontal);height=-v*scale;
    }
-   left.push((lo*scale).toFixed(2)+','+height.toFixed(2));
-   right.push((hi*scale).toFixed(2)+','+height.toFixed(2));
+   left.push([lo*scale,height]);
+   right.push([hi*scale,height]);
   }
-  return '<polygon points="'+left.concat(right.reverse()).join(' ')+'" transform="translate('+x+' '+y+') rotate('+(-o.rotation[2]*180/Math.PI)+')" fill="'+color+'"/>';
+  const points=left.concat(right.reverse());
+  const {paint:color}=shade(o,index,points);
+  return '<polygon points="'+points.map(p=>p.map(v=>v.toFixed(2)).join(',')).join(' ')+'" transform="translate('+x+' '+y+') rotate('+(-o.rotation[2]*180/Math.PI)+')" fill="'+color+'"/>';
  }
  if(o.geometry==='extrusion'){
+  const {paint:color}=shade(o,index,o.profile.map(([px,py])=>[px*r,py*r]));
   if(o.holes?.length){
    const path=[o.profile,...o.holes].map(ring=>'M '+ring.map(([px,py])=>[px*r,py*r].join(',')).join(' L ')+' Z').join(' ');
    return '<path fill-rule="evenodd" d="'+path+'" transform="translate('+x+' '+y+') rotate('+(-o.rotation[2]*180/Math.PI)+')" fill="'+color+'"/>';
@@ -84,6 +99,7 @@ export function renderSceneFallback(input,{thumbnail=false}={}){
   const points=o.profile.map(([px,py])=>[px*r,py*r].join(',')).join(' ');
   return '<polygon points="'+points+'" transform="translate('+x+' '+y+') rotate('+(-o.rotation[2]*180/Math.PI)+')" fill="'+color+'"/>';
  }
+ const {paint:color,key,dark}=shade(o,index);
  if(o.geometry==='sphere')return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'"/>';
  if(o.geometry==='torus')return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="none" stroke="'+color+'" stroke-width="'+r*.45+'"/>';
  if(o.geometry==='knot')return '<path d="M '+(x-r)+' '+y+' C '+(x-r)+' '+(y-r*1.6)+' '+(x+r)+' '+(y+r*1.6)+' '+(x+r)+' '+y+' C '+(x+r)+' '+(y-r*1.6)+' '+(x-r)+' '+(y+r*1.6)+' '+(x-r)+' '+y+' Z" fill="none" stroke="'+color+'" stroke-width="'+r*.32+'" stroke-linecap="round"/>';
