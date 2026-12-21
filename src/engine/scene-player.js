@@ -38,7 +38,7 @@ export function sceneMotionOffset(motion,elapsedMs){
  return Math.sin(active*Math.PI*2/(motion.period*1000))*motion.amplitude;
 }
 
-function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postprocess,turn,motionOffset,framingPlanes){
+function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postprocess,turn,motionOffset,framingPlanes,autoplay){
  const root=document.querySelector('[data-uds-player]');
  const box=root.querySelector('div'),toggle=root.querySelector('button'),status=root.querySelector('span');
  const fallback=box.querySelector('svg');
@@ -147,19 +147,24 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     return points;
    });
    const authoredDistance=Math.hypot(...data.camera);
+   // A conservative rotation envelope around the authored look target, including motion.
+   const orbitRadius=Math.max(...framingPoints.map(([x,y,z,padding])=>Math.hypot(x,y,z)+padding));
    let authoredView=true;
    function frameAuthoredView(){
     const {distance,farthest}=framingPlanes(framingPoints,camera);
-    const fitted=Math.max(authoredDistance,distance);
+    const halfAngle=Math.atan(Math.tan(camera.fov*Math.PI/360)*Math.min(1,camera.aspect)*.90);
+    const orbitDistance=autoplay?orbitRadius/Math.sin(halfAngle)+camera.near:0;
+    const fitted=Math.max(authoredDistance,distance,orbitDistance);
     camera.position.set(...data.camera).multiplyScalar(fitted/authoredDistance);
-    camera.far=Math.max(100,fitted+farthest+1);
+    camera.far=Math.max(100,fitted+farthest+1,fitted+orbitRadius+1);
     camera.lookAt(0,0,0);
    }
    shadowsFor(T,renderer,lights,meshes,compact?'economy':'balanced');
    if(effects)pipeline=postprocess({...effects,renderer,scene,camera,Vector2:T.Vector2,bloomStrength:bloom});
    const canvas=renderer.domElement;
    canvas.tabIndex=0;
-   canvas.setAttribute('aria-label','Вращение сцены мышью, пальцем или клавишами со стрелками. Home — исходный ракурс, Escape — остановка');
+   canvas.setAttribute('aria-label',autoplay?'Автоматически вращающаяся 3D-сцена. Нажмите или пробел для паузы и возобновления. Стрелки — ракурс, Escape — остановка.':'Вращение сцены мышью, пальцем или клавишами со стрелками. Home — исходный ракурс, Escape — остановка');
+   if(autoplay){canvas.setAttribute('role','button');canvas.setAttribute('aria-pressed','false');canvas.title='Нажмите для паузы или продолжения';}
    canvas.style.cssText='display:block;width:100%;height:100%;touch-action:pan-y';
    const render=()=>{if(ticket!==revision)return;
     if(pipeline){
@@ -296,20 +301,35 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    const motionButton=document.createElement('button');
    motionButton.type='button';motionButton.style.cssText=toggle.style.cssText;
    motionButton.textContent='Запустить анимацию';
-   let motionFrame=null,motionStart=null,motionLast=-Infinity,motionVisible=true;
+   let motionFrame=null,motionStart=null,motionLast=-Infinity,motionVisible=!autoplay,autoPaused=false,autoElapsed=0,autoLast=null;
+   function suspendAuto(){
+    if(motionFrame!==null)cancelAnimationFrame(motionFrame);
+    motionFrame=null;autoLast=null;motionLast=-Infinity;
+   }
+   function syncAuto(){
+    if(!autoplay)return;
+    canvas.setAttribute('aria-pressed',String(autoPaused));
+    if(autoPaused||reduce.matches||document.hidden||!motionVisible){suspendAuto();return;}
+    if(motionFrame===null)motionFrame=requestAnimationFrame(animateObjects);
+   }
    function stopObjects(){
     if(motionFrame!==null)cancelAnimationFrame(motionFrame);
-    motionFrame=null;motionStart=null;motionLast=-Infinity;
+    motionFrame=null;motionStart=null;motionLast=-Infinity;autoLast=null;autoElapsed=0;
     for(const {o,mesh} of animated){mesh.position.set(...o.position);mesh.rotation.set(...o.rotation);}
     motionButton.textContent='Запустить анимацию';
    }
    function animateObjects(now){
     motionStart??=now;
+    if(autoplay){
+     const dt=autoLast===null?0:Math.min(100,Math.max(0,now-autoLast));
+     autoLast=now;autoElapsed+=dt;
+     group.rotation.y=(group.rotation.y+dt*Math.PI*2/18000)%(Math.PI*2);
+    }
     if(now-motionLast>=1000/(compact?24:48)-.5){
      motionLast=now;
      for(const {o,mesh} of animated){
       const m=o.motion,i=['x','y','z'].indexOf(m.axis);
-      const offset=motionOffset(m,now-motionStart);
+      const offset=motionOffset(m,autoplay?autoElapsed:now-motionStart);
       if(m.type==='float')mesh.position[m.axis]=o.position[i]+offset;
       else mesh.rotation[m.axis]=o.rotation[i]+offset;
      }
@@ -324,18 +344,19 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     pause();motionButton.textContent='Остановить анимацию';
     motionFrame=requestAnimationFrame(animateObjects);
    };
-   if(animated.length)toggle.after(motionButton);
+   if(!autoplay&&animated.length)toggle.after(motionButton);
    const stopObjectMotion=()=>{stopObjects();motionButton.disabled=reduce.matches||!motionVisible;render();};
 
-   const visibility=()=>{if(document.hidden){pause();stopObjectMotion();}};
+   const visibility=()=>{if(autoplay){syncAuto();return;}if(document.hidden){pause();stopObjectMotion();}};
    const viewport=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
     motionVisible=Boolean(entries.at(-1)?.isIntersecting);
+    if(autoplay){syncAuto();return;}
     if(!motionVisible){pause();stopObjectMotion();}
     else motionButton.disabled=reduce.matches;
    }):null;
    releaseMotion=()=>{
     pause();stopObjects();motionButton.remove();
-    reduce.removeEventListener('change',stopObjectMotion);
+    reduce.removeEventListener('change',autoplay?syncAuto:stopObjectMotion);
     viewport?.disconnect();
     document.removeEventListener('visibilitychange',visibility);
     reduce.removeEventListener('change',pause);
@@ -345,8 +366,8 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    viewport?.observe(canvas);
    document.addEventListener('visibilitychange',visibility);
    reduce.addEventListener('change',pause);
-   toggle.after(spin,reset,zoomIn,zoomOut,fit);
-   reduce.addEventListener('change',stopObjectMotion);
+   if(!autoplay)toggle.after(spin,reset,zoomIn,zoomOut,fit);
+   reduce.addEventListener('change',autoplay?syncAuto:stopObjectMotion);
    // Handle two-finger zoom separately from single-pointer rotation.
    let pinch=null;
    const distance=touches=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
@@ -354,7 +375,7 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     if(e.touches.length!==2){pinch=null;return;}
     const span=distance(e.touches);
     if(span<8)return;
-    pause();drag=null;
+    pause();if(autoplay){autoPaused=true;syncAuto();}drag=null;
     pinch={span,zoom};
     if(e.cancelable)e.preventDefault();
    },{passive:false});
@@ -370,8 +391,10 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
     if(!e.isPrimary){drag=null;return;}
     if(e.button!==0)return;
     pause();
+    const wasPaused=autoPaused;
+    if(autoplay){autoPaused=true;syncAuto();}
     canvas.setPointerCapture(e.pointerId);
-    drag={moved:false,id:e.pointerId,x:e.clientX,y:e.clientY};
+    drag={moved:false,id:e.pointerId,x:e.clientX,y:e.clientY,wasPaused};
    };
    canvas.onpointermove=e=>{
     if(!drag||drag.id!==e.pointerId)return;
@@ -384,17 +407,20 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    canvas.onpointerup=e=>{
     if(drag?.id!==e.pointerId)return;
     const tap=!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6;
+    const wasPaused=drag.wasPaused;
     drag=null;
     if(tap&&parts.size)pick(e);
+    if(tap&&autoplay){autoPaused=!wasPaused;syncAuto();}
    };
    canvas.onpointercancel=()=>{drag=null;};
    canvas.onlostpointercapture=()=>{drag=null;};
    canvas.onkeydown=e=>{
-    if(e.key==='Home'){e.preventDefault();stopObjects();resetView();return;}
-    if(e.key==='Escape'){pause();stopObjects();render();return;}
+    if(autoplay&&(e.key===' '||e.key==='Enter')){e.preventDefault();autoPaused=!autoPaused;syncAuto();return;}
+    if(e.key==='Home'){e.preventDefault();if(autoplay)autoPaused=true;stopObjects();resetView();syncAuto();return;}
+    if(e.key==='Escape'){pause();if(autoplay){autoPaused=true;syncAuto();}else stopObjects();render();return;}
     if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
     e.preventDefault();
-    pause();
+    pause();if(autoplay){autoPaused=true;syncAuto();}
     group.rotation[/Left|Right/.test(e.key)?'y':'x']+=/Left|Up/.test(e.key)?-.15:.15;
     render();
    };
@@ -406,32 +432,44 @@ function scenePlayer(data,geometryFor,environmentFor,light,shadowsFor,postproces
    observer.observe(box);
    toggle.textContent='Вернуть рисунок';
    toggle.disabled=false;
-   status.textContent='Вращайте мышью, пальцем или стрелками.'+(parts.size?' Нажмите на деталь для выбора.':'');
-   canvas.focus({preventScroll:true});
+   status.textContent=autoplay?'':'Вращайте мышью, пальцем или стрелками.'+(parts.size?' Нажмите на деталь для выбора.':'');
+   if(autoplay){if(!viewport)motionVisible=true;syncAuto();}
+   else canvas.focus({preventScroll:true});
   }catch{
    if(ticket!==revision)return;
    stop();
    status.textContent='3D недоступно. Показан рисунок.';
   }
  }
- toggle.hidden=false;
- toggle.onclick=()=>release?stop():start();
- window.addEventListener('pagehide',stop);
+ let initialObserver;
+ if(autoplay){
+  if(typeof IntersectionObserver==='function'){
+   initialObserver=new IntersectionObserver(entries=>{
+    if(!entries.some(entry=>entry.isIntersecting))return;
+    initialObserver.disconnect();start();
+   });
+   initialObserver.observe(box);
+  }else start();
+ }else{
+  toggle.hidden=false;
+  toggle.onclick=()=>release?stop():start();
+ }
+ window.addEventListener('pagehide',()=>{initialObserver?.disconnect();stop();});
 }
 
 export const sceneImportMap='<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>';
 
-export function scenePlayerMarkup(input){
+export function scenePlayerMarkup(input,{autoplay=false}={}){
  const {valid,scene}=validateScene(input);
  if(!valid)throw new TypeError('Invalid scene');
  const data=JSON.stringify(scene).replaceAll('<','\\u003c');
  const geometry='(()=>{const surfacePoint='+surfacePoint.toString()+';const deformVertices='+deformVertices.toString()+';const baseSceneGeometry='+baseSceneGeometry.toString()+';return '+sceneGeometry.toString()+'})()';
  const light=JSON.stringify(sceneLightingProfile(scene.look?.lighting));
- const args=[data,geometry,mountSceneEnvironment.toString(),light,configureSceneShadows.toString(),mountScenePostprocessing.toString(),sceneTurn.toString(),sceneMotionOffset.toString(),sceneFramingPlanes.toString()];
+ const args=[data,geometry,mountSceneEnvironment.toString(),light,configureSceneShadows.toString(),mountScenePostprocessing.toString(),sceneTurn.toString(),sceneMotionOffset.toString(),sceneFramingPlanes.toString(),autoplay===true];
  const code='('+scenePlayer.toString()+')('+args.join(',')+');';
- return '<section data-uds-player aria-label="Объёмная композиция" style="max-width:960px;margin:1.5rem auto;text-align:center">'+
+ return '<section data-uds-player'+(autoplay?' data-uds-autoplay':'')+' aria-label="Объёмная композиция" style="max-width:960px;margin:1.5rem auto;text-align:center">'+
   '<div style="width:100%;aspect-ratio:3/2">'+renderSceneFallback(scene,{thumbnail:true}).replace('<svg ','<svg style="width:100%;height:100%;display:block" ')+'</div>'+
-  '<button type="button" hidden style="cursor:pointer;padding:12px 20px;margin:12px;border:0;border-radius:8px;background:#1a2740;color:white">Открыть в 3D</button>'+
+  '<button type="button" hidden style="'+(autoplay?'display:none;':'')+'cursor:pointer;padding:12px 20px;margin:12px;border:0;border-radius:8px;background:#1a2740;color:white">Открыть в 3D</button>'+
   '<span role="status" style="font:14px system-ui"></span></section>'+
   sceneImportMap+
   '<script type="module">'+code+'</script>';

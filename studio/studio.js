@@ -5293,7 +5293,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
          if(session.apply(i))clearComponent();
        });
        const preview=draftButton('Посмотреть вариант '+(i+1),()=>{
-         if(run===componentRun&&currentDraft(draft))showAiPreview(renderDraft({...draft,composition}));
+         if(run===componentRun&&currentDraft(draft))showAiPreview(renderDraft({...draft,composition}),{...draft,composition});
        });
        componentOptions.append(preview,button);
      });
@@ -5357,10 +5357,15 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  }
 
  let previewRevision=0;
- function showAiPreview(rendered) {
+ function showAiPreview(rendered,draft=aiDraft) {
+   // Keep the static renderer for layout inspection; the visible isolated iframe
+   // gets the same fixed WebGL player as the visitor's HTML export.
+   if(draft?.assets?.spatial?.scene){
+     try{rendered=renderDraft(draft,{interactive:true});}catch{/* retain SVG */}
+   }
    const revision=++previewRevision;
    const wrap=body=>'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+body+'</html>';
-   aiPreviewFrame.setAttribute('sandbox','');
+   aiPreviewFrame.setAttribute('sandbox',rendered.html.includes('data-uds-autoplay')?'allow-scripts':'');
    aiPreviewFrame.srcdoc=wrap(rendered.html);
    if(!rendered.html.includes('data-ai-transition-geometry='))return;
    import('../src/engine/ai-transition-player.js').then(({appendTransitionPlayer})=>{
@@ -5692,7 +5697,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      if(!project.valid)throw new Error('scene');
      if(!currentDraft(draft)||dirtyCopy)return;
      commitDraft({...draft,assets:{...draft.assets,spatial:{source:'project',scene:project.scene}}});
-     aiPreviewStatus.textContent='Сцена добавлена. В предпросмотре показана SVG-проекция.';
+     aiPreviewStatus.textContent='Сцена добавлена. 3D запускается автоматически; при недоступности WebGL останется SVG.';
    }catch{aiPreviewStatus.textContent='Выберите JSON из 3D-редактора размером до 128 КиБ.';}
  };
  aiEditPanel.append(attachScene,sceneFile,interactiveLabel,offlineLabel,aiSaveDraft,aiExportDraft);
@@ -5875,7 +5880,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
        profile:'Сравнение макетов ИИ. SVG-графика и анимации от ИИ относятся к исходному макету.'
      })):[];
      setAiChoices(options);
-     showAiPreview(preview);
+     showAiPreview(preview,preview);
      aiPreviewFrame.hidden=false;
      draftHistory.clear(); updateHistory();
      aiDraft={projectId,composition:preview.composition,content:preview.content,assets:preview.assets};

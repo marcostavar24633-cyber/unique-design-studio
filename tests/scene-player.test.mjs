@@ -61,3 +61,12 @@ test('scene look persists through history and HTML with strict lighting and nume
  session.redo();
  assert.deepEqual(session.snapshot().scene.look,look);
 });
+
+test('visitor HTML opts into autoplay while manual standalone exports retain their controls',()=>{
+ const scene=orbitExample();
+ assert.doesNotMatch(scenePlayerMarkup(scene),/<section data-uds-player data-uds-autoplay/);
+ const exported=renderEnrichment({html:'<main></main>',css:''},{},{spatial:{source:'project',scene}},{interactive:true});
+ assert.match(exported.html,/<section data-uds-player data-uds-autoplay/);
+ assert.match(exported.html,/<button type="button" hidden style="display:none;/);
+ assert.match(exported.html,/<svg /);
+});

@@ -39,12 +39,12 @@ export async function testDesignPipeline(page) {
     await page.getByText(/Восстановлен порядок секций по плану UX/).waitFor();
     await page.getByText(/Исправлены семантические роли элементов по исходному типу контента/).waitFor();
     assert.equal(await page.getByText(/Часть дополнительных эффектов недоступна/).count(),0);
-    assert.match(await preview.getAttribute('srcdoc'),/ai-scene-fallback/);
+    assert.match(await preview.getAttribute('srcdoc'),/data-uds-autoplay/);
     assert.match(await preview.getAttribute('srcdoc'),/data-ai-spatial-section="first"/);
     assert.match(await preview.getAttribute('srcdoc'),/data-ai-spatial-ui="extrusion"/);
     await page.getByRole('button',{name:'Применить · Макет ИИ №2'}).click();
     assert.match(await preview.getAttribute('srcdoc'),/id="ai-second"/);
-    assert.match(await preview.getAttribute('srcdoc'),/ai-scene-fallback/);
+    assert.match(await preview.getAttribute('srcdoc'),/data-uds-autoplay/);
     await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
     assert.match(await preview.getAttribute('srcdoc'),/id="ai-first"/);
     // Selecting a generated alternative clears its comparison cards on manual edit.
