@@ -208,8 +208,10 @@ const REVEAL_FROM = {
   'rotate-in': 'opacity:0;transform:rotate(-3deg) translateY(14px)',
   'flip-x': 'opacity:0;transform:perspective(900px) rotateX(18deg)',
   'flip-y': 'opacity:0;transform:perspective(900px) rotateY(-20deg)',
-  'clip-up': 'opacity:.001;clip-path:inset(100% 0 0 0)',
-  'clip-left': 'opacity:.001;clip-path:inset(0 100% 0 0)',
+  // Keep a non-empty intersection before reveal. A fully clipped card in
+  // a CSS column can otherwise stay invisible to IntersectionObserver.
+  'clip-up': 'opacity:.001;clip-path:inset(99% 0 0 0)',
+  'clip-left': 'opacity:.001;clip-path:inset(0 99% 0 0)',
   'skew-in': 'opacity:0;transform:skewY(4deg) translateY(16px)',
   'rise-scale': 'opacity:0;transform:translateY(22px) scale(.96)',
   'slide-up-long': 'opacity:0;transform:translateY(54px)',
@@ -218,8 +220,8 @@ const REVEAL_FROM = {
   'rotate-right': 'opacity:0;transform:rotate(5deg) translateY(18px)',
   'flip-diagonal': 'opacity:0;transform:perspective(900px) rotate3d(1,1,0,-18deg) scale(.96)',
   'zoom-blur': 'opacity:0;transform:scale(.84);filter:blur(8px)',
-  'clip-right': 'opacity:.001;clip-path:inset(0 0 0 100%)',
-  'clip-center': 'opacity:.001;clip-path:inset(50% 50% 50% 50%)',
+  'clip-right': 'opacity:.001;clip-path:inset(0 0 0 99%)',
+  'clip-center': 'opacity:.001;clip-path:inset(49% 49% 49% 49%)',
   'fold-open': 'opacity:0;transform:perspective(900px) rotateX(-32deg);transform-origin:top center',
   'soft-pop': 'opacity:0;transform:translateY(10px) scale(.88)',
   'luxury-reveal': 'opacity:0;transform:translateY(9px);filter:blur(6px)',
