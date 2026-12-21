@@ -39,8 +39,18 @@ export async function rankAiDesigns(brief,{request,signal,count=2}={}){
  const limit=Number.isInteger(count)?Math.max(1,Math.min(10,count)):2;
  let extraAttempt=false;
  for(let i=0;i<Math.min(10,limit+Number(extraAttempt))&&!signal?.aborted;i++){
-  const result=await generateAiDesign({...brief,variantInstruction:variantGuidance(candidates,i+1)},{request,signal});
-  if(result.source!=='ai'){failures.push({variant:i+1,stage:result.stage});continue;}
+  const previousFailure=failures.at(-1);
+  const correction=previousFailure?.variant===i&&previousFailure.failureKind!=='response-unavailable'&&['creative','ux','ui'].includes(previousFailure.stage)
+   ? ' The preceding candidate failed validation at the '+previousFailure.stage+' stage. Recheck all required fields and their constraints; return only the requested JSON contract.' : '';
+  const result=await generateAiDesign({...brief,variantInstruction:variantGuidance(candidates,i+1)+correction},{request,signal});
+  if(result.source!=='ai'){
+   failures.push({variant:i+1,stage:result.stage,failureKind:result.failureKind,failureDetails:result.failureDetails});
+   // At most the same one extra attempt already reserved for diversity. Try a
+   // corrected creative contract only when all candidates failed validation,
+   // not when the provider was unavailable or a successful candidate exists.
+   if(limit>1&&i===limit-1&&!candidates.length&&failures.every(f=>f.stage==='creative'&&f.failureKind==='stage-response'))extraAttempt=true;
+   continue;
+  }
   const key=layoutSignature(result.composition);
   const duplicate=seen.has(key);
   if(duplicate){failures.push({variant:i+1,stage:'duplicate-layout'});extraAttempt=true;continue;}

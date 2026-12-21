@@ -21,7 +21,15 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
  let ranking,variant,alternatives,selectionMethod;
  if(variants>1){
   const ranked=await rankAiDesigns(brief,{request,signal,count:variants});
-  if(!ranked.recommended)return {source:'unavailable',stage:'ranking',composition:null};
+  if(!ranked.recommended){
+   if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
+   // Report the most advanced failed stage, rather than hiding all failures as ranking.
+   const stages=['creative','ux','ui'];
+   const failure=ranked.failures.filter(f=>stages.includes(f.stage))
+    .sort((a,b)=>stages.indexOf(b.stage)-stages.indexOf(a.stage)||b.variant-a.variant)[0];
+   return {source:'unavailable',stage:failure?.stage??'ranking',composition:null,
+    failureKind:failure?.failureKind,failureDetails:failure?.failureDetails};
+  }
   let selected=ranked.recommended;
   selectionMethod='structural';
   const eligible=ranked.candidates.filter(c=>!c.review.issues.some(i=>['critical','high'].includes(i.severity)));
