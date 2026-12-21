@@ -45,3 +45,16 @@ test('static generation omits motion even if a model ignores device constraints'
  }
  assert.deepEqual((await generateScene({},{request:async()=>input})).scene,input);
 });
+
+test('site orbit guidance does not leak into standalone or reduced-motion generation',async()=>{
+ const scene={background:'#ffffff',camera:[0,0,5],objects:[{geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#ffffff',roughness:.5,metalness:0}]};
+ for(const options of [{},{playback:'automatic-orbit',deviceOptions:{reducedMotion:true}}]){
+  const result=await generateScene({}, {...options,request:async prompt=>{
+   assert.doesNotMatch(prompt,/automatically rotates the entire scene/);
+   if(options.deviceOptions)assert.match(prompt,/Keep every object static/);
+   else assert.match(prompt,/initiated by the visitor/);
+   return scene;
+  }});
+  assert.equal(result.valid,true);
+ }
+});

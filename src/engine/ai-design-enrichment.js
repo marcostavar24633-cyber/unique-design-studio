@@ -9,6 +9,14 @@ import {generateMotionPlan} from './ai-motion.js';
 import {generateScene} from './ai-scene.js';
 import {scenePlacementCandidates} from './ai-scene-placement.js';
 export async function generateEnrichedDesign(brief,{request,signal,svg=true,motion=true,scene='procedural',variants=1,refine=false,selectVisual}={}){
+ // These are runtime capabilities, not provider-authored fields or template names.
+ const graphicsPlan={
+  svg:svg==='procedural'?'procedural':svg?'ai':'disabled',
+  scene:scene==='assembly'?'assembly':scene==='procedural'?'procedural':scene?'ai':'disabled',
+  pageMotion:motion?'enabled':'disabled',
+  scenePlayback:scene?'automatic-orbit':'disabled'
+ };
+ brief={...brief,graphicsPlan};
  let design;
  let ranking,variant,alternatives,selectionMethod;
  if(variants>1){
@@ -34,7 +42,7 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
  }else design=await generateAiDesign(brief,{request,signal});
  if(design.source==='ai'&&refine===true)design=await refineAiDesign(design,brief,{request,signal});
  if(design.source!=='ai'||signal?.aborted)return signal?.aborted?{source:'unavailable',stage:'cancelled',composition:null}:design;
- const context={direction:design.direction,architecture:design.architecture,visualConsistency:{palette:design.composition.palette??design.composition.theme??null,lighting:design.composition.lighting??null,guidance:'Coordinate vector colors, 3D materials and lighting with the validated composition; preserve text contrast and original subject-specific geometry.'}};
+ const context={direction:design.direction,architecture:design.architecture,graphicsPlan,visualConsistency:{palette:design.composition.palette??design.composition.theme??null,lighting:design.composition.lighting??null,guidance:'Coordinate vector colors, 3D materials and lighting with the validated composition; preserve text contrast and original subject-specific geometry. Share a silhouette/edge rhythm, light direction and material palette; SVG complements rather than duplicates the rotating focal scene. Keep text and actions independent of decorative motion.'}};
  const call=stage=>async prompt=>{
   if(signal?.aborted)throw new Error('Cancelled');
   const result=await request(prompt,{stage,signal});
@@ -45,17 +53,18 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
  const targets=design.composition.sections.map(s=>({id:s.id,elements:s.elements.map((e,index)=>({index,role:e.role,mobileOrder:e.mobileOrder}))}));
  const subject=design.composition.sections.flatMap(s=>s.elements.filter(e=>e.role==='heading')
   .map(e=>brief.content?.[e.contentKey])).filter(t=>typeof t==='string').slice(0,4).map(t=>t.slice(0,120));
+ const identity={...(typeof brief.brand==='string'?{brand:brief.brand.slice(0,200)}:{}),...(typeof brief.niche==='string'?{niche:brief.niche.slice(0,200)}:{})};
  const sceneBrief=typeof brief.sceneBrief==='string'?brief.sceneBrief.trim().slice(0,1000):'';
  const localScene=()=>generateProceduralScene(sceneBrief||String(brief.content?.title||design.direction.concept).slice(0,1000),
   {niche:brief.niche,brand:brief.brand,variant:variant??0});
  const candidates=scene?scenePlacementCandidates(design.composition):[];
  const [requestedGraphic,animation,requestedSpatial]=await Promise.all([
-  svg==='procedural'?generateVectorArt(JSON.stringify(brief)??''):svg?generateDecorativeSvg({...context,subject},{request:call('svg')}):{source:'disabled',svg:null},
-  motion?generateMotionPlan({...context,targets},ids,{request:call('motion')}):{source:'disabled',effects:[]},
+  svg==='procedural'?generateVectorArt(JSON.stringify(brief)??''):svg?generateDecorativeSvg({...context,...identity,subject},{request:call('svg')}):{source:'disabled',svg:null},
+  motion?generateMotionPlan({...context,...identity,subject,targets},ids,{request:call('motion')}):{source:'disabled',effects:[]},
   // Default to local brief-derived geometry without extra provider calls; explicit modes remain supported.
   scene==='assembly'?compileSceneAssembly(brief.sceneAssembly??{}):
   scene==='procedural'?localScene():
-  scene?(candidates.length?generateScene({...context,...(sceneBrief?{sceneBrief}:{})},{request:call('scene'),sectionCandidates:candidates}):{source:'unavailable',scene:null,valid:false,reason:'no-suitable-section'}):{source:'disabled',scene:null}
+  scene?(candidates.length?generateScene({...context,...identity,subject,...(sceneBrief?{sceneBrief}:{})},{request:call('scene'),sectionCandidates:candidates,playback:'automatic-orbit'}):{source:'unavailable',scene:null,valid:false,reason:'no-suitable-section'}):{source:'disabled',scene:null}
  ]);
  if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
  const graphic=svg===true&&(!requestedGraphic.scene||requestedGraphic.source==='unavailable')
