@@ -75,6 +75,13 @@ export async function rankVisualPreviews(candidates, brief, content, options = {
     recommended, candidates:results, visionRequests:reviewer.calls, publicationApproved:false};
 }
 
+// Layout may change, but a screenshot correction cannot rewrite the brief.
+function contentSignature(composition) {
+  return JSON.stringify([composition.lighting?.angle, composition.sections.map(section => [
+    section.id, section.elements.map(e => JSON.stringify([e.contentKey, e.role])).sort()
+  ])]);
+}
+
 export async function refineVisualPreview(design, brief, content, options = {}) {
   const {request, signal} = options;
   const reviewer = createInspector(brief, content, options, 3);
@@ -95,6 +102,10 @@ export async function refineVisualPreview(design, brief, content, options = {}) 
     if (candidate.source !== 'ai') {
       history.push({accepted:false, reason:'composition generation unavailable'});
       break;
+    }
+    if (contentSignature(candidate.composition) !== contentSignature(composition)) {
+      history.push({accepted:false, reason:'architecture drift'});
+      continue;
     }
     const next = await reviewer.inspect({...design, composition:candidate.composition});
     const accepted = next.source === 'ai' && !signal?.aborted && improvesVisualReview(visual, next);

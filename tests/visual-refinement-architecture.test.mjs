@@ -35,3 +35,24 @@ test('cancelled refinement retains the original composition without provider cal
  assert.deepEqual(result.history,[]);
  assert.equal(result.publicationApproved,false);
 });
+
+test('unplanned screenshot fixes cannot replace optional copy, change roles or relight the page',async()=>{
+ const content={title:'Studio',body:'About',other:'Offers'};
+ const composition={lighting:{angle:20},sections:[{id:'intro',purpose:'Offer',elements:[
+  {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1},
+  {role:'text',contentKey:'body',column:1,span:12,row:2,mobileOrder:2}
+ ]}]};
+ for(const edit of [c=>c.lighting.angle=80,c=>c.sections[0].elements[1].contentKey='other',c=>c.sections[0].elements[1].role='heading']){
+  const candidate=structuredClone(composition);
+  edit(candidate);
+  const result=await refineVisualPreview({composition},{content},content,{
+   motionAudit:async()=>({method:'computed-style',reducedMotionViolations:[]}),
+   capture:async()=>({desktop:png,mobile:png}),
+   visionRequest:async()=>({scores:{originality:10,composition:10,business:10,typography:5,color:5,imagery:5,mobile:5,ux:3,motion:0},issues:[]}),
+   request:async()=>candidate
+  });
+  assert.equal(result.visionRequests,1);
+  assert.equal(result.composition,composition);
+  assert.equal(result.history[0].reason,'architecture drift');
+ }
+});
