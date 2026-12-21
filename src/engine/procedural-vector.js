@@ -1,6 +1,35 @@
 import {hash,rng} from './util.js';
 import {renderDecorativeSvg} from './ai-svg.js';
 
+// Trace both sides of a band in opposite directions. A single closed
+// polygon fits the 64-point extrusion budget, including the end caps.
+function contourBands(kind,random,colors){
+ const count=6+Math.floor(random()*5);
+ const phase=random()*Math.PI*2,tilt=(random()-.5)*.8;
+ const frequency=1+random()*.55,amplitude=23+random()*14;
+ const cos=Math.cos(tilt),sin=Math.sin(tilt);
+ const point=(x,y)=>[256+x*cos-y*sin,256+x*sin+y*cos].map(v=>Math.round(v*100)/100);
+ return Array.from({length:count},(_,i)=>{
+  const progress=i/(count-1),step=180/count;
+  const start=phase+progress*2.7;
+  const sweep=Math.PI*(1.12+.55*random());
+  const radius=46+step*i;
+  const edge=(t,side)=>{
+   const thickness=step*(.18+.16*Math.sin(Math.PI*t));
+   if(kind==='arcs'){
+    const a=start+t*sweep,r=radius+side*thickness;
+    return point(Math.cos(a)*r,Math.sin(a)*r);
+   }
+   const x=(t-.5)*394;
+   const wave=Math.sin(t*Math.PI*2*frequency+phase)*amplitude;
+   return point(x,(progress-.5)*180+wave+side*thickness);
+  };
+  const path=Array.from({length:31},(_,j)=>edge(j/30,1));
+  for(let j=30;j>=0;j--)path.push(edge(j/30,-1));
+  return {type:'polygon',points:path,fillGradient:i%2,fill:colors[i%2],opacity:.94};
+ });
+}
+
 // Generate numeric geometry only. The brief never becomes SVG markup.
 export function generateVectorArt(text,{variant=0}={}){
  if(typeof text!=='string'||!Number.isSafeInteger(variant))throw new TypeError('Invalid vector brief');
@@ -12,10 +41,13 @@ export function generateVectorArt(text,{variant=0}={}){
  const grid=/сетк|плитк|паттерн|grid|pattern/.test(brief);
  const perforated=/кольц|колец|кольцо|отверсти|ring\b/.test(brief);
  const angular=/гран|угол|кристалл|геометр|crystal|angular/.test(brief);
+ const contour=grid||perforated||angular?null:
+  /(?:^|[^а-яё])дуг(?:а|и|ами|у|ой|ах)?(?![а-яё])|\barcs?\b/.test(brief)?'arcs':
+  /(?:^|[^а-яё])(?:волн(?:а|ы|ами|у|ой|ах)?|лент(?:а|ы|ами|у|ой|ах)?)(?![а-яё])|\b(?:waves?|ribbons?)\b/.test(brief)?'waves':null;
  const count=grid?16:6+Math.floor(random()*12);
  const width=28+random()*54, bend=(random()-.5)*140;
- const shapes=[];
- for(let i=0;i<count;i++){
+ const shapes=contour?contourBands(contour,random,[a,b]):[];
+ for(let i=0;!contour&&i<count;i++){
   const angle=i*2*Math.PI/count;
   const cx=grid?64+128*(i%4):256,cy=grid?64+128*Math.floor(i/4):256;
   const turn=grid?(i%4+Math.floor(i/4))*Math.PI/2:angle;
