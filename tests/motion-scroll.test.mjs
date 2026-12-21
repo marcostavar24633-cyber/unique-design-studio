@@ -12,7 +12,14 @@ function setup(fail = false) {
     add: name => classes.add(name), remove: name => classes.delete(name),
     toggle: (name, value) => value ? classes.add(name) : classes.delete(name)
   };
-  const element = {parentElement:{}, style:{setProperty() {}}, closest:()=>null, classList};
+  let box = {width:100,height:40,top:900,bottom:940,left:0,right:100};
+  const element = {parentElement:{}, style:{setProperty() {}}, closest:()=>null, classList,getBoundingClientRect:()=>box};
+  const callbacks = new Map(), frames = new Map();
+  let nextFrame = 0;
+  const window = {innerHeight:800,innerWidth:1000,addEventListener:(type,fn)=>callbacks.set(type,fn),
+    removeEventListener:(type)=>callbacks.delete(type),requestAnimationFrame:fn=>{frames.set(++nextFrame,fn);return nextFrame;},
+    cancelAnimationFrame:id=>frames.delete(id)};
+  const flush = ()=>{const work=[...frames.values()];frames.clear();work.forEach(fn=>fn());};
   const document = {documentElement:{classList}, querySelectorAll: selector => selector === '[data-reveal]' ? [element] : []};
   const media = {matches:false, addEventListener(type, cb) { this.sync = cb; }};
   const observers = [];
@@ -22,8 +29,8 @@ function setup(fail = false) {
     disconnect() { this.closed = true; }
     intersect(isIntersecting) { this.callback([{target:this.target,isIntersecting}],this); }
   }
-  runInNewContext(runtime,{document,matchMedia:()=>media,IntersectionObserver});
-  return {classes,media,observers};
+  runInNewContext(runtime,{document,window,matchMedia:()=>media,IntersectionObserver});
+  return {classes,media,observers,callbacks,frames,flush,place:(top)=>{box={...box,top,bottom:top+40};}};
 }
 
 test('reveal responds to motion preference changes and ignores stale callbacks',()=>{
@@ -62,8 +69,34 @@ test('footer reveals as one group rather than observing flex items separately',(
   const document={documentElement:{classList},querySelectorAll:s=>s==='[data-motion-section]'?[footer]:marked.includes('box')?[box]:[]};
   const observed=[];
   class IntersectionObserver {observe(el){observed.push(el);}disconnect(){}}
-  runInNewContext(runtime,{document,matchMedia:()=>({matches:false,addEventListener(){}}),IntersectionObserver});
+  const window={addEventListener(){},removeEventListener(){},requestAnimationFrame:()=>1,cancelAnimationFrame(){}};
+  runInNewContext(runtime,{document,window,matchMedia:()=>({matches:false,addEventListener(){}}),IntersectionObserver});
   assert.deepEqual(marked,['box']);
   assert.deepEqual(observed,[box]);
   assert.ok(classes.has('js-reveal'));
+});
+
+test('viewport recovery reveals a target even if the native observer misses an intersection',()=>{
+  const {classes,media,observers,callbacks,frames,flush,place}=setup();
+  flush();
+  assert.ok(!classes.has('is-in'));
+  place(300);
+  callbacks.get('scroll')();
+  callbacks.get('scroll')();
+  assert.equal(frames.size,1);
+  flush();
+  assert.ok(classes.has('is-in'));
+  observers[0].intersect(false);
+  assert.ok(classes.has('is-in'),'false callback must not hide a visible box');
+  place(900);
+  callbacks.get('scroll')();
+  flush();
+  assert.ok(!classes.has('is-in'),'offscreen recovered blocks remain reversible even without another callback');
+  place(400);
+  callbacks.get('resize')();
+  media.matches=true;
+  media.sync();
+  assert.equal(frames.size,0);
+  assert.equal(callbacks.size,0);
+  assert.ok(!classes.has('js-reveal'));
 });
