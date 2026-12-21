@@ -90,6 +90,17 @@ export async function runLayoutMatrix(browser, failures, widths = [390, 768, 128
       await page.setContent(html, { waitUntil: 'load' });
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       await page.evaluate(() => document.querySelectorAll('[data-reveal]').forEach(e => e.classList.add('is-in')));
+      if (width >= 761 && width <= 900 && html.includes('nav--split')) {
+        const clipped = await page.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          return [...document.querySelectorAll('.nav--split .ds-contact-action')].filter(el =>
+            parseFloat(getComputedStyle(el).fontSize) < 12 || el.scrollWidth > el.clientWidth + 1
+            || el.getBoundingClientRect().right > innerWidth + 1
+          ).map(el => el.textContent);
+        });
+        if (clipped.length) failures.push(name + ' @' + width + ': нечитаемые кнопки связи — ' + clipped.join(', '));
+      }
       const found = await page.evaluate(`(${LAYOUT_QA_SOURCE})({ limit: 12 })`);
       for (const f of found) failures.push(`раскладка ${name} @${width}: ${f.kind} — ${f.el} «${f.text}» (${f.detail})`);
       runs++;
