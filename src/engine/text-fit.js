@@ -1,6 +1,8 @@
 // Подгоняет короткие подписи к доступной ширине, не трогая абзацы и описания.
 export const TEXT_FIT_CSS = '.uds-fit-text{min-width:0;white-space:nowrap!important;text-wrap:nowrap!important}.uds-fit-text--wrap{white-space:normal!important;text-wrap:wrap!important;overflow-wrap:anywhere}';
 
+// Hero headings wrap at a readable floor. The final correction handles late font changes outside scroll events.
+// Split navigation uses flex at tablet widths. Keep fixed contact labels at their CSS size there.
 export function textFitScript() {
   return `(function(){
 var selector='h1,h2,h3,.kicker,.nav__cta,.ds-button,.item__title,.price,[data-uds-fit-text]';
@@ -23,6 +25,7 @@ function fit(){
     var saved=original.get(el);
     if(!saved){saved={font:el.style.fontSize,max:el.style.maxWidth,width:el.style.width};original.set(el,saved)}
     el.style.fontSize=saved.font||'';el.style.maxWidth=saved.max||'';el.style.width=saved.width||'';el.classList.remove('uds-fit-text','uds-fit-text--wrap');
+    if(el.matches('.nav--split .ds-contact-action')&&getComputedStyle(el.closest('nav')).display==='flex')return;
     var rect=el.getBoundingClientRect();
     if(rect.right<=0||rect.left>=innerWidth||rect.width<2)return;
     el.classList.add('uds-fit-text');
@@ -42,7 +45,6 @@ function fit(){
     var width=Math.max(1,el.clientWidth-padding-border),base=parseFloat(style.fontSize);
     if(!base||width<8)return;
     if(textWidth(el)<=width-6)return;
-    // Keep the hierarchy when a headline cannot fit on a single readable line.
     if(el.matches('.hero h1')){
       var floor=Math.min(base,Math.max(28,Math.min(44,width*.085)));
       el.style.fontSize=floor+'px';
@@ -54,7 +56,6 @@ function fit(){
     var low=floor||Math.min(base,1),high=base;
     for(var i=0;i<14;i++){var mid=(low+high)/2;el.style.fontSize=mid+'px';if(textWidth(el)<=width-6)low=mid;else high=mid}
     el.style.fontSize=Math.max(1,low)+'px';
-    // Correct late browser font metric changes without doing layout work during scrolling.
     for(var pass=0;pass<4;pass++){
       var rendered=textWidth(el),contentWidth=Math.max(1,el.clientWidth-(parseFloat(style.paddingLeft)||0)-(parseFloat(style.paddingRight)||0)-(parseFloat(style.borderLeftWidth)||0)-(parseFloat(style.borderRightWidth)||0));
       if(rendered<=contentWidth-8)break;

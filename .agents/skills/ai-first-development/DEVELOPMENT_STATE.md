@@ -1,5 +1,11 @@
 # Development state
 
+## 21 December 2026 UTC · Tablet contact legibility
+
+#554 passed CI 50837025657 (19/19 E2E, 470 responsive checks) and landed at f9638d2. The handoff bot advanced main to ab28896. Camera regression #555 needs owner review of the test dependency. #556 and #557 cover brief-driven 3D and vector contours. The combined local tree for #554–557 passed 1048 tests with 9 skipped and built successfully.
+
+Separate Chromium checks found tablet split navigation could shrink the call label to 5.31 or 8.14 px at 768 px. Let the buttons wrap as a group and keep their CSS font. Tested 48 viewport transitions across eight layouts, 39 focused tests and build. Confirm CI on the PR and verify release.json independently.
+
 ## 21 December 2026 UTC · Reveal and release recovery
 
 Merge Engine merged #553 at de74cad. Main CI 50828797894 failed on the second masonry photo in feature-grid/rounded-rect, also seen in 50826738156 and 50824677272. Chromium reported a zero-area intersection with the 100% inset. Keep a small intersection for all four clip effects and retain the real observer, original opacity check and geometry audit. Local unit tests passed 1044 with 9 skipped, build passed. Worker 50828802633 succeeded and /health returned ok. Pages release.json still reported 43a8a43 at intake. Verify the patch in CI and check release.json again after deployment.
