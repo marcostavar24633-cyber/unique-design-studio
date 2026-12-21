@@ -22,6 +22,7 @@
     "install:e2e-browser": "node scripts/install-playwright-chromium.mjs"
   },
   "devDependencies": {
-    "playwright": "^1.65.1"
+    "playwright": "^1.65.1",
+    "three": "0.180.0"
   }
 }

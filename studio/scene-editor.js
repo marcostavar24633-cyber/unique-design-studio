@@ -166,10 +166,12 @@ $('camera-capture').addEventListener('click',()=>{
  if(!renderer)return;
  const camera=renderer.getScene().camera;
  const previous=session.snapshot().scene.camera;
- if(session.setCamera(camera)){
-  $('camera-message').textContent='Текущий вид сохранён в проекте.';
- }else if(camera.every((v,i)=>v===previous[i])){
+ // OrbitControls converts the saved position to spherical coordinates and back.
+ // Ignore floating-point drift without rounding or changing the stored project.
+ if(camera.every((v,i)=>Math.abs(v-previous[i])<1e-10)){
   $('camera-message').textContent='Текущий вид уже сохранён.';
+ }else if(session.setCamera(camera)){
+  $('camera-message').textContent='Текущий вид сохранён в проекте.';
  }else{
   $('camera-message').textContent='Камера за пределами проекта. Приблизьте сцену и повторите.';
  }

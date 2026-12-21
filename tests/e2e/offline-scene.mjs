@@ -4,11 +4,13 @@ import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {checkCamera} from './scene-camera.mjs';
 import {root} from '../helpers.mjs';
 
 const browser=await chromium.launch({args:['--enable-unsafe-swiftshader']});
 const folder=await mkdtemp(join(tmpdir(),'uds-offline-'));
 try{
+ for(const width of [1280,390])await checkCamera(browser,width);
  const editor=await browser.newPage();
  await editor.route('**/*',route=>{
   const url=new URL(route.request().url());
