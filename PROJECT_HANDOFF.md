@@ -107,21 +107,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-21T17:21:19.938Z
+Время обновления: 2026-12-21T17:25:48.384Z
 Ветка: main
-Последний commit: 90dfead0c13834a3adb27fae3a0c22fe903420ad
-Дата коммита: 2026-12-21T21:21:00+04:00
-Сообщение: Coordinate AI art direction across UX, UI, SVG and automatic 3D motion (#560)
+Последний commit: fc275320383e7dd345611980512d9e491af9d0bc
+Дата коммита: 2026-12-21T21:25:32+04:00
+Сообщение: Avoid duplicate OrbitControls captures and exercise live desktop and touch editing (#555)
 
 Последние коммиты:
+- fc27532 · 2026-12-21 · Avoid duplicate OrbitControls captures and exercise live desktop and touch editing (#555)
+- be79781 · 2026-12-21 · docs: refresh project handoff
 - 90dfead · 2026-12-21 · Coordinate AI art direction across UX, UI, SVG and automatic 3D motion (#560)
 - da07bbe · 2026-12-21 · docs: refresh project handoff
 - 99497fd · 2026-12-21 · Autoplay visitor 3D scenes in AI preview and HTML export (#559)
 - e167472 · 2026-12-21 · Устранить сжатие кнопок связи в шапке на планшетах (#558)
 - 2afd706 · 2026-12-21 · AI First · Генерировать SVG-волны и дуги с переносом в 3D (#557)
 - 5106749 · 2026-12-21 · docs: refresh project handoff
-- daee48e · 2026-12-21 · Derive procedural 3D compositions from site niche and brand (#556)
-- ab28896 · 2026-12-21 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
