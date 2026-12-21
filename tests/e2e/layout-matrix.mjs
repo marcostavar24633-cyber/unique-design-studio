@@ -130,28 +130,48 @@ async function checkMotion(browser, batch) {
     for (const { name, html } of batch) {
       await motionPage.setContent(html, { waitUntil: 'load' });
       await motionPage.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-      // Let hero layout and the initial IntersectionObserver deliveries settle
-      // before revealing offscreen content for synchronous hit testing.
-      await motionPage.waitForTimeout(1600);
-      const hidden = await motionPage.evaluate(async () => {
-        await document.fonts.ready;
-        const blocks = [...document.querySelectorAll('[data-reveal]')];
-        for (const el of blocks) el.classList.add('is-in');
-        // A class mutation need not create CSS transitions until the next style
-        // update. Wait for the actual visible state, not just a snapshot of the
-        // transition objects; this also handles transitions with stagger delays.
-        const visible = blocks.filter(el => el.getClientRects().length);
-        const deadline = performance.now() + 2200;
-        while (visible.some(el => Number(getComputedStyle(el).opacity) < 0.99)
-          && performance.now() < deadline) {
-          await new Promise(resolve => requestAnimationFrame(resolve));
-        }
-        return visible.filter(el => Number(getComputedStyle(el).opacity) < 0.99)
-          .map(el => el.outerHTML.slice(0,100) + ' opacity=' + getComputedStyle(el).opacity);
-      });
-      if (hidden.length) failures.push(name + ' — скрытые блоки после появления: ' + hidden.join(', '));
-      const found = await motionPage.evaluate(`(${LAYOUT_QA_SOURCE})({ limit: 12 })`);
-      for (const f of found) failures.push(`раскладка ${name} @1280 с движением: ${f.kind} — ${f.el} «${f.text}» (${f.detail})`);
+      await motionPage.evaluate(() => document.fonts.ready);
+      // Reveal is deliberately reversible: the real IntersectionObserver removes
+      // is-in when a block leaves the viewport. Forcing all classes at once races
+      // with that observer (especially when transformed cards cross its boundary).
+      // Visit every rendered block and check the actual visible state instead.
+      const count = await motionPage.locator('[data-reveal]').count();
+      const findings = new Set();
+      const audit = async () => {
+        const found = await motionPage.evaluate(`(${LAYOUT_QA_SOURCE})({ limit: 12 })`);
+        for (const f of found) findings.add(`раскладка ${name} @1280 с движением: ${f.kind} — ${f.el} «${f.text}» (${f.detail})`);
+      };
+      if (!count) await audit();
+      const checked = new Set();
+      for (let i = 0; i < count; i++) {
+        if (checked.has(i)) continue;
+        const result = await motionPage.locator('[data-reveal]').nth(i).evaluate(async el => {
+          if (!el.getClientRects().length) return { hidden: null, settled: [] };
+          el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+          // Allow layout and observer delivery after the scroll before sampling.
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const deadline = performance.now() + 2200;
+          // Wait for the browser to deliver the observer callback and finish the
+          // real transition, including its stagger delay. Never mutate is-in.
+          const opaque = node => Number(getComputedStyle(node).opacity) >= 0.99;
+          while (!opaque(el) && performance.now() < deadline) {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+          }
+          const hidden = opaque(el) ? null : el.outerHTML.slice(0,100) + ' opacity=' + getComputedStyle(el).opacity;
+          const settled = [...document.querySelectorAll('[data-reveal]')].flatMap((node, index) => {
+            const r = node.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight
+              && r.right > 0 && r.left < innerWidth && opaque(node) ? [index] : [];
+          });
+          return { hidden, settled };
+        });
+        if (result.hidden) failures.push(name + ' — скрытый блок после прокрутки: ' + result.hidden);
+        // The layout audit is synchronous; it samples the settled visible
+        // contents before observer delivery from its own hit-test scrolling.
+        await audit();
+        for (const index of result.settled) checked.add(index);
+      }
+      failures.push(...findings);
     }
     return failures;
   } finally {
