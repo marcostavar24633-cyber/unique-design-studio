@@ -98,12 +98,17 @@ try {
   check(await page.locator('#dash-status [data-status="ai"]').count() === 1, 'нет виджета состояния AI');
   check(/localStorage: .* из ~5 МБ/.test(await page.textContent('#dash-storage-note')), 'не показано заполнение localStorage');
 
+  check(await page.locator('#qs-quality').inputValue() === 'Максимум' && await page.locator('#qs-quality').getAttribute('readonly') !== null, 'быстрый старт должен показывать только Максимум');
+  check(await page.locator('#auto-quality').inputValue() === 'Максимум' && await page.locator('#auto-quality').getAttribute('readonly') !== null, 'полная генерация должна показывать только Максимум');
+  check(await page.locator('#qs-tier,#auto-tier,[data-special="tier"]').count() === 0, 'остался выбор класса сайта');
+
   // Быстрый старт с главной создаёт уникальный тестовый проект без обращения к внешнему AI.
   await page.fill('#qs-niche', 'Тестовая студия интерьерного света');
   await page.fill('#qs-brand', 'LUMEN E2E');
   await page.click('#quick-start [type="submit"]');
   check(!await page.evaluate(() => document.body.classList.contains('dashboard-mode')), 'быстрый старт не открыл рабочую область');
   await page.waitForFunction(() => document.querySelector('#auto-status').textContent.includes('Готово'), null, { timeout: 20000 });
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('uds:studio:v1') || '{}').raw?.tier === 'luxury');
   check((await page.locator('#frame').getAttribute('srcdoc')).includes('LUMEN E2E'), 'генератор не сформировал предпросмотр с тестовым брендом');
   check(await page.locator('#content-qa-review').isVisible(), 'локальная генерация не показывает проверку контента');
   check((await page.locator('#content-qa-summary').textContent()).includes('Оценка:'), 'проверка контента не показывает результат');
@@ -271,13 +276,15 @@ try {
   // Раньше тест писал анализ прямо в localStorage, а отложенное автосохранение студии (220 мс)
   // иногда срабатывало до перезагрузки и затирало запись состоянием из памяти — тест падал случайно.
   const currentRaw = await page.evaluate(() => JSON.parse(localStorage.getItem('uds:studio:v1')).raw);
-  const withAnalysis = { ...currentRaw, __udsAnalysis: { data: { source: 'ai', audience: 'Покупатели интерьерного света', segments: [{ name: 'Дизайнеры', need: 'Подбор освещения' }], objections: ['Сложность выбора'], triggers: ['Новый интерьер'], keywords: ['интерьерный свет'], imagePrompts: ['Тёплый свет в интерьере'] } } };
+  const withAnalysis = { ...currentRaw, tier:'standard', __udsAnalysis: { data: { source: 'ai', audience: 'Покупатели интерьерного света', segments: [{ name: 'Дизайнеры', need: 'Подбор освещения' }], objections: ['Сложность выбора'], triggers: ['Новый интерьер'], keywords: ['интерьерный свет'], imagePrompts: ['Тёплый свет в интерьере'] } } };
   await page.locator('#file').setInputFiles({ name: 'with-analysis.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(withAnalysis)) });
   await page.waitForFunction(() => document.querySelector('#toast').textContent.includes('Импортирован проект'));
   // Анализ должен попасть в сохранённое состояние и пережить перезагрузку.
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('uds:studio:v1') || '{}').analysis?.data?.source === 'ai');
   await page.reload({ waitUntil: 'networkidle' });
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('uds:studio:v1') || '{}').analysis?.data?.source === 'ai'), 'AI-анализ потерян после перезагрузки');
+
+  check(await page.evaluate(() => JSON.parse(localStorage.getItem('uds:studio:v1')).raw.tier === 'standard'), 'старый проект изменил класс после импорта');
 
   // После перезагрузки открываем рабочую область: кнопки экспорта и сохранения скрыты на главной панели.
   await page.click('#dashboard [data-dash="create"]');
