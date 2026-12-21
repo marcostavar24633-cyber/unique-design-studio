@@ -55,3 +55,17 @@ test('AI composition uses selected depth without overwriting authored geometry',
  assert.equal(deep.elements[2].style.spatial.depth,2);
  assert.equal(JSON.stringify(design),original);
 });
+
+
+test('default site depth extends to controls, navigation, text panels and vector motifs without altering flat or soft designs',()=>{
+ const css=siteDepthCss({});
+ for(const selector of ['.site-head','.foot','.ds-field','.gallery-carousel__button','.about__text','.feature-grid__item','.uds-team-card>img','.motif__geometry','.uds-metric__track'])assert.ok(css.includes(selector),selector);
+ assert.match(css,/drop-shadow\(/);
+ assert.match(css,/inset 0 2px 5px/);
+ assert.doesNotMatch(siteDepthCss({surfaceDepth:'soft'}),/motif__geometry|--uds-rim/);
+ assert.equal(siteDepthCss({surfaceDepth:'off'}),'');
+ const site=generate({brand:'Vector',niche:'Архитектурная студия',title:'Проектирование',description:'Свет и объём'});
+ assert.match(site.html,/--uds-depth-mode:spatial/);
+ assert.match(site.html,/class="motif__geometry"/);
+ assert.match(site.html,/class="motif__rim"/);
+});

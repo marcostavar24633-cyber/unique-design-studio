@@ -66,7 +66,9 @@ export async function generateAiDesign(brief,{request,signal}={}){
     continue;
   }
   if(creative.direction.spatialIntent.mode==='relief'&&!assessSpatialIntent(result.composition,creative.direction.spatialIntent)?.applied){
-   Object.assign(result,completeDepth({...result,direction:creative.direction},true));
+   // The structural repair path keeps unrelated sections unchanged. The client
+   // completes the wider design after receiving the validated result.
+   Object.assign(result,completeDepth({...result,direction:creative.direction},true,{expand:false}));
   }
   const spatialIntent=assessSpatialIntent(result.composition,creative.direction.spatialIntent);
   const candidate={...result,review,direction:creative.direction,architecture:ux.architecture,stages,spatialIntent};

@@ -1,5 +1,9 @@
 # Development state
 
+## 21 December 2026 UTC · Default spatial design expansion
+
+Candidate package from `4bfb88e`: expressive default relief across standard site elements and AI section/text/list surfaces; local directional SVG facet accents, material preservation and selective CSS. See docs/SPATIAL_DEFAULT_RU.md. Local npm test passed 1036, skipped 9, failed 0; build passed. Browser E2E expanded; local Chromium executable unavailable. PR CI and release must be checked separately. No live inference or production changes performed.
+
 ## 20 December 2026 UTC · Spatial release and framing
 
 #544 merged as 0318d14 and deployed in CI 50594845233 and Worker 50594847089. #542 merged as e54f9f9 from 78b1b71. Main CI 50611996798 and Worker 50611998722 succeeded. The public release.json returned e54f9f9. #543 at 963e9bf passed PR CI 50593513883 and remained queued during the Pages handoff.
