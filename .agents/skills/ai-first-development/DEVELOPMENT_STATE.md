@@ -1,5 +1,9 @@
 # Development state
 
+## 21 December 2026 UTC · Reveal and release recovery
+
+Merge Engine merged #553 at de74cad. Main CI 50828797894 failed on the second masonry photo in feature-grid/rounded-rect, also seen in 50826738156 and 50824677272. Chromium reported a zero-area intersection with the 100% inset. Keep a small intersection for all four clip effects and retain the real observer, original opacity check and geometry audit. Local unit tests passed 1044 with 9 skipped, build passed. Worker 50828802633 succeeded and /health returned ok. Pages release.json still reported 43a8a43 at intake. Verify the patch in CI and check release.json again after deployment.
+
 ## 21 December 2026 UTC · Default spatial design expansion
 
 Candidate package from `4bfb88e`: expressive default relief across standard site elements and AI section/text/list surfaces; local directional SVG facet accents, material preservation and selective CSS. See docs/SPATIAL_DEFAULT_RU.md. Local npm test passed 1036, skipped 9, failed 0; build passed. Browser E2E expanded; local Chromium executable unavailable. PR CI and release must be checked separately. No live inference or production changes performed.

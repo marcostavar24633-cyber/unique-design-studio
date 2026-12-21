@@ -104,21 +104,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-19T18:56:22.814Z
+Время обновления: 2026-12-21T15:56:37.818Z
 Ветка: main
-Последний commit: ea3c9d3ca61fc45bb13565aba4b94e8dce7d3cc6
-Дата коммита: 2026-12-19T22:56:05+04:00
-Сообщение: Spatial typography: raised, engraved-inspired and satin finishes (#512)
+Последний commit: f9638d23ef334845f9be3961c9351fe4ac25ad88
+Дата коммита: 2026-12-21T19:56:20+04:00
+Сообщение: Keep clip reveals observable inside CSS columns (#554)
 
 Последние коммиты:
-- ea3c9d3 · 2026-12-19 · Spatial typography: raised, engraved-inspired and satin finishes (#512)
-- 23f21f6 · 2026-12-19 · docs: refresh project handoff
-- f3af6a5 · 2026-12-19 · Adaptive spatial typography: shallower mobile relief (#511)
-- 5b5e24b · 2026-12-19 · docs: refresh project handoff
-- db1c92f · 2026-12-19 · Add accessible zoom controls to interactive 3D scenes (#508)
-- b9822bf · 2026-12-19 · docs: refresh project handoff
-- 09d77c4 · 2026-12-19 · Honor compact device budget when sizing WebGL canvas (#507)
-- 3823e52 · 2026-12-19 · docs: refresh project handoff
+- f9638d2 · 2026-12-21 · Keep clip reveals observable inside CSS columns (#554)
+- de74cad · 2026-12-21 · 3D editor: authored camera presets and save current view (#553)
+- a9b1b9f · 2026-12-21 · 3D: procedural brief lighting, exposure and camera direction (#552)
+- 038a727 · 2026-12-21 · AI First: expressive default spatial design for site elements (#550)
+- 43a8a43 · 2026-12-21 · 3D/SVG: directional lighting and material shading in scene previews (#551)
+- 4bfb88e · 2026-12-21 · AI First: expand scene lighting and expose profiles to generation (#503)
+- dfa49db · 2026-12-21 · Prevent architecture drift during AI visual refinement (#331)
+- 5a65fa7 · 2026-12-21 · Align AI UX and UI generation contracts (#330)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
