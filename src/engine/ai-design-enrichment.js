@@ -46,13 +46,15 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
  const subject=design.composition.sections.flatMap(s=>s.elements.filter(e=>e.role==='heading')
   .map(e=>brief.content?.[e.contentKey])).filter(t=>typeof t==='string').slice(0,4).map(t=>t.slice(0,120));
  const sceneBrief=typeof brief.sceneBrief==='string'?brief.sceneBrief.trim().slice(0,1000):'';
+ const localScene=()=>generateProceduralScene(sceneBrief||String(brief.content?.title||design.direction.concept).slice(0,1000),
+  {niche:brief.niche,brand:brief.brand,variant:variant??0});
  const candidates=scene?scenePlacementCandidates(design.composition):[];
  const [requestedGraphic,animation,requestedSpatial]=await Promise.all([
   svg==='procedural'?generateVectorArt(JSON.stringify(brief)??''):svg?generateDecorativeSvg({...context,subject},{request:call('svg')}):{source:'disabled',svg:null},
   motion?generateMotionPlan({...context,targets},ids,{request:call('motion')}):{source:'disabled',effects:[]},
   // Default to local brief-derived geometry without extra provider calls; explicit modes remain supported.
   scene==='assembly'?compileSceneAssembly(brief.sceneAssembly??{}):
-  scene==='procedural'?generateProceduralScene(String(brief.sceneBrief??brief.content?.title??design.direction.concept).slice(0,1000)):
+  scene==='procedural'?localScene():
   scene?(candidates.length?generateScene({...context,...(sceneBrief?{sceneBrief}:{})},{request:call('scene'),sectionCandidates:candidates}):{source:'unavailable',scene:null,valid:false,reason:'no-suitable-section'}):{source:'disabled',scene:null}
  ]);
  if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
@@ -60,7 +62,7 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
   ?generateVectorArt(JSON.stringify({subject,direction:design.direction}).slice(0,2000))
   :requestedGraphic;
  const spatial=scene===true&&(!requestedSpatial.scene||requestedSpatial.valid===false)
-  ?generateProceduralScene(sceneBrief||String(brief.content?.title??design.direction.concept).slice(0,1000))
+  ?localScene()
   :requestedSpatial;
  return {...design,ranking,variant,alternatives,selectionMethod,assets:{graphic,animation,spatial},warnings:[...(design.warnings??[]),...Object.entries({graphic,animation,spatial}).filter(([,v])=>v.source==='unavailable'||v.valid===false).map(([key])=>key+' unavailable')]};
 }

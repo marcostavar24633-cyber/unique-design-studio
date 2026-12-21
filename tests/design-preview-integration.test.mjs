@@ -31,6 +31,8 @@ test('preview → worker → creative, UX and UI → two validated layouts withi
   assert.equal(preview.alternatives[0].composition.sections[0].elements[0].span,8);
   const alternative=preview.alternatives[0];
   assert.equal(alternative.assets.spatial.source,'procedural');
+  assert.equal(alternative.assets.spatial.layout,'steps');
+  assert.equal(preview.assets.spatial.layout,'steps');
   assert.notDeepEqual(alternative.assets.spatial.scene,preview.assets.spatial.scene);
   const rendered=renderAiComposition(alternative.composition,preview.content);
   const exported=renderEnrichment(rendered,alternative.composition,alternative.assets,{interactive:true});

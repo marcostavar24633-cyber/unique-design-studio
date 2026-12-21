@@ -123,3 +123,48 @@ test('preview retains existing look and applies the same model with opt-in overr
  editor.undo();
  assert.deepEqual(editor.snapshot().scene,initial);
 });
+
+test('automatic geometry follows the site subject, preserves explicit direction and stays exportable',()=>{
+ const subjects=[['Мебель','steps','box'],['Кофейня','wave','spindle'],['Фотограф','arc','torus'],
+  ['Клиника','wave','droplet'],['Ювелирные украшения','arc','octahedron'],['SaaS','steps','octahedron'],['Фитнес','wave','knot']];
+ for(const [niche,layout,hero] of subjects){
+  const options={niche,brand:'Private brand',mode:'minimal',mobile:true,reducedMotion:true};
+  const text='Светлая композиция';
+  const result=generate(text,options);
+  assert.equal(result.layout,layout,niche);
+  assert.equal(result.scene.objects[0].geometry,hero,niche);
+  assert.equal(result.scene.objects.length,4);
+  assert.equal(result.scene.look.bloom,0);
+  assert.equal(result.direction.motion,false);
+  assert.deepEqual(result,generate(text,options));
+  assert.notDeepEqual(result.scene,generate(text,{...options,brand:'Другой бренд'}).scene);
+  assert.notDeepEqual(result.scene,generate(text,{...options,variant:1}).scene);
+  assert.deepEqual(importSceneProject(exportSceneProject(result.scene)).scene,result.scene);
+  assert.doesNotMatch(renderSceneFallback(result.scene),/Private brand/);
+  assert.deepEqual(generate(brief,options),generate(brief,{...options,niche:'',brand:''}));
+  assert.equal(generate('по спирали',options).layout,'spiral');
+ }
+ const directional=generate('Кофейня, вид сверху, мягкий свет');
+ assert.equal(directional.layout,'wave');
+ assert.deepEqual(directional.scene.camera,[0,6.8,3.2]);
+ assert.equal(directional.scene.look.lighting,'softbox');
+ const look={lighting:'dramatic',exposure:.7,bloom:0};
+ assert.deepEqual(proceduralPreviewScene(generate('Кофейня'),look).look,look);
+});
+
+test('generated niche arrangements have distinct centers, one focal form and bounded depth',()=>{
+ for(const niche of ['Кофейня','Фотограф','Мебель']){
+  for(let variant=0;variant<40;variant++){
+   const {scene}=generate('Мастерская',{niche,variant});
+   const [first,...rest]=scene.objects;
+   assert.ok(rest.every(o=>o.scale<first.scale*.55));
+   for(const [i,o] of scene.objects.entries()){
+    assert.ok(Math.hypot(...o.position)+o.scale/2<2.8);
+    for(const other of scene.objects.slice(i+1)){
+     const distance=Math.hypot(...o.position.map((v,j)=>v-other.position[j]));
+     assert.ok(distance>=(o.scale+other.scale)*.5,niche+' '+variant+' '+i);
+    }
+   }
+  }
+ }
+});
