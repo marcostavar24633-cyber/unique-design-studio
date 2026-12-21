@@ -12,6 +12,7 @@ import {createBrowserSceneProjectStore} from '../src/engine/ai-scene-project-sto
 import {exportSceneProject,importSceneProject} from '../src/engine/ai-scene-project.js';
 import {setupHdrPreview} from './scene-hdri.js';
 
+const cameraPresets={front:[0,0,7.5],'three-quarter':[4.1,2.5,5.8],high:[0,6.8,3.2],side:[7.1,0,2.3],low:[0,-3.3,6.7]};
 const physicalPresets={glass:{transmission:1,ior:1.5,thickness:.3},frosted:{transmission:.85,ior:1.45,thickness:.5},lacquer:{clearcoat:1,clearcoatRoughness:.1}};
 const deformationTypes={twist:['Скручивание',3.14],bend:['Изгиб',1],taper:['Сужение',.8],wave:['Волна',.5]};
 const $=id=>document.getElementById(id);
@@ -65,7 +66,9 @@ function syncLook(scene){
 }
 function refresh(){
  syncLook(session.snapshot().scene);
- const scene=session.snapshot().scene;selected=session.select(Math.min(session.snapshot().selectedIndex??0,scene.objects.length-1));
+ const scene=session.snapshot().scene;
+ $('camera-value').textContent=scene.camera.map(n=>Number(n.toFixed(2))).join(' / ');
+ selected=session.select(Math.min(session.snapshot().selectedIndex??0,scene.objects.length-1));
  $('object-count').textContent=scene.objects.length+' объект(ов)';
  $('object').replaceChildren(...scene.objects.map((o,i)=>new Option((o.part||'Объект')+' '+(i+1)+' · '+o.geometry,String(i))));
  $('object').value=String(Math.min(selected,scene.objects.length-1));
@@ -123,6 +126,7 @@ function updateProjects(){
 const hdrAvailable=setupHdrPreview(()=>renderer);
 function showFallback(){
  hdrAvailable(false);
+ $('camera-capture').disabled=true;
  renderer=null;
  hint.textContent='Упрощённый просмотр без WebGL. Выберите объект в списке. Вращение и свойства материалов видны только в 3D.';
  syncRenderer();
@@ -144,9 +148,32 @@ async function startViewport(){
   appliedLook={lighting:$('lighting-profile').value,exposure:1,bloom:0};
   syncLook(session.snapshot().scene);
   hdrAvailable(true);
+  $('camera-capture').disabled=false;
   hint.textContent=interactiveHint;
  }catch{if(!closed)showFallback();}
 }
+$('camera-apply').addEventListener('click',()=>{
+ const name=$('camera-preset').value;
+ if(!Object.hasOwn(cameraPresets,name))return;
+ const camera=cameraPresets[name];
+ if(!session.setCamera(camera)){
+  // The saved camera may be unchanged while the live OrbitControls view moved.
+  renderer?.setScene(session.snapshot().scene);
+ }
+ $('camera-message').textContent='Ракурс применён к проекту.';
+});
+$('camera-capture').addEventListener('click',()=>{
+ if(!renderer)return;
+ const camera=renderer.getScene().camera;
+ const previous=session.snapshot().scene.camera;
+ if(session.setCamera(camera)){
+  $('camera-message').textContent='Текущий вид сохранён в проекте.';
+ }else if(camera.every((v,i)=>v===previous[i])){
+  $('camera-message').textContent='Текущий вид уже сохранён.';
+ }else{
+  $('camera-message').textContent='Камера за пределами проекта. Приблизьте сцену и повторите.';
+ }
+});
 for(const id of ['lighting-profile','exposure','bloom']){
  $(id).addEventListener('change',()=>session.setLook({
   lighting:$('lighting-profile').value,

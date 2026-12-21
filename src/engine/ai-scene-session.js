@@ -10,6 +10,11 @@ export function createSceneEditorSession(initial,{historyLimit=50,onChange=()=>{
  return {
   snapshot:()=>({...history.snapshot(),selectedIndex}),
   select(index){selectedIndex=Number.isInteger(index)&&index>=0&&index<history.snapshot().scene.objects.length?index:null;return selectedIndex;},
+  setCamera(camera){
+   if(!history.commit({...history.snapshot().scene,camera}))return false;
+   publish();
+   return true;
+  },
   setLook(look){
    if(!history.commit({...history.snapshot().scene,look}))return false;
    publish();
