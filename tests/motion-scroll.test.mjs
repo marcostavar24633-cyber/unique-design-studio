@@ -30,6 +30,7 @@ test('reveal responds to motion preference changes and ignores stale callbacks',
   const {classes,media,observers} = setup();
   assert.ok(classes.has('js-reveal'));
   assert.equal(observers[0].options.threshold,0);
+  assert.equal(observers[0].options.rootMargin,'64px 0px 64px 0px');
   observers[0].intersect(true);
   assert.ok(classes.has('is-in'));
   media.matches = true;
@@ -49,4 +50,20 @@ test('observer failure leaves content visible and keyboard focus bypasses reveal
   assert.ok(!classes.has('js-reveal'));
   assert.ok(observers[0].closed);
   assert.match(html,/html\.js-reveal \[data-reveal\]:focus-within\{opacity:1;transform:none;filter:none;clip-path:none;transition:none\}/);
+});
+
+test('footer reveals as one group rather than observing flex items separately',()=>{
+  const classes=new Set(), marked=[];
+  const classList={add:n=>classes.add(n),remove:n=>classes.delete(n)};
+  const item={matches:()=>false,querySelector:()=>null,setAttribute:()=>marked.push('item')};
+  const box={matches:()=>false,querySelector:()=>null,children:[item],parentElement:{},
+    setAttribute:()=>marked.push('box'),style:{setProperty(){}},closest:()=>null,classList};
+  const footer={dataset:{},matches:s=>s==='.foot',querySelector:()=>box};
+  const document={documentElement:{classList},querySelectorAll:s=>s==='[data-motion-section]'?[footer]:marked.includes('box')?[box]:[]};
+  const observed=[];
+  class IntersectionObserver {observe(el){observed.push(el);}disconnect(){}}
+  runInNewContext(runtime,{document,matchMedia:()=>({matches:false,addEventListener(){}}),IntersectionObserver});
+  assert.deepEqual(marked,['box']);
+  assert.deepEqual(observed,[box]);
+  assert.ok(classes.has('js-reveal'));
 });

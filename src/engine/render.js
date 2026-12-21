@@ -563,7 +563,7 @@ function bindScrollReveal(highlight) {
       sections.forEach((section, index) => {
         section.dataset.motionIndex = String(index);
         const box = section.querySelector('.ds-container');
-        if (box) for (const child of box.children) {
+        if (box) for (const child of section.matches('.foot')?[box]:box.children) {
           if (!child.matches(editor) && !child.querySelector('[data-reveal],' + editor)) child.setAttribute('data-reveal','');
         }
       });
@@ -571,7 +571,7 @@ function bindScrollReveal(highlight) {
       io = new IntersectionObserver((entries, observer) => {
         if (io !== observer) return;
         for (const e of entries) e.target.classList.toggle('is-in',e.isIntersecting);
-      }, {threshold:0});
+      }, {threshold:0, rootMargin:'64px 0px 64px 0px'});
       const delays = new WeakMap();
       for (const el of document.querySelectorAll('[data-reveal]')) {
         if (el.closest(editor)) {
@@ -755,7 +755,7 @@ export function renderCss(concept, scene = null, identity = null, project = {}, 
     '.ds-button{border-radius:999px!important}',
     geometry,
     TEXT_FIT_CSS,
-    siteDepthCss(project),
+    siteDepthCss(project, used, vs.archetype),
   ].join('\n').replace(/\n\s*/g, '');
 }
 

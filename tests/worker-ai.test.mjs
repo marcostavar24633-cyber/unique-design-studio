@@ -821,7 +821,7 @@ test('Worker AI pipeline realizes spatial art direction through the actual endpo
   fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),clientEnv)
  });
  assert.equal(preview.source,'ai');
- assert.deepEqual(preview.spatialUi,{surfaces:1,extrusions:1,contours:1});
+ assert.deepEqual(preview.spatialUi,{surfaces:3,extrusions:1,contours:1});
  assert.match(preview.html,/data-ai-spatial-contour="true"/);
  assert.match(preview.html,/data-ai-spatial-ui="extrusion"/);
  assert.match(preview.html,/<a href="#contacts">Explore<\/a>/);
@@ -889,7 +889,7 @@ test('Worker and client accept repaired numeric layout with original spatial eff
  const env=aiReturning(...[creative,plan,model].map(v=>JSON.stringify(v)));
  const preview=await generateAiPreview({brand:'Test',niche:'Sculpture',title:'Offer',description:'Original work',cta:'Explore',ctaUrl:'#contacts'},{pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing',fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),env)});
  assert.equal(preview.source,'ai');assert.equal(preview.budget.used,3);assert.equal(env.calls.length,3);
- assert.deepEqual(preview.spatialUi,{surfaces:1,extrusions:1,contours:0});assert.ok(preview.warnings.includes('numeric layout repaired'));
+ assert.deepEqual(preview.spatialUi,{surfaces:3,extrusions:1,contours:0});assert.ok(preview.warnings.includes('numeric layout repaired'));
  assert.match(preview.html,/data-ai-spatial-ui="surface"/);assert.match(preview.html,/<a href="#contacts">Explore<\/a>/);
  assert.deepEqual(preview.composition.sections[0].elements.map(e=>[e.column,e.span,e.row,e.mobileOrder]),[[1,12,1,1],[1,7,2,2],[8,5,2,3]]);
 });
@@ -908,7 +908,7 @@ test('Worker and client accept explicit alternative notation without altering li
  const options={pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing'};
  const preview=await generateAiPreview(project,{...options,fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),env)});
  assert.equal(preview.source,'ai');assert.equal(preview.budget.used,3);
- assert.deepEqual(preview.spatialUi,{surfaces:1,extrusions:1,contours:0});
+ assert.deepEqual(preview.spatialUi,{surfaces:3,extrusions:1,contours:0});
  assert.ok(preview.warnings.includes('element notation repaired'));assert.match(preview.html,/<a href="#contacts">Explore<\/a>/);
  const bad=structuredClone(model);bad.sections[0].elements[2].role='script';
  const failEnv=aiReturning(...[creative,plan,bad,bad].map(v=>JSON.stringify(v)));
@@ -929,7 +929,7 @@ test('Worker fixes valid-JSON role mismatch from typed brief and preserves nativ
  const env=aiReturning(...[creative,plan,model].map(v=>JSON.stringify(v)));
  const preview=await generateAiPreview({brand:'Test',niche:'Sculpture',title:'Offer',description:'Original work',cta:'Explore',ctaUrl:'#contacts'},{pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing',fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),env)});
  assert.equal(preview.source,'ai');assert.equal(preview.budget.used,3);
- assert.deepEqual(preview.spatialUi,{surfaces:1,extrusions:1,contours:0});
+ assert.deepEqual(preview.spatialUi,{surfaces:3,extrusions:1,contours:0});
  assert.deepEqual(preview.warnings,['content role repaired']);
  assert.match(preview.html,/<a href="#contacts">Explore<\/a>/);
  assert.deepEqual(preview.composition.sections[0].elements.map(e=>[e.role,e.contentKey]),[['heading','title'],['text','description'],['action','cta']]);

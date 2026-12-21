@@ -22,18 +22,20 @@ test('site relief defaults on across examples, respects project-level opt-out an
   if(!site.html.includes('class="uds-quiz"')&&!site.concept.homepage.sectionOrder.some(id=>['team','testimonials','cases','pricing','stats','quiz'].includes(id)))assert.doesNotMatch(site.html,/\.uds-quiz\{/);
  }
 });
-test('AI preview creates editable relief locally for headings, actions and photos',async()=>{
+test('AI preview creates editable depth for sections, headings, copy, actions and photos',async()=>{
  let calls=0;
  const request=async()=>{calls++;return composition};
  const preview=await generateAiPreview(project,{request});
  assert.equal(preview.source,'ai');
  assert.equal(calls,1);
- assert.equal(preview.spatialUi.surfaces,2);
+ assert.equal(preview.spatialUi.surfaces,4);
  assert.equal(preview.spatialUi.extrusions,1);
  assert.match(preview.html,/data-ai-spatial-role="heading"/);
  assert.match(preview.html,/data-ai-spatial-role="image"/);
  assert.match(preview.html,/data-ai-spatial-role="action"/);
- assert.doesNotMatch(preview.html,/data-ai-spatial-role="text"|<script/);
+ assert.match(preview.html,/data-ai-spatial-role="text"/);
+ assert.match(preview.html,/--sp-facet-image:url\(data:image\/svg\+xml,/);
+ assert.doesNotMatch(preview.html,/<script/);
  assert.equal(composition.sections[0].elements[2].style,undefined);
  const flat=await generateAiPreview(normalizeProject({...project,surfaceDepth:'off'}),{request});
  assert.doesNotMatch(flat.html,/data-ai-spatial-ui/);
@@ -61,4 +63,27 @@ test('automatic depth respects flat art direction and the page light including z
  assert.equal(section.style.spatial.lightAngle,0);
  for(const index of [0,2,3])assert.equal(section.elements[index].style.spatial.lightAngle,0);
  assert.equal(draft.sections[0].style,undefined);
+});
+
+
+test('expanded default relief covers lists and metrics while retaining soft, off, authored edges and original content',()=>{
+ const draft=structuredClone(composition),section=draft.sections[0];
+ section.elements.push({role:'list',contentKey:'features',column:1,span:12,row:5,mobileOrder:5},{role:'metric',contentKey:'number',column:1,span:12,row:6,mobileOrder:6});
+ const design={composition:draft};
+ const before=JSON.stringify(design);
+ const strong=completeDepth(design).composition.sections[0];
+ const soft=completeDepth(design,'soft').composition.sections[0];
+ assert.ok(strong.style.spatial.depth>=5);
+ assert.equal(strong.elements[4].style.spatial.type,'surface');
+ assert.ok(strong.elements[4].style.spatial.depth<=4);
+ assert.equal(strong.elements[5].style.spatial.type,'extrusion');
+ assert.equal(soft.style.spatial,undefined);
+ assert.equal(soft.elements[1].style.spatial,undefined);
+ assert.equal(soft.elements[4].style.spatial,undefined);
+ assert.equal(completeDepth(design,'off'),design);
+ assert.equal(JSON.stringify(design),before);
+ const layered=completeDepth({composition:{sections:[{...section,style:{edge:[1,20,1]}}]}}).composition.sections[0];
+ assert.deepEqual(layered.style.edge,[1,20,1]);
+ assert.equal(layered.style.spatial,undefined);
+ assert.equal(layered.elements[4].style.spatial.type,'surface');
 });

@@ -56,7 +56,13 @@ export async function testDesignPipeline(page) {
     await sectionVolume.getByLabel('Форма секции').selectOption('surface');
     await sectionVolume.getByLabel('Глубина (секции)').fill('7');
     await sectionVolume.getByRole('button',{name:'Применить объём секции'}).click();
-    await page.waitForFunction(()=>document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc.includes('<section data-ai-spatial-ui="surface"'));
+    // Default Expressive mode may already have a surface. Wait for the
+    // applied depth, not merely a selector that existed before this edit.
+    await page.waitForFunction(()=>{
+      const html=document.querySelector('iframe[title="Экспериментальная ИИ-композиция"]').srcdoc;
+      const section=new DOMParser().parseFromString(html,'text/html').querySelector('section[data-ai-spatial-ui="surface"]');
+      return section?.style.getPropertyValue('--sp-depth')==='7px' && !section.hasAttribute('data-ai-spatial-contour');
+    });
     const meshButton=sectionVolume.getByRole('button',{name:'Скачать 3D-форму секции'});
     assert.equal(await meshButton.isVisible(),false);
     const geometry=[[0,18],[18,0],[86,0],[100,14],[100,80],[80,100],[10,100],[0,90]];

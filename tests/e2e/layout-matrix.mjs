@@ -121,35 +121,102 @@ export async function runLayoutMatrix(browser, failures, widths = [390, 768, 128
   return runs + cases.length;
 }
 
+// Test-only adapter. All other observers (font fitting, active section, etc.)
+// remain native; no production HTML or reveal CSS is modified. Capture the
+// actual reveal observer in this separate geometry-only pass and deliver a
+// stable intersecting entry per observed target before measuring all text.
+function withControlledReveal(html) {
+  const setup = `<script>(()=>{const Native=window.IntersectionObserver;
+    window.IntersectionObserver=class extends Native {
+      constructor(callback,options){
+        super(callback,options);
+        if(!callback.toString().includes("classList.toggle('is-in'"))return;
+        const targets=new Set();
+        const nativeObserve=this.observe.bind(this);
+        this.observe=target=>{targets.add(target);nativeObserve(target);};
+        window.__udsAuditReveal=()=>{this.disconnect();callback([...targets].map(target=>({target,isIntersecting:true})),this);};
+      }
+    };
+  })();</script>`;
+  if(!html.includes('<head>')) throw new Error('Expected generated HTML head');
+  return html.replace('<head>','<head>'+setup);
+}
+
 async function checkMotion(browser, batch) {
   const failures = [];
   const motionPage = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+  const geometryPage = await browser.newPage({ viewport: { width: 1280, height: 820 } });
   try {
-    await motionPage.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.abort());
-    await motionPage.emulateMedia({ reducedMotion: 'no-preference' });
+    for (const page of [motionPage,geometryPage]) {
+      await page.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.abort());
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+    }
     for (const { name, html } of batch) {
+      // A fresh document/window prevents previous fixture observers and scroll
+      // listeners from being retained by document.write/setContent.
+      await motionPage.goto('about:blank');
       await motionPage.setContent(html, { waitUntil: 'load' });
       await motionPage.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-      // Let hero layout and the initial IntersectionObserver deliveries settle
-      // before revealing offscreen content for synchronous hit testing.
-      await motionPage.waitForTimeout(1600);
-      const hidden = await motionPage.evaluate(async () => {
+      await motionPage.evaluate(() => document.fonts.ready);
+      // Reveal is deliberately reversible: the real IntersectionObserver removes
+      // is-in when a block leaves the viewport. Forcing all classes at once races
+      // with that observer (especially when transformed cards cross its boundary).
+      // Visit every rendered block and check the actual visible state instead.
+      const count = await motionPage.locator('[data-reveal]').count();
+      const checked = new Set();
+      for (let i = 0; i < count; i++) {
+        if (checked.has(i)) continue;
+        const result = await motionPage.locator('[data-reveal]').nth(i).evaluate(async el => {
+          if (!el.getClientRects().length) return { hidden: null, settled: [] };
+          el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+          // Allow layout and observer delivery after the scroll before sampling.
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const deadline = performance.now() + 2200;
+          // Wait for the browser to deliver the observer callback and finish the
+          // real transition, including its stagger delay. Never mutate is-in.
+          const opaque = node => Number(getComputedStyle(node).opacity) >= 0.99;
+          while (!opaque(el) && performance.now() < deadline) {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+          }
+          const hidden = opaque(el) ? null : el.outerHTML.slice(0,100) + ' opacity=' + getComputedStyle(el).opacity;
+          const settled = [...document.querySelectorAll('[data-reveal]')].flatMap((node, index) => {
+            const r = node.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight
+              && r.right > 0 && r.left < innerWidth && opaque(node) ? [index] : [];
+          });
+          return { hidden, settled };
+        });
+        if (result.hidden) failures.push(name + ' — скрытый блок после прокрутки: ' + result.hidden);
+        for (const index of result.settled) checked.add(index);
+      }
+      // Independent geometry audit: the synchronous sampler scrolls to every
+      // text node. Hold only the reveal observer at its fully revealed state
+      // so its callbacks cannot change visibility while sampling. The real
+      // observer was exercised for every rendered reveal target above.
+      await geometryPage.goto('about:blank');
+      await geometryPage.setContent(withControlledReveal(html), { waitUntil: 'load' });
+      await geometryPage.evaluate(() => window.scrollTo({top:0,behavior:'instant'}));
+      await geometryPage.waitForTimeout(1600);
+      const hidden = await geometryPage.evaluate(async () => {
         await document.fonts.ready;
-        const blocks = [...document.querySelectorAll('[data-reveal]')];
-        for (const el of blocks) el.classList.add('is-in');
-        const transitions = blocks.flatMap(el => el.getAnimations())
-          .filter(animation => animation instanceof CSSTransition);
-        await Promise.allSettled(transitions.map(animation => animation.finished));
-        return blocks.filter(el => el.getClientRects().length && Number(getComputedStyle(el).opacity) < 0.05)
-          .map(el => el.outerHTML.slice(0,100));
+        if(document.documentElement.classList.contains('js-reveal')) {
+          if(!window.__udsAuditReveal) throw new Error('Reveal observer was not captured');
+          window.__udsAuditReveal();
+        }
+        const nodes=[...document.querySelectorAll('[data-reveal]')].filter(el=>el.getClientRects().length);
+        const deadline=performance.now()+2200;
+        while(nodes.some(el=>Number(getComputedStyle(el).opacity)<.99)&&performance.now()<deadline) {
+          await new Promise(resolve=>requestAnimationFrame(resolve));
+        }
+        return nodes.filter(el=>Number(getComputedStyle(el).opacity)<.99).map(el=>el.outerHTML.slice(0,100)+' opacity='+getComputedStyle(el).opacity);
       });
-      if (hidden.length) failures.push(name + ' — скрытые блоки после появления: ' + hidden.join(', '));
-      const found = await motionPage.evaluate(`(${LAYOUT_QA_SOURCE})({ limit: 12 })`);
+      if(hidden.length) failures.push(name+' — скрытые блоки в установившейся раскладке: '+hidden.join(', '));
+      const found = await geometryPage.evaluate(`(${LAYOUT_QA_SOURCE})({ limit: 12 })`);
       for (const f of found) failures.push(`раскладка ${name} @1280 с движением: ${f.kind} — ${f.el} «${f.text}» (${f.detail})`);
     }
     return failures;
   } finally {
-    await motionPage.close();
+    await Promise.all([motionPage.close(),geometryPage.close()]);
   }
 }
 
