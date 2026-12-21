@@ -1,3 +1,4 @@
+import {generateDecorativeSvg,renderDecorativeSvg} from '../../src/engine/ai-svg.js';
 import {generateAiPreview,generate} from '../../src/engine/index.js';
 import {examples} from '../helpers.mjs';
 import assert from 'node:assert/strict';
@@ -56,6 +57,29 @@ assert.equal(depth.source,'ai');
 const classic=generate(examples.find(e=>e.id==='hair')).html;
 const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader']});
 try{
+ // Rasterize the same AI decoration before/after framing in real Chromium.
+ // Alpha coverage proves the original was blank and the recovered SVG paints.
+ const outside={width:200,height:100,shapes:[
+  {type:'circle',cx:30,cy:40,r:20,fill:'#aabbcc',transform:{translate:[400,0]}},
+  {type:'path',commands:[['M',55,30],['Q',70,10,85,30],['L',70,55],['Z']],fill:'#123456',transform:{translate:[400,0]}}
+ ]};
+ const framed=await generateDecorativeSvg({}, {request:async()=>outside});
+ for(const width of [320,1280]){
+  const svgPage=await browser.newPage({viewport:{width,height:800}});
+  const coverage=await svgPage.evaluate(async ({before,after,width})=>{
+   async function pixels(svg){
+    const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+    await img.decode();
+    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=width/2;
+    const c=canvas.getContext('2d');c.drawImage(img,0,0,canvas.width,canvas.height);
+    return c.getImageData(0,0,canvas.width,canvas.height).data.reduce((n,v,i)=>n+(i%4===3&&v>0?1:0),0);
+   }
+   return [await pixels(before),await pixels(after)];
+  },{before:renderDecorativeSvg(outside),after:framed.svg,width});
+  assert.equal(coverage[0],0);
+  assert.ok(coverage[1]>width*width*.01,'recovered SVG should paint a visible motif at '+width);
+  await svgPage.close();
+ }
  for(const width of [1280,390,320]){
   const page=await browser.newPage({viewport:{width,height:800},reducedMotion:'no-preference',isMobile:width<700,hasTouch:width<700});
   const errors=[];
