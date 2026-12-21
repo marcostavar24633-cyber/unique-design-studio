@@ -28,3 +28,16 @@ test('UX prompt prioritizes visitor decisions and supplied evidence',async()=>{
  }});
  assert.equal(result.source,'ai');
 });
+
+test('UX preserves a separate exact mobile sequence and drops ambiguous hints',()=>{
+ const plan={...section,contentKeys:['title','photo','cta']};
+ const valid=['photo','title','cta'];
+ for(const mobileSequence of [valid,['photo','cta'],['cta','cta','title'],['other','photo','title'],'title']){
+  const {architecture}=validateUxArchitecture({sections:[{...plan,layoutIntent:{mobileSequence,focalPoint:'other',composition:'Spine'}}]});
+  const intent=architecture.sections[0].layoutIntent;
+  assert.equal(intent.composition,'Spine');
+  assert.equal(intent.focalPoint,undefined);
+  assert.deepEqual(intent.mobileSequence,mobileSequence===valid?valid:undefined);
+  assert.notEqual(intent.mobileSequence,valid);
+ }
+});
