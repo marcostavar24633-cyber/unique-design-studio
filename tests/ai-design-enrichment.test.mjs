@@ -3,6 +3,25 @@ import assert from 'node:assert/strict';
 import {generateEnrichedDesign} from '../src/engine/ai-design-enrichment.js';
 const brief={content:{title:'Offer'},requiredKeys:['title']};
 const responses={creative:{concept:'Original',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']},ux:{sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]},ui:{sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{spatial:{type:'extrusion',depth:4}}}]}]},svg:{width:100,height:100,shapes:[{type:'circle',cx:50,cy:50,r:20,fill:'#123456'}]},motion:{effects:[]}};
+test('rejected creative candidates retain the original failure and bounded recovery prompt',async()=>{
+ const prompts=[];
+ const result=await generateEnrichedDesign(brief,{variants:2,request:async(prompt,{stage})=>{prompts.push([stage,prompt]);return {};}});
+ assert.deepEqual(prompts.map(([stage])=>stage),['creative','creative','creative']);
+ assert.equal(result.source,'unavailable');assert.equal(result.stage,'creative');assert.equal(result.failureKind,'stage-response');
+ assert.match(prompts[1][1],/preceding candidate failed validation at the creative stage/);
+});
+test('third candidate recovers two invalid creative responses within the existing comparison allowance',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign(brief,{variants:2,svg:false,motion:false,scene:false,request:async(_, {stage})=>{stages.push(stage);return stages.length<=2?{}:responses[stage];}});
+ assert.equal(result.source,'ai');assert.equal(result.variant,3);
+ assert.deepEqual(stages,['creative','creative','creative','ux','ui']);
+});
+test('valid second candidate survives first creative failure with no extra comparison attempt',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign(brief,{variants:2,svg:false,motion:false,scene:false,request:async(_, {stage})=>{stages.push(stage);return stages.length===1?{}:responses[stage];}});
+ assert.equal(result.source,'ai');assert.equal(result.variant,2);
+ assert.deepEqual(stages,['creative','creative','ux','ui']);
+});
 test('one asset request each receives the actual subject and bounded element targets',async()=>{
  const prompts=[];
  await generateEnrichedDesign(brief,{request:async(prompt,{stage})=>{prompts.push([stage,prompt]);return responses[stage];}});

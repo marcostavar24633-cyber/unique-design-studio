@@ -838,6 +838,24 @@ const directionReply = JSON.stringify({concept:'Original',audience:'Readers',vis
 const uxReply = JSON.stringify({sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]});
 const uiReply = JSON.stringify({sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]});
 
+test('comparison provider failure after two calls with a 16-call budget reports creative, not ranking', async()=>{
+ const env=aiReturning('not JSON','not JSON');
+ const response=await worker.fetch(request({...designRequest,compare:true,variantCount:2,maxCalls:16}),env);
+ const body=await response.json();
+ assert.equal(response.status,502);assert.equal(body.stage,'creative');assert.equal(body.failureKind,'response-unavailable');
+ assert.equal(body.budget.used,2);assert.equal(body.budget.remaining,14);assert.equal(body.budget.blocked,false);
+ assert.deepEqual(body.usage.map(item=>item.stage),['creative','creative']);
+ assert.equal(body.errors,undefined);assert.equal(body.design,undefined);
+});
+test('comparison recovers two rejected creative contracts without raising the 16-call budget', async()=>{
+ const env=aiReturning('{}','{}',directionReply,uxReply,uiReply);
+ const response=await worker.fetch(request({...designRequest,compare:true,variantCount:2,maxCalls:16}),env);
+ const body=await response.json();
+ assert.equal(response.status,200);assert.equal(body.design.source,'ai');assert.equal(body.design.variant,3);
+ assert.equal(body.budget.used,5);assert.equal(body.budget.limit,16);assert.equal(body.budget.blocked,false);
+ assert.deepEqual(body.usage.map(item=>item.stage),['creative','creative','creative','ux','ui']);
+});
+
 test('Worker preserves a validated UI layout with malformed optional decoration and reports the omission',async()=>{
  const broken=JSON.parse(uiReply);
  broken.sections[0].elements[0].style={spatial:{type:'extrusion',depth:99}};

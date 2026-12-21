@@ -11,3 +11,11 @@ test('reject incomplete or malformed direction',async()=>{
  assert.equal((await generateCreativeDirection({}, {request:async()=>'<html>'})).source,'unavailable');
  assert.equal((await generateCreativeDirection({})).source,'unavailable');
 });
+test('creative prompt exposes all strict field lengths without relaxing validation',async()=>{
+ const result=await generateCreativeDirection({}, {request:async prompt=>{
+  for(const [field,limit] of Object.entries({concept:500,audience:300,visualLanguage:500,typography:300,colorStrategy:300,imagery:300,motion:300}))assert.ok(prompt.includes(field+' <= '+limit));
+  assert.match(prompt,/Each goal must be nonempty and <= 200/);
+  return {...direction,typography:'x'.repeat(301)};
+ }});
+ assert.equal(result.source,'unavailable');
+});
