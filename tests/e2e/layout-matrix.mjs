@@ -137,11 +137,17 @@ async function checkMotion(browser, batch) {
         await document.fonts.ready;
         const blocks = [...document.querySelectorAll('[data-reveal]')];
         for (const el of blocks) el.classList.add('is-in');
-        const transitions = blocks.flatMap(el => el.getAnimations())
-          .filter(animation => animation instanceof CSSTransition);
-        await Promise.allSettled(transitions.map(animation => animation.finished));
-        return blocks.filter(el => el.getClientRects().length && Number(getComputedStyle(el).opacity) < 0.05)
-          .map(el => el.outerHTML.slice(0,100));
+        // A class mutation need not create CSS transitions until the next style
+        // update. Wait for the actual visible state, not just a snapshot of the
+        // transition objects; this also handles transitions with stagger delays.
+        const visible = blocks.filter(el => el.getClientRects().length);
+        const deadline = performance.now() + 2200;
+        while (visible.some(el => Number(getComputedStyle(el).opacity) < 0.99)
+          && performance.now() < deadline) {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+        }
+        return visible.filter(el => Number(getComputedStyle(el).opacity) < 0.99)
+          .map(el => el.outerHTML.slice(0,100) + ' opacity=' + getComputedStyle(el).opacity);
       });
       if (hidden.length) failures.push(name + ' — скрытые блоки после появления: ' + hidden.join(', '));
       const found = await motionPage.evaluate(`(${LAYOUT_QA_SOURCE})({ limit: 12 })`);
