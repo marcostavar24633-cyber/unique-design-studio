@@ -1,5 +1,5 @@
 // Design Brief → Design DNA → структура главной → антишаблонная проверка (§2–§9 спецификации).
-import { ARCHETYPES, BUTTONS, DIRECTIONS, GENERIC_NICHE, LEGACY_FAMILIES, MOTION_LABELS, NAV_LABELS, NICHES, ROLES, SHAPES, TYPES, WEB_FONTS, WEB_FONT_PAIRS } from './data.js';
+import { ARCHETYPES, BUTTONS, DIRECTIONS, LEGACY_FAMILIES, MOTION_LABELS, NAV_LABELS, ROLES, SHAPES, TYPES, WEB_FONTS, WEB_FONT_PAIRS } from './data.js';
 import { contrast, ensureContrast, hexToHsl, hslToHex, mix, readableOn, rgba } from './color.js';
 import { normalizeProject } from './project.js';
 import { BRAND_FONT_WEIGHTS, BRANDS } from './brands.js';
@@ -26,21 +26,8 @@ const artDirectionFor = project => {
 };
 
 // ---------- Ниша ----------
-export function detectNiche(project) {
-  const niche = project.niche.toLowerCase();
-  const rest = `${project.brand} ${project.description} ${project.mainOffer}`.toLowerCase();
-  let best = null;
-  for (const profile of NICHES) {
-    const hit = kw => text => (kw instanceof RegExp ? kw.test(text) : text.includes(kw));
-    const matched = profile.kw.filter(kw => hit(kw)(niche));
-    // A remark about renovation in a brief must not turn a different business into a contractor.
-    if (!matched.length && niche.trim() && ['repair','construction'].includes(profile.id)) continue;
-    const weak = profile.kw.filter(kw => !hit(kw)(niche) && hit(kw)(rest));
-    const score = matched.length * 3 + weak.length;
-    if (score > 0 && (!best || score > best.score)) best = { profile, score };
-  }
-  return best ? best.profile : GENERIC_NICHE;
-}
+import { detectNiche } from './niche.js';
+export { detectNiche };
 
 function contentSignals(p) {
   return {

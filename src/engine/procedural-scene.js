@@ -1,3 +1,4 @@
+import {sceneDirection,arrangeScene} from './scene-direction.js';
 import {surfaceNames} from './scene-surface.js';
 import {hash,rng} from './util.js';
 import {validateScene} from './ai-scene.js';
@@ -110,20 +111,28 @@ export function proceduralPreviewScene(result,previousLook){
 }
 
 // Only numeric geometry, bounded materials and validated colors reach the renderer.
-export function generateProceduralScene(brief,{variant=0,mode='professional',mobile=false,reducedMotion=false}={}){
+export function generateProceduralScene(brief,{variant=0,niche='',brand='',mode='professional',mobile=false,reducedMotion=false}={}){
  if(typeof brief!=='string'||!brief.trim()||brief.length>1000||!Number.isSafeInteger(variant)||variant<0){
   return {source:'unavailable',valid:false,scene:null};
  }
  const text=brief.trim().toLowerCase();
- const random=rng(hash(text+'|'+variant));
- const direction=graphicsDirection(mode,{mobile,reducedMotion});
  const {groups,background}=parse(text);
+ const auto=!groups.length;
+ const intent=auto&&sceneDirection(text,niche);
+ const identity=intent?[niche,brand].filter(v=>typeof v==='string').map(v=>v.trim().toLowerCase().slice(0,200)).join('|'):'';
+ const random=rng(hash(text+'|'+variant+(intent?'|'+identity:'')));
+ const direction=graphicsDirection(mode,{mobile,reducedMotion});
  const dark=background?false:/т[её]мн|dark|ночн/.test(text);
  const backdrop=background??(dark?'#101525':'#e9e9e6');
- const palette=['#3157d4','#df8840','#118979','#933bbe','#e44463'];
+ const palette=intent?intent.colors:['#3157d4','#df8840','#118979','#933bbe','#e44463'];
  const start=Math.floor(random()*palette.length);
- const auto=!groups.length;
- if(auto){
+ if(intent){
+  const count=4+Math.floor(random()*4);
+  for(let i=0;i<count;i++){
+   const geometry=intent.forms[i===0?0:1+Math.floor(random()*2)];
+   groups.push({geometry,count:1,text:i===0?text:''});
+  }
+ }else if(auto){
   const choices=forms.map(([,name])=>name);
   groups.push({geometry:choices[Math.floor(random()*choices.length)],count:1,text},
    {geometry:'sphere',count:3+Math.floor(random()*4),text:'металл'});
@@ -134,8 +143,9 @@ export function generateProceduralScene(brief,{variant=0,mode='professional',mob
   for(let n=0;n<group.count&&parts.length<direction.maxObjects;n++)parts.push(group);
  }
  const count=parts.length;
- const layout=/сетк|ряд|grid/.test(text)?'grid':/спирал|spiral/.test(text)?'spiral':
-  /орбит|круг|orbit/.test(text)?'orbit':['orbit','spiral','grid'][variant%3];
+ const requestedLayout=/сетк|ряд|grid/.test(text)?'grid':/спирал|spiral/.test(text)?'spiral':
+  /орбит|круг|orbit/.test(text)?'orbit':null;
+ const layout=requestedLayout??['orbit','spiral','grid'][variant%3];
  const grid=layout==='grid';
  const center=layout==='orbit'&&groups.length>1&&groups[0].count===1;
  const satellites=count-Number(center);
@@ -161,6 +171,8 @@ export function generateProceduralScene(brief,{variant=0,mode='professional',mob
   return {...(surfaceShape?{relief}:{}),geometry:part.geometry,position,rotation,scale:size,...appearance};
  });
  const art=sceneArtDirection(text,{...direction,mobile});
- const checked=validateScene({background:backdrop,camera:art.camera,look:art.look,objects});
- return {...checked,layout,lookOverrides:art.lookOverrides,cameraAngle:art.cameraAngle,source:checked.valid?'procedural':'unavailable',direction,requested,limited:requested>count,automatic:auto};
+ const rhythm=intent&&!requestedLayout?intent.rhythm:null;
+ const composed=rhythm?arrangeScene(objects,rhythm,random):objects;
+ const checked=validateScene({background:backdrop,camera:art.camera,look:art.look,objects:composed});
+ return {...checked,layout:rhythm??layout,lookOverrides:art.lookOverrides,cameraAngle:art.cameraAngle,source:checked.valid?'procedural':'unavailable',direction,requested,limited:requested>count,automatic:auto};
 }

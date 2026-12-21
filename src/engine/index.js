@@ -160,7 +160,7 @@ export async function generateAiPreview(input, options = {}) {
         if(options.scene!=='procedural'&&completed.assets?.spatial?.scene)return completed;
         const direction=variant?design.direction?.concept||project.visualDirection:project.visualDirection;
         const text=sceneBrief||[project.title,direction].filter(Boolean).join(', ')||project.brand;
-        const spatial=generateProceduralScene(text.slice(0,1000),{variant,mobile:options.mobile===true,mode:'cinematic'});
+        const spatial=generateProceduralScene(text.slice(0,1000),{niche:project.niche,brand:project.brand,variant,mobile:options.mobile===true,mode:'cinematic'});
         return {...completed,assets:{...completed.assets,spatial}};
       };
       result=finish(result);

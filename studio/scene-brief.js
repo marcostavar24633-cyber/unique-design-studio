@@ -32,7 +32,7 @@ export function mountSceneBrief(session){
    const button=document.createElement('button');
    button.type='button';
    button.innerHTML=renderSceneFallback(scene,{thumbnail:true});
-   const title={orbit:'Орбита',grid:'Сетка',spiral:'Спираль'}[result.layout];
+   const title={orbit:'Орбита',grid:'Сетка',spiral:'Спираль',steps:'Ступени',arc:'Дуга',wave:'Волна'}[result.layout];
    button.append(result.scene.objects.length===1?'Эскиз '+(i+1):title+' '+(i+1));
    button.setAttribute('aria-pressed','false');
    button.onclick=()=>{

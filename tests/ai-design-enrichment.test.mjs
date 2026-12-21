@@ -120,3 +120,15 @@ test('AI SVG failure recovers original local vector artwork',async()=>{
  assert.match(result.assets.graphic.svg,/<svg/);
  assert.equal(stages.filter(s=>s==='svg').length,1);
 });
+
+test('provider failure uses the same subject-aware geometry without retrying the scene',async()=>{
+ const input={...brief,niche:'Мебель',brand:'Север',sceneBrief:'  '};
+ const stages=[];
+ const request=async(_, {stage})=>{stages.push(stage);if(stage==='scene')throw Error('offline');return responses[stage];};
+ const local=await generateEnrichedDesign(input,{request});
+ assert.equal(local.assets.spatial.layout,'steps');
+ assert.ok(!stages.includes('scene'));
+ const fallback=await generateEnrichedDesign(input,{request,scene:true});
+ assert.equal(stages.filter(s=>s==='scene').length,1);
+ assert.deepEqual(fallback.assets.spatial,local.assets.spatial);
+});
