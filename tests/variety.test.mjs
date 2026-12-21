@@ -85,7 +85,15 @@ test('появление: только с JavaScript, при reduced-motion вс
   }
   const forced = generate({ ...base, revealEffect: 'clip-left', architecture: 'minimal' });
   assert.ok(forced.html.includes("classList.add('js-reveal')"), 'скрипт появления включён ручным выбором');
-  assert.ok(forced.html.includes('clip-path:inset(0 100% 0 0)'));
+  assert.ok(forced.html.includes('clip-path:inset(0 99% 0 0)'));
+});
+
+test('clip-эффекты оставляют ненулевую область для IntersectionObserver до появления', () => {
+  for (const id of ['clip-up', 'clip-left', 'clip-right', 'clip-center']) {
+    const inset = revealCss(id).match(/clip-path:inset\(([^)]+)\)/)[1];
+    const [top, right, bottom, left] = inset.split(' ').map(parseFloat);
+    assert.ok(top + bottom < 100 && left + right < 100, id);
+  }
 });
 
 test('формы карточек из старых данных не меняют генерацию; эффекты и кнопки сохраняются', () => {
