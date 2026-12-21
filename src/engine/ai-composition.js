@@ -321,7 +321,8 @@ function recoverElementNotation(input,brief){
   let changed=false;
   const sections=input.sections.map(section=>{
     if(!object(section)||!Array.isArray(section.elements)||section.elements.length>16)return section;
-    const planned=brief?.uxArchitecture?.sections?.find(s=>s.id===section.id)?.contentKeys;
+    const plan=brief?.uxArchitecture?.sections?.find(s=>s.id===section.id);
+    const planned=plan?.contentKeys;
     const elements=section.elements.map(e=>{
       if(!object(e))return e;
       const next={...e};
@@ -354,6 +355,17 @@ function recoverElementNotation(input,brief){
       }
       return next;
     });
+    // Preserve authored orders. Fill omissions only for an unambiguous permutation.
+    const sequence=plan?.layoutIntent?.mobileSequence;
+    if(Array.isArray(sequence)&&sequence.length===elements.length&&new Set(sequence).size===elements.length&&
+       new Set(elements.map(e=>e?.contentKey)).size===elements.length&&
+       elements.every(e=>object(e)&&sequence.includes(e.contentKey)&&
+         (e.mobileOrder===undefined||e.mobileOrder===sequence.indexOf(e.contentKey)+1))){
+      for(const e of elements)if(e.mobileOrder===undefined){
+        e.mobileOrder=sequence.indexOf(e.contentKey)+1;
+        changed=true;
+      }
+    }
     return {...section,elements};
   });
   return changed?{...input,sections}:null;
@@ -448,7 +460,7 @@ export function buildAiCompositionPrompt(brief) {
     'Optional spatial UI: style.spatial may be {type:surface,depth:1–12,lightAngle:0–359,gloss:0–100,radius:0–32} on sections and elements, or {type:extrusion,depth:1–12,lightAngle:0–359,gloss:0–100} on headings and metrics only. Extrusion may optionally specify finish as a quoted string raised, engraved or satin. Choose raised for bold sculptural hierarchy, engraved for subtle directional relief, or satin for restrained soft highlights. Coordinate finish and lightAngle with the section lighting and palette; do not apply relief to every heading or use it to compensate for weak typography. Surface action elements may additionally set tiltX and tiltY from -8 to 8 degrees. Parameters are integers, type is a quoted JSON string. Make original depth, lighting and shape decisions based on the content and visual direction, not a template. Omit spatial styling when it would distract, impair legibility or crowd a mobile layout. Keep real text and action content, no CSS, HTML, external assets or scripts.',
     'For an original spatial surface, optionally add contour: 4–12 ordered convex vertices [x,y], integer coordinates 0–100, simple polygon, area at least 5000, containing all four points [20,20],[80,20],[80,80],[20,80] and reaching within ten units of each edge of the viewBox. No holes or self-intersections. Use distinctive geometry to suit the brief; omit contour for ordinary surfaces. At most '+MAX_SPATIAL_CONTOURS+' custom contours per page. Do not provide SVG, CSS or an image URL: the application projects and lights the numeric outline.',
     'Implement creativeDirection.spatialIntent when supplied: flat means no spatial style, relief means at least one suitable dimensional surface or text relief, contour means at least one original contour on a suitable surface. If no intent is supplied, independently decide whether spatial detail improves the brief. Select focal actions, headings, cards or sections by their function, vary shape and lighting deliberately, and leave dense reading areas flat unless depth improves clarity. Design actual numeric geometry; do not merely describe it. Apply correction feedback without changing required content or the UX architecture.',
-    'Translate each uxArchitecture section layoutIntent into actual column, span, row, mobileOrder, typography and spacing values. Use varied section geometry, intentional empty columns, contrasting scales and coherent transitions; avoid repeating a single grid pattern. Do not overlap grid cells. When creativeDirection.colorPalettes contains validated palettes, choose one coherent palette and use its background, surface and text roles for section colors.',
+    'When supplied, map layoutIntent.mobileSequence keys to one-based mobileOrder while composing desktop independently. Translate each uxArchitecture section layoutIntent into actual column, span, row, mobileOrder, typography and spacing values. Use varied section geometry, intentional empty columns, contrasting scales and coherent transitions; avoid repeating a single grid pattern. Do not overlap grid cells. When creativeDirection.colorPalettes contains validated palettes, choose one coherent palette and use its background, surface and text roles for section colors.',
     'Include a page heading. Use action for cta, image for image descriptors and list for arrays. Keep mobile body and action text at least 16px.',
     'When uxArchitecture is supplied, use exactly its section IDs and order and include every planned contentKey in its corresponding section. Prefer a simple valid style over an uncertain optional spatial parameter.',
     'Use only content keys from the brief. Include every key in requiredKeys at least once. Do not invent business facts, URLs, HTML or CSS.',
