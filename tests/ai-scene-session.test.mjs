@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {exportSceneProject,importSceneProject} from '../src/engine/ai-scene-project.js';
+import {renderSceneFallback} from '../src/engine/ai-scene-preview.js';
 import {createSceneEditorSession} from '../src/engine/ai-scene-session.js';
 const scene={background:'#ffffff',camera:[0,0,5],objects:[{geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#123456',roughness:.5,metalness:.2}]};
 test('selected property and gizmo edits share undo redo history',()=>{
@@ -53,4 +55,28 @@ test('batch append validates every object before one undoable autosave',()=>{
  assert.equal(editor.snapshot().scene.objects.length,1);
  assert.ok(editor.redo());
  assert.equal(editor.snapshot().scene.objects.length,3);
+});
+
+
+test('saved camera is a single undoable scene property preserving objects and look',()=>{
+ const initial={...scene,look:{lighting:'warm',exposure:1.2,bloom:.2}};
+ const changes=[],s=createSceneEditorSession(initial,{autosave:{schedule:value=>changes.push(value)}});
+ s.select(0);
+ const camera=[4.1,2.5,5.8];
+ assert.ok(s.setCamera(camera));
+ assert.equal(s.snapshot().selectedIndex,0);
+ assert.deepEqual(s.snapshot().scene,{...initial,camera});
+ assert.equal(changes.length,1);
+ assert.notEqual(renderSceneFallback(initial),renderSceneFallback(s.snapshot().scene));
+ assert.deepEqual(importSceneProject(exportSceneProject(s.snapshot().scene)).scene.camera,camera);
+ assert.equal(s.setCamera(camera),false);
+ for(const invalid of [null,[0,0,0],[21,0,7],[0,NaN,7],[0,7],['0',0,7]]){
+  assert.equal(s.setCamera(invalid),false);
+ }
+ assert.equal(changes.length,1);
+ assert.ok(s.undo());
+ assert.deepEqual(s.snapshot().scene,initial);
+ assert.ok(s.redo());
+ assert.deepEqual(s.snapshot().scene.camera,camera);
+ assert.equal(changes.length,3);
 });
