@@ -1,3 +1,4 @@
+import {generatePrimaryComposition} from './primary-ai-generation.js';
 import {exportDepthStatus} from './export-depth.js';
 import {SURFACE_DEPTH_MODES,resolveSurfaceDepth} from '../src/engine/site-depth.js';
 import {compareDesigns} from './design-comparison.js';
@@ -1324,7 +1325,13 @@ function run(saveChanges = true) {
   }
   lastRenderedRaw = JSON.parse(JSON.stringify(state.raw));
   if (changedPreview) pendingDesignPreview = { ...changedPreview, afterRaw: lastRenderedRaw };
-  $('#frame').srcdoc = previewHtml(result.html);
+  const primaryReady=result.primary?.status==='ready';
+  $('#frame').srcdoc = primaryReady ? result.html : previewHtml(result.html);
+  const primaryStatus=$('#primary-design-status');
+  primaryStatus.hidden=result.primary?.status==='none';
+  primaryStatus.textContent=primaryReady?'Индивидуальный AI-дизайн · основной предпросмотр и HTML-экспорт. Проверяйте замечания аудита перед публикацией.':'AI-дизайн не соответствует текущим данным или недоступен. Отображается базовый проект; сохранённая композиция не удалена.';
+  $('#arrange-toggle').disabled=primaryReady;
+  $('#arrange-toggle').title=primaryReady?'Редактор базовой страницы недоступен для AI-композиции':'Перетаскивать, выбирать и менять элементы на странице';
   const refreshEffects = $('#preview-quick-actions [data-refresh-effects]');
   refreshEffects.disabled = !canRefreshEffects();
   refreshEffects.title = refreshEffects.disabled
@@ -1932,6 +1939,7 @@ try {
 } catch { /* нет хранилища */ }
 $('#auto').addEventListener('submit', async e => {
   e.preventDefault();
+  if ($('#auto-go').disabled) return;
   userStartedProject = true;
   const input = {
     niche: $('#auto-niche').value.trim(), tier: $('#auto-tier').value, brand: $('#auto-brand').value.trim(), city: $('#auto-city').value.trim(),
@@ -2081,6 +2089,7 @@ $('#auto').addEventListener('submit', async e => {
   setAutoProgress(58, 'Сборка сайта', 'Подготавливаем предпросмотр, SEO и проверку качества');
   state.analysis = { projectId: draft.project.id, data: draft.analysis };
   load(draft.project);
+  const generatedProjectId=result.project.id;
   if (onlineGeneration) {
     setAutoStatus(note + ' Подготавливаю фотографии для сайта…');
     setAutoProgress(65, 'Генерация изображений', 'Подготавливаем визуальные материалы');
@@ -2094,6 +2103,51 @@ $('#auto').addEventListener('submit', async e => {
     setAutoStatus(note);
     refreshAiUsage();
   }
+  if (onlineGeneration && result.project.id===generatedProjectId) {
+    // Finish pending edits before capturing the immutable source for design.
+    renderPendingChanges();
+    const capturedRaw=state.raw;
+    const capturedText=JSON.stringify(capturedRaw);
+    const isCurrent=()=>result.project.id===generatedProjectId && JSON.stringify(state.raw)===capturedText;
+    const controller=new AbortController();
+    const stop=$('#auto-cancel-design');
+    const onProjectChange=()=>controller.abort();
+    const timeout=setTimeout(()=>controller.abort(),240_000);
+    stop.hidden=false;
+    stop.onclick=()=>controller.abort();
+    document.addEventListener('uds-project-changed',onProjectChange);
+    setAutoProgress(96,'AI проектирует индивидуальный сайт','UX, UI, SVG, 3D, анимация, сравнение и коррекция · до 16 обращений');
+    setAutoStatus(note+' AI проектирует индивидуальный дизайн…');
+    try {
+      const design=await generatePrimaryComposition(capturedRaw,{endpoint,signal:controller.signal,isCurrent});
+      if(design.status==='ready' && isCurrent()){
+        const {content,...snapshot}=design.snapshot;
+        state.raw={...state.raw,aiPrimaryDraft:snapshot};
+        run();
+        if(result.primary?.status==='ready'){
+          flushScheduledPersist();
+          note+=' Индивидуальный AI-дизайн применён к основному сайту.';
+        }else{
+          state.raw=capturedRaw;
+          run();
+          note+=' AI-композиция не завершена: проверка основного вывода не пройдена.';
+        }
+      }else{
+        const reason=design.status==='cancelled'?'остановлена':design.status==='stale'?'проект изменился':design.preview?.failureStage||'ответ недоступен';
+        note+=' AI-композиция не завершена ('+reason+'). Базовый проект сохранён.';
+      }
+      const preview=design.preview;
+      if(preview)logAi({kind:'text',label:'Индивидуальный AI-дизайн',status:design.status==='ready'?'ok':'error',error:design.status==='ready'?'':preview.failureStage||design.status,tokens:preview.usage?.totalTokens??null});
+      refreshAiUsage();
+    }catch(error){
+      note+=' AI-композиция не завершена. Базовый проект сохранён.';
+    }finally{
+      clearTimeout(timeout);
+      stop.hidden=true;
+      stop.onclick=null;
+      document.removeEventListener('uds-project-changed',onProjectChange);
+    }
+  } else if(onlineGeneration) note+=' AI-композиция не завершена: открыт другой проект.';
   // Статус обязателен и для локального режима без AI endpoint.
   // Иначе генерация проходит, но пользователь и E2E-тест не видят завершения.
   setAutoStatus(note);

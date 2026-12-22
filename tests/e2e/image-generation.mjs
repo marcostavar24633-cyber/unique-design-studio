@@ -59,6 +59,7 @@ const browser = await chromium.launch();
 const failures = [];
 const check = (condition, message) => { if (!condition) failures.push(message); };
 let textRequests = 0;
+let designRequests=0;
 let hintRequests = 0;
 const imageRequests = [];
 const transientFailures = ['server outage', 'rate limit', 'network timeout'];
@@ -87,6 +88,17 @@ try {
     };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (url.pathname.endsWith('/api/generate-landing')) {
+      const payload=JSON.parse(request.postData()||'{}');
+      if(payload.task==='ai-design-pipeline'){
+        designRequests++;
+        check(payload.maxCalls===16 && ['svg','motion','scene','compare','refine'].every(key=>payload[key]===true),'не включён максимальный AI-пакет');
+        const keys=payload.brief.requiredKeys;
+        const sections=[];
+        for(let i=0;i<keys.length;i+=8){
+          sections.push({id:'group-'+i,purpose:'Content '+i,elements:keys.slice(i,i+8).map((key,j)=>({role:key==='title'?'heading':key==='cta'?'action':key==='hero'||key.endsWith('.image')?'image':'text',contentKey:key,column:1,span:12,row:j+1,mobileOrder:j+1}))});
+        }
+        return route.fulfill({status:200,headers:cors,contentType:'application/json',body:JSON.stringify({design:{source:'ai',composition:{sections}},budget:{limit:16,used:6,remaining:10}})});
+      }
       textRequests++;
       return route.fulfill({ status: 503, headers: cors, contentType: 'application/json', body: JSON.stringify({ error: 'mock text AI unavailable' }) });
     }
@@ -164,6 +176,9 @@ try {
     };
   });
 
+  check(designRequests===1,'единый AI-пакет вызван '+designRequests+' раз');
+  check((await page.locator('#frame').getAttribute('srcdoc')).includes('class="ai-composition"'),'основной предпросмотр не использует AI-композицию');
+  check(await page.evaluate(()=>Boolean(JSON.parse(localStorage.getItem('uds:studio:v1'))?.raw?.aiPrimaryDraft?.sourceKey)),'AI-композиция не сохранена');
   check(textRequests >= 1, 'локальный fallback не подтвердился: не было неудачных запросов текста');
   check(hintRequests === 1, 'visual-hints вызван ' + hintRequests + ' раз вместо одного');
   for (const failure of transientFailures) {
@@ -202,6 +217,7 @@ try {
       imageJournal: journal.filter(entry => entry.kind === 'image')
     };
   });
+  check((await page.locator('#frame').getAttribute('srcdoc')).includes('class="ai-composition"'),'AI-композиция не восстановлена после reload');
   check(restored.hero === snapshot.hero, 'главное изображение потеряно после перезагрузки');
   check(restored.gallery === snapshot.gallery, 'изображения галереи потеряны после перезагрузки');
   check(JSON.stringify(restored.gallerySources) === JSON.stringify(snapshot.gallerySources), 'источники изображений галереи изменились после перезагрузки');

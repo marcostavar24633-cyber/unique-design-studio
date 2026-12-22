@@ -44,3 +44,23 @@ test('restoration revalidates structure and ignores injected provider HTML',asyn
  assert.equal(primaryDesignDocument({...draft,composition:{sections:[]}},draft.projectId),null);
  assert.equal(primaryDesignDocument({...draft,content:{...draft.content,cta:{href:'javascript:alert(1)',label:'Contact'}}},draft.projectId),null);
 });
+
+test('normal engine uses persisted AI composition, including canonical export and stale fallback',async()=>{
+ const {generate}=await import('../src/engine/index.js');
+ const result=await generatePrimaryComposition(raw,{endpoint,fetch:async(_,init)=>response(JSON.parse(init.body))});
+ assert.equal(result.status,'ready');
+ const {content,...snapshot}=result.snapshot;
+ const active=generate({...raw,aiPrimaryDraft:snapshot});
+ assert.equal(active.primary.status,'ready');
+ assert.match(active.html,/class="ai-composition"/);
+ const restored=generate(JSON.parse(JSON.stringify(active.exported)));
+ assert.equal(restored.primary.status,'ready');
+ assert.equal(restored.html,active.html);
+ const edited=generate({...active.exported,title:'Changed'});
+ assert.equal(edited.primary.status,'stale');
+ assert.doesNotMatch(edited.html,/class="ai-composition"/);
+ assert.ok(edited.exported.aiPrimaryDraft);
+ const invalid=generate({...active.exported,aiPrimaryDraft:{...snapshot,composition:{sections:[]}}});
+ assert.equal(invalid.primary.status,'invalid');
+ assert.doesNotMatch(invalid.html,/class="ai-composition"/);
+});
