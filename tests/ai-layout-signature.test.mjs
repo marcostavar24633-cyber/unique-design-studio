@@ -38,3 +38,34 @@ test('unused mobile order numbers do not disguise a repeated phone design',()=>{
  assert.notEqual(layoutSignature(original),layoutSignature(variant));
  assert.equal(layoutSimilarity(original,variant),0);
 });
+
+test('proportionally identical desktop tracks and shifted leading rows are one structural layout',()=>{
+ const original={sections:[{style:{columns:12},elements:[
+  {role:'heading',column:1,span:6,row:1,mobileOrder:1},
+  {role:'image',column:7,span:6,row:1,mobileOrder:2}
+ ]}]};
+ const scaled=structuredClone(original);
+ scaled.sections[0].style.columns=24;
+ for(const e of scaled.sections[0].elements){e.column=(e.column-1)*2+1;e.span*=2;e.row+=3;}
+ assert.equal(layoutSignature(original),layoutSignature(scaled));
+ assert.equal(layoutSimilarity(original,scaled),1);
+ scaled.sections[0].elements[1].row++;
+ assert.notEqual(layoutSignature(original),layoutSignature(scaled));
+ scaled.sections[0].elements[1].row--;
+ scaled.sections[0].elements[1].span=8;
+ assert.notEqual(layoutSignature(original),layoutSignature(scaled));
+});
+
+test('three proportional section grids with different content are still repetitive',async()=>{
+ const {reviewAiComposition}=await import('../src/engine/ai-composition-review.js');
+ const sections=[8,12,24].map((columns,i)=>({
+  id:'group-'+i,purpose:'Group '+i,style:{columns},elements:[
+   {role:'heading',contentKey:'topic'+i+'.title',column:1,span:columns/2,row:1+i,mobileOrder:1},
+   {role:'image',contentKey:'topic'+i+'.image',column:columns/2+1,span:columns/2,row:1+i,mobileOrder:2}
+  ]
+ }));
+ const review=reviewAiComposition({sections},{graphicsPlan:{}});
+ assert.ok(review.issues.some(i=>i.code==='repeated-composition'));
+ sections[2].elements[1].span=6;
+ assert.ok(!reviewAiComposition({sections},{graphicsPlan:{}}).issues.some(i=>i.code==='repeated-composition'));
+});
