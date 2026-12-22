@@ -1,5 +1,6 @@
 import {visualReview} from './visual-review.js';
 import { generateEnrichedDesign } from '../src/engine/ai-design-enrichment.js';
+import {MAXIMUM_DESIGN_CALLS,MAXIMUM_QUALITY_PROFILE,maximumStagePrompt} from '../src/engine/ai-maximum-profile.js';
 import { designBudget } from './design-budget.js';
 import { buildAiCompositionPrompt, generateAiComposition } from '../src/engine/ai-composition.js';
 import { SPATIAL_UI_CAPABILITY } from '../src/engine/ai-spatial-intent.js';
@@ -369,7 +370,9 @@ export default {
         return json({error:'Invalid comparison size'},400,origin);
       }
       // Legacy callers can compare ten variants. The editor requests two with a bounded diversity retry.
-      const ceiling = pipeline ? 10 * 4 + 2 + 3 : 2;
+      const maximum = pipeline && input.qualityProfile === MAXIMUM_QUALITY_PROFILE;
+      if (pipeline && input.qualityProfile !== undefined && !maximum) return json({error:'Invalid qualityProfile'},400,origin);
+      const ceiling = pipeline ? maximum ? MAXIMUM_DESIGN_CALLS : 10 * 4 + 2 + 3 : 2;
       const { maxCalls = ceiling } = input;
       if (!Number.isInteger(maxCalls) || maxCalls < 0 || maxCalls > ceiling) {
         return json({error:'Invalid maxCalls', maxAllowed:ceiling},400,origin);
@@ -403,7 +406,7 @@ export default {
           svg:input.svg === true, motion:input.motion === true, scene:input.scene === true ? true : 'procedural',
           variants:input.compare === true ? (input.variantCount === 2 ? 2 : 10) : 1, refine:input.refine === true, signal,
           request: async (prompt, { stage, maxTokens }) => {
-            const { result } = await call(prompt, stage, stage==='refine' ? 0.2 : 0.5, maxTokens);
+            const { result } = await call(maximum?maximumStagePrompt(prompt,stage):prompt, stage, stage==='refine' ? 0.2 : 0.5, maxTokens);
             return extractJson(modelOutput(result));
           },
         });
