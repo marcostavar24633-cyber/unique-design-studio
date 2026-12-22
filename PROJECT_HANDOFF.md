@@ -107,21 +107,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-22T14:21:32.189Z
+Время обновления: 2026-12-22T18:10:27.576Z
 Ветка: main
-Последний commit: 5600e84fa6202cb52311e92b40d5292de0231274
-Дата коммита: 2026-12-22T18:21:13+04:00
-Сообщение: fix(ai-first): refine repetitive layouts despite high structural scores (#572)
+Последний commit: 88fc67f94855a5b2d972b1f7c6f88f693b1dd70f
+Дата коммита: 2026-12-22T22:10:09+04:00
+Сообщение: Preserve AI art direction colors and reduce redundant palette generation (#573)
 
 Последние коммиты:
+- 88fc67f · 2026-12-22 · Preserve AI art direction colors and reduce redundant palette generation (#573)
+- 30d4db4 · 2026-12-22 · CI: восстановление reveal после тихой перестройки masonry (#577)
+- a740d03 · 2026-12-22 · AI QA: локальная проверка четырёх WebGL-ракурсов 3D (#561)
+- 07dd483 · 2026-12-22 · AI First F01–F03: индивидуальная фотодирекция (#576)
+- f88c1ca · 2026-12-22 · AI First: индивидуальная галерея в основной композиции (#575)
+- 517eae3 · 2026-12-22 · docs: refresh project handoff
 - 5600e84 · 2026-12-22 · fix(ai-first): refine repetitive layouts despite high structural scores (#572)
 - b82b29a · 2026-12-22 · docs: refresh project handoff
-- 2c81437 · 2026-12-22 · fix(ai-first): recover UX contract without regenerating creative direction (#571)
-- 9f1b868 · 2026-12-22 · AI First: автоматическая проверка вёрстки и безопасная коррекция (#570)
-- 0b2cfa6 · 2026-12-22 · AI First: расширенные промпты максимума и бюджет 24 (#569)
-- 4d59f6f · 2026-12-22 · docs: refresh project handoff
-- e508311 · 2026-12-22 · feat(ai-first): original page art systems and asymmetric responsive section framing (#568)
-- ecef19c · 2026-12-22 · AI First: полная генерация основной кнопкой «Сгенерировать всё» (#567)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
