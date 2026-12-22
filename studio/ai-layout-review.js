@@ -35,7 +35,7 @@ export async function inspectLayout(draft, measure) {
   frame.tabIndex = -1;
   frame.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;border:0;height:800px;max-width:none';
   const issues = [];
-  const photoSamples = new Map();
+  const photoSamples = new Map(), photoReported = new Set(), photoIds = new Map();
   try {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Layout timeout')), 5000);
@@ -55,11 +55,29 @@ export async function inspectLayout(draft, measure) {
       if (doc.documentElement.scrollWidth > width + 1) {
         issues.push({width, code:'overflow', message:'Страница шире экрана'});
       }
+      // A responsive <picture> can select a different resource after a resize.
+      // Let the browser update selection and decode only inline variants, no network.
+      const responsive=[...doc.querySelectorAll('.ai-element picture img')];
+      if(responsive.length){
+        await new Promise(resolve=>{
+          let tick;
+          const timer=setTimeout(()=>{cancelAnimationFrame(tick);resolve();},250);
+          tick=requestAnimationFrame(()=>{tick=requestAnimationFrame(()=>{clearTimeout(timer);resolve();});});
+        });
+        let timer;
+        try{
+          await Promise.race([
+            Promise.all(responsive.filter(node=>/^data:image\//i.test(node.currentSrc)).map(node=>node.decode().catch(()=>{}))),
+            new Promise(resolve=>{timer=setTimeout(resolve,1000);})
+          ]);
+        }finally{clearTimeout(timer);}
+
+      }
       sections.forEach((section, index) => {
         const {id, elements} = draft.composition.sections[index];
         section.querySelectorAll('.ai-element').forEach((box, elementIndex) => {
           const element = elements[elementIndex];
-          const node = box.firstElementChild;
+          const node = element.role === 'image' ? box.querySelector('img') : box.firstElementChild;
           const style = frame.contentWindow.getComputedStyle(node);
           const size = parseFloat(style.fontSize);
           const add = (code, message, fix, cropFix) => issues.push({
@@ -68,16 +86,23 @@ export async function inspectLayout(draft, measure) {
           const mobile = width <= 700;
           if (element.role === 'image') {
             if (width === widths[0] && !node.alt.trim()) add('alt','проверьте, нужно ли описание изображения');
-            if (/^data:image\/(png|jpe?g|webp|gif|avif)[;,]/i.test(node.getAttribute('src'))) {
-              const warnings = photoWarnings(node.naturalWidth,node.naturalHeight,node.getBoundingClientRect().width,element.style);
+            if (/^data:image\/(png|jpe?g|webp|gif|avif)[;,]/i.test(node.currentSrc||node.getAttribute('src'))) {
+              const photoStyle=mobile&&(element.style.mobileImageRatio||node.closest('picture'))?{...element.style,imageRatio:element.style.mobileImageRatio}:element.style;
+              const warnings = photoWarnings(node.naturalWidth,node.naturalHeight,node.getBoundingClientRect().width,photoStyle);
               for (const {message,cropFix} of warnings) add('photo',message,undefined,cropFix);
-              if (width === widths[0]) {
-                const src = node.getAttribute('src');
-                if (!photoSamples.has(src) && photoSamples.size < MAX_PHOTO_SAMPLES)
-                  photoSamples.set(src,sampleEmbeddedPhoto(node,doc));
-                const evidence = photoSamples.get(src);
-                const warning = photoPixelWarning(evidence);
-                if (warning) issues.push({width,code:'photo-pixels',sectionId:id,elementIndex,
+              const src=node.currentSrc||node.getAttribute('src');
+              if (!photoSamples.has(src) && photoSamples.size < MAX_PHOTO_SAMPLES){
+                photoIds.set(src,photoIds.size);
+                photoSamples.set(src,sampleEmbeddedPhoto(node,doc));
+              }
+              // One report per placement and actual resource, even when reused
+              // on several widths. A distinct desktop source gets its own sample.
+              const reportKey=JSON.stringify([id,elementIndex,photoIds.get(src)]);
+              if(!photoReported.has(reportKey)&&photoSamples.has(src)){
+                photoReported.add(reportKey);
+                const evidence=photoSamples.get(src);
+                const warning=photoPixelWarning(evidence);
+                if(warning)issues.push({width,code:'photo-pixels',sectionId:id,elementIndex,
                   message:element.contentKey+' · '+warning,pixelEvidence:evidence});
               }
             }

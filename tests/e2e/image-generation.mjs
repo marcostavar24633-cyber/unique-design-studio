@@ -141,6 +141,53 @@ try {
   });
 
   await page.goto(base + '/studio/index.html', { waitUntil: 'networkidle' });
+  // Independent canonical fixture: actual mobile/desktop selection and photo audit,
+  // not a paid image request or a CSS-only assertion.
+  const responsivePhoto=await page.evaluate(async()=>{
+    const {generate}=await import('/src/engine/index.js');
+    const {normalizeProject}=await import('/src/engine/project.js');
+    const {primarySourceKey,primaryDesignBrief}=await import('/src/engine/primary-ai-output.js');
+    const {inspectLayout}=await import('/studio/ai-layout-review.js');
+    const raster=(width,height,mode='gradient')=>{
+      const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+      const ctx=canvas.getContext('2d');
+      if(mode==='transparent')return canvas.toDataURL('image/png');
+      if(mode==='uniform'){ctx.fillStyle='#153647';ctx.fillRect(0,0,width,height);return canvas.toDataURL('image/png');}
+      const gradient=ctx.createLinearGradient(0,0,width,height);
+      gradient.addColorStop(0,'#1a2834');gradient.addColorStop(1,'#e5c4a0');
+      ctx.fillStyle=gradient;ctx.fillRect(0,0,width,height);return canvas.toDataURL('image/png');
+    };
+    const desktop=raster(1600,900),mobile=raster(750,1000);
+    const raw={brand:'Responsive fixture',niche:'Sculpture',title:'Atelier',description:'Original work',cta:'Contact',ctaUrl:'https://example.test/contact',images:{hero:desktop,heroMobile:mobile,heroAlt:'Sculpture in studio'}};
+    const project=normalizeProject(raw),brief=primaryDesignBrief(project,{complete:true,version:2});
+    const composition={sections:[{id:'intro',purpose:'Offer',elements:brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':key==='hero'?'image':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1,...(key==='hero'?{style:{imageRatio:'16/9',mobileImageRatio:'3/4'}}:{})}))}]};
+    const selected=[];
+    const findings=await inspectLayout({composition,content:brief.content},(doc,width)=>{
+      const img=doc.querySelector('.ai-element picture img');
+      selected.push({width,correct:img.currentSrc===(width<=700?mobile:desktop),naturalWidth:img.naturalWidth});
+    });
+    const pixelChecks=await inspectLayout({composition,content:{...brief.content,hero:{...brief.content.hero,src:raster(1600,900,'uniform'),mobileSrc:raster(750,1000,'transparent')}}});
+    const pixelFindings=pixelChecks.filter(i=>i.code==='photo-pixels').map(i=>({width:i.width,status:i.pixelEvidence.status}));
+    const output=generate({...raw,aiPrimaryDraft:{version:2,projectId:project.id,sourceKey:primarySourceKey(project,2),composition}});
+    return {html:output.html,ready:output.primary.status==='ready',desktop,mobile,selected,pixelFindings,cropWarnings:findings.filter(i=>i.code==='photo'&&i.message.includes('40%')).length};
+  });
+  check(responsivePhoto.ready,'responsive hero fixture did not use primary export');
+  check(responsivePhoto.selected.length===7&&responsivePhoto.selected.every(s=>s.correct&&s.naturalWidth===(s.width<=700?750:1600)),'photo audit selected the wrong resource after resize: '+JSON.stringify(responsivePhoto.selected));
+  check(responsivePhoto.cropWarnings===0,'photo audit ignored mobileImageRatio');
+  check(JSON.stringify(responsivePhoto.pixelFindings)===JSON.stringify([{width:320,status:'transparent'},{width:768,status:'uniform'}]),'responsive pixel evidence reused the wrong source or duplicated findings: '+JSON.stringify(responsivePhoto.pixelFindings));
+  const photoPage=await context.newPage();
+  try{
+    await photoPage.route('**/*',route=>route.abort());
+    await photoPage.setViewportSize({width:390,height:844});
+    await photoPage.setContent(responsivePhoto.html,{waitUntil:'load'});
+    const img=photoPage.locator('.ai-element picture img');
+    await img.scrollIntoViewIfNeeded();
+    await photoPage.waitForFunction(src=>document.querySelector('.ai-element picture img')?.currentSrc===src,responsivePhoto.mobile);
+    check(await img.getAttribute('alt')==='Sculpture in studio','responsive hero ALT lost');
+    await photoPage.setViewportSize({width:1440,height:900});
+    await photoPage.waitForFunction(src=>document.querySelector('.ai-element picture img')?.currentSrc===src,responsivePhoto.desktop);
+  }finally{await photoPage.close();}
+
   // The studio starts on the dashboard; editor tabs are hidden until Create is opened.
   await page.click('[data-dash="create"]');
   await page.locator('#ptab-own').waitFor({ state: 'visible' });
