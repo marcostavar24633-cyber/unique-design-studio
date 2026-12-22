@@ -1,6 +1,6 @@
 import {readPrimaryEditor,preparePrimaryEdit} from './primary-ai-editor.js';
 import {generatePrimaryComposition,MAXIMUM_DESIGN_OPTIONS,summarizePrimaryBudget} from './primary-ai-generation.js';
-import {createGenerationDiagnostics,renderGenerationDiagnostics} from './generation-diagnostics.js';
+import {createGenerationDiagnostics,renderGenerationDiagnostics,generationStageLabel} from './generation-diagnostics.js';
 import {exportDepthStatus} from './export-depth.js';
 import {SURFACE_DEPTH_MODES,resolveSurfaceDepth} from '../src/engine/site-depth.js';
 import {compareDesigns} from './design-comparison.js';
@@ -446,7 +446,7 @@ setInterval(()=>{
       if(!host)continue;
       const note=host.querySelector('p');
       const current=generationTracker.current();
-      if(note&&current)note.textContent='Текущая операция: '+(current.events.at(-1)?.stage||'design')+' · '+(current.durationMs/1000).toFixed(1)+' с'+(generationTracker.historySaved?'':' · история не сохранена');
+      if(note&&current)note.textContent='Текущая операция: '+generationStageLabel(current.events.at(-1)?.stage||'design')+' · '+(current.durationMs/1000).toFixed(1)+' с'+(generationTracker.historySaved?'':' · история не сохранена');
     }
   }
 },1000);
