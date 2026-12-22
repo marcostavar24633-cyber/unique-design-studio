@@ -139,3 +139,29 @@ test('промт фото просит документальный реализ
   assert.doesNotMatch(prompt, /commercial photograph|dramatic directional light|cinematic color grade/);
   assert.ok(prompt.length <= 2000);
 });
+
+test('known niche reuses its own hero, setting and authored photo roles while preserving niche identity',()=>{
+ const project={niche:'автосервис',tier:'luxury',visualHints:{niche:'generic placeholder',hero:'close look at a mechanic inspecting a suspension arm',setting:'brick workshop with matte graphite benches',photography:{light:'soft amber sidelight',colorMood:'slate and warm brass',heroFraming:'low diagonal view',serviceFraming:'tight side profile',serviceBackground:'matte steel workbench',galleryFraming:'overhead process view',heroLens:50,serviceLens:85,galleryLens:24}}};
+ const hero=photoPrompt({role:'hero',aspect:'16:9'},project,'cinematic');
+ const service=photoPrompt({role:'service',aspect:'4:5',label:'Ремонт'},project);
+ const gallery=photoPrompt({role:'gallery',id:'gallery-0',aspect:'4:5'},project);
+ assert.match(hero,/car service/);assert.match(hero,/suspension arm/);assert.match(hero,/graphite benches/);
+ assert.match(hero,/50mm lens/);assert.match(hero,/low diagonal view/);assert.match(hero,/soft amber sidelight/);
+ assert.match(hero,/slate and warm brass/);assert.doesNotMatch(hero,/subtle film-like color/);
+ assert.match(service,/85mm lens/);assert.match(service,/tight side profile/);assert.match(service,/matte steel workbench/);
+ assert.match(gallery,/24mm lens/);assert.match(gallery,/overhead process view/);
+ for(const prompt of [hero,service,gallery]){assert.match(prompt,/No text, no letters, no logos/);assert.ok(prompt.length<=2000);}
+});
+
+test('photo plan preserves culinary identity, legible background and safe legacy fallbacks',()=>{
+ const project={niche:'вьетнамская кухня',visualHints:{niche:'wrong niche',hero:'wrong dish',photography:{heroFraming:'centered dramatic portrait',serviceFraming:'wide interior',serviceLens:85,light:'soft window light',galleryLens:999,colorMood:'кириллица'}}};
+ const service=photoPrompt({role:'service',label:'Фо Бо',aspect:'1:1'},project);
+ assert.match(service,/pho bo: a large deep bowl/);
+ assert.match(service,/close-up from 45 degrees/);
+ assert.doesNotMatch(service,/wide interior|wrong dish|85mm/);
+ const bg=photoPrompt({role:'hero',asBackground:true,aspect:'16:9'},project);
+ assert.match(bg,/no single dominant object in the center, low contrast/);
+ assert.doesNotMatch(bg,/centered dramatic portrait|wrong dish/);
+ const gallery=photoPrompt({role:'gallery',id:'gallery-0'},project);
+ assert.match(gallery,/35mm lens/);assert.doesNotMatch(gallery,/999mm|Color continuity:/);
+});
