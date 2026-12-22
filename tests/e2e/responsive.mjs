@@ -113,6 +113,38 @@ await matrixPage.close();
   }finally{await page.close();}
 }
 
+// Supplementary destinations belong to the exported document, outside AI sections.
+{
+  const {normalizeProject}=await import('../../src/engine/project.js');
+  const {primarySourceKey,primaryDesignBrief}=await import('../../src/engine/primary-ai-output.js');
+  const raw={brand:'LUMERA',niche:'Светильники',title:'Мастерская светильников из выдувного стекла',description:'Свет и стекло',cta:'Обсудить индивидуальный заказ со специалистом',ctaUrl:'https://example.test/ask',contacts:{email:'studio@example.test'},gallery:[{src:'https://example.test/1.jpg',alt:'Свет'}]};
+  const p=normalizeProject(raw);
+  const elements=primaryDesignBrief(p,{complete:true}).requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1}));
+  const output=generate({...raw,aiPrimaryDraft:{version:1,projectId:p.id,sourceKey:primarySourceKey(p),composition:{sections:[{id:'intro',purpose:'Мастерская',elements}]}}});
+  if(output.primary.status!=='ready')throw new Error('Invalid header fixture');
+  const page=await browser.newPage({reducedMotion:'reduce'});
+  try{
+    await page.route(/^https?:\/\//,route=>route.abort());
+    await page.setContent(output.html);
+    for(const width of [320,375,390,768,1024,1280,1440]){
+      await page.setViewportSize({width,height:800});
+      const header=page.locator('.uds-primary-nav');
+      const fit=await header.evaluate(el=>{
+        const boxes=['.uds-nav-brand','.uds-nav-cta','summary'].map(sel=>el.querySelector(sel).getBoundingClientRect());
+        return el.scrollWidth<=el.clientWidth+1&&boxes.every((r,i)=>r.width>0&&r.left>=0&&r.right<=el.clientWidth+1&&r.height<=48&&(!i||r.left>=boxes[i-1].right)&&Math.abs(r.top+r.height/2-boxes[0].top-boxes[0].height/2)<2);
+      });
+      if(!fit)failures.push('AI header overflow or wrapping '+width);
+      const summary=header.locator('summary');
+      await summary.press('Enter');
+      const links=await header.locator('nav a').allTextContents();
+      if(!links.includes(raw.cta)||await header.locator('nav a[href="#contact"],nav a[href="#gallery"]').count()!==2)failures.push('Missing drawer destination '+width);
+      await header.locator('nav a[href="#contact"]').press('Escape');
+      if(!await summary.evaluate(el=>document.activeElement===el&&!el.parentElement.open))failures.push('Menu did not restore focus '+width);
+      checks++;
+    }
+  }finally{await page.close();}
+}
+
 // Reduced motion: контент остаётся видимым, класс анимации не включается.
 {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });

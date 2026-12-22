@@ -61,7 +61,6 @@ export function primaryDesignDocument(snapshot, projectId, project){
     const rendered=snapshot.assets?renderEnrichment(base,checked.composition,snapshot.assets,{interactive:true}):base;
     const ru=(project?.lang||snapshot.language||'ru')==='ru';
     const sections=checked.composition.sections;
-    const nav='<nav aria-label="'+(ru?'Разделы сайта':'Site sections')+'">'+sections.map(s=>'<a href="#ai-'+esc(s.id)+'">'+esc(s.purpose)+'</a>').join('')+'</nav>';
     const links=[];
     for(const [key,prefix] of [['phone','tel:'],['email','mailto:'],['telegram',''],['max','']]){
       const value=project?.contacts?.[key];
@@ -71,14 +70,39 @@ export function primaryDesignDocument(snapshot, projectId, project){
     const contact=links.length?'<footer class="uds-primary-contact" id="contact"><div id="contacts"><h2>'+(ru?'Контакты':'Contact')+'</h2>'+links.join('')+'</div></footer>':'';
     const gallery=(project?.gallery||[]).slice(snapshot.version===2?PRIMARY_GALLERY_LIMIT:0).filter(item=>safeUrl(item.src,{image:true})).map(item=>'<figure><img loading="lazy" src="'+esc(item.src)+'" alt="'+esc(item.alt||item.caption||'')+'">'+(item.caption?'<figcaption>'+esc(item.caption)+'</figcaption>':'')+'</figure>').join('');
     const galleryHtml=gallery?'<section class="uds-primary-gallery" id="gallery"><h2>'+(ru?'Галерея':'Gallery')+'</h2><div>'+gallery+'</div></section>':'';
+    const destinations=new Map(sections.map(s=>['#ai-'+s.id,s.purpose]));
+    if(galleryHtml)destinations.set('#gallery',ru?'Галерея':'Gallery');
+    if(contact)destinations.set('#contact',ru?'Контакты':'Contact');
+    // Keep the full label available even when the compact header truncates it.
+    const href=safeUrl(content.cta?.href);
+    if(href && (!href.startsWith('#') || destinations.has(href) || (contact && href==='#contacts') || href==='#uds-main')){
+      destinations.set(href==='#contacts'?'#contact':href,content.cta.label);
+    }
+    const nav='<nav aria-label="'+(ru?'Разделы сайта':'Site sections')+'">'+
+      Array.from(destinations,([url,label])=>'<a href="'+esc(url)+'">'+esc(label)+'</a>').join('')+'</nav>';
     let markup=rendered.html.replace('<main class="ai-composition">','<main class="ai-composition" id="uds-main">');
     if(content.cta?.href)markup=markup.replace('<a href="'+esc(content.cta.href)+'">','<a data-cta="primary" href="'+esc(content.cta.href)+'">');
     markup=markup.replace('</main>',galleryHtml+'</main>');
-    const action=content.cta?.href&&safeUrl(content.cta.href)?'<a class="uds-nav-cta" href="'+esc(content.cta.href)+'">'+esc(content.cta.label)+'</a>':'';
+    const action=href?'<a class="uds-nav-cta" href="'+esc(href)+'"><span>'+esc(content.cta.label)+'</span></a>':'';
     const closeMenu='<script>document.querySelectorAll(".uds-ai-menu").forEach(m=>{m.addEventListener("click",e=>{if(e.target.closest("a"))m.open=false});m.addEventListener("keydown",e=>{if(e.key==="Escape"){m.open=false;m.querySelector("summary").focus()}})})</script>';
-    const body=appendTransitionPlayer('<header class="uds-primary-nav"><a class="skip" href="#uds-main">'+(ru?'К содержимому':'Skip to content')+'</a><a class="uds-nav-brand" href="#uds-main">'+esc(content.title||'')+'</a>'+action+'<details class="uds-ai-menu"><summary aria-label="'+(ru?'Меню':'Menu')+'">☰</summary>'+nav+'</details></header>'+markup+contact+closeMenu);
+    const body=appendTransitionPlayer('<header class="uds-primary-nav"><a class="skip" href="#uds-main">'+(ru?'К содержимому':'Skip to content')+'</a><a class="uds-nav-brand" href="#uds-main"><span>'+esc(content.title||'')+'</span></a>'+action+'<details class="uds-ai-menu"><summary aria-label="'+(ru?'Меню':'Menu')+'"><i aria-hidden="true"></i></summary>'+nav+'</details></header>'+markup+contact+closeMenu);
     const shellCss='.uds-primary-nav,.uds-primary-contact{padding:1rem clamp(16px,4vw,64px);background:#121212;color:#fff}.uds-primary-nav a,.uds-primary-contact a{color:inherit;display:inline-flex;align-items:center;min-height:44px;margin-right:1rem;overflow-wrap:anywhere}.uds-primary-nav nav{display:flex;flex-wrap:wrap}.uds-primary-nav .skip:not(:focus){position:absolute;clip-path:inset(50%)}.uds-primary-gallery{padding:clamp(16px,4vw,48px)}.uds-primary-gallery>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:16px}.uds-primary-gallery figure{margin:0}.uds-primary-gallery img{width:100%;height:auto}';
-    const html='<!doctype html><html lang="'+esc(project?.lang||snapshot.language||'ru')+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(content.title||'Индивидуальный сайт')+'</title><meta name="description" content="'+esc(content.description||'')+'"><style>body{margin:0}'+rendered.css+shellCss+'</style></head><body>'+body+'</body></html>';
+    const headerCss=`
+body>.uds-primary-nav .skip{position:absolute;left:1rem;top:1rem;z-index:2;background:#121212;color:white}
+body>.uds-primary-nav .uds-nav-brand{display:flex;align-items:center}
+body>.uds-primary-nav .uds-nav-cta{box-sizing:border-box;min-width:0}
+.uds-nav-cta span,.uds-nav-brand span{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.uds-ai-menu summary i,.uds-ai-menu summary i::after{display:block;height:2px;width:22px;border-radius:4px;background:currentColor;transform:translateY(-3px)}
+.uds-ai-menu summary i::after{content:"";width:15px;transform:translate(7px,6px)}
+.uds-ai-menu[open] summary i{transform:rotate(45deg)}
+.uds-ai-menu[open] summary i::after{width:22px;transform:rotate(90deg)}
+body>.uds-primary-nav nav a{min-width:0;padding:0 12px;border-radius:14px;text-decoration:none;background:#ffffff0b;box-shadow:inset 0 1px #ffffff20,0 3px #0003}
+@media(prefers-reduced-motion:no-preference){
+ .uds-ai-menu summary i,.uds-ai-menu summary i::after{transition:transform .22s ease,width .22s ease}
+ .uds-ai-menu nav a{transition:transform .22s ease,background .22s ease}
+ .uds-ai-menu nav a:is(:hover,:focus-visible){transform:perspective(500px) translateZ(8px);background:#ffffff1a}
+}`;
+    const html='<!doctype html><html lang="'+esc(project?.lang||snapshot.language||'ru')+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(content.title||'Индивидуальный сайт')+'</title><meta name="description" content="'+esc(content.description||'')+'"><style>body{margin:0}'+rendered.css+shellCss+headerCss+'</style></head><body>'+body+'</body></html>';
     return {html,review,warnings:rendered.warnings||[]};
   }catch{return null;}
 }
