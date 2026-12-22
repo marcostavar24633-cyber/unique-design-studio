@@ -99,12 +99,13 @@ export function createGenerationDiagnostics({storage,now=()=>Date.now()}={}){
    active.save=saves.has(save)?save:'unknown';
    active.durationMs=Math.max(0,now()-Date.parse(active.at));
    active.events.push(cleanEvent({type:'finished',stage:'complete',elapsedMs:active.durationMs,save:active.save}));
+   if(active.events.length>MAX_EVENTS)active.events.splice(1,active.events.length-MAX_EVENTS);
    active=null;persist();
   },
   current,history,
   get historySaved(){return historySaved;},
   safeReport(id){
-   const record=records.find(item=>item.id===id)??active;
+   const record=records.find(item=>item.id===id);
    if(!record)return '';
    const run=cleanRun({...record,durationMs:record.durationMs??Math.max(0,now()-Date.parse(record.at))});
    return JSON.stringify({schema:1,startedAt:run.at,status:run.status,durationMs:run.durationMs,projectSave:run.save,
