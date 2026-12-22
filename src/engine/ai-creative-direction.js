@@ -2,14 +2,14 @@ import {validateColorDirections,colorDirectionInstruction} from './ai-color-dire
 import {validateSpatialIntent} from './ai-spatial-intent.js';
 const fields={concept:500,audience:300,visualLanguage:500,typography:300,colorStrategy:300,imagery:300,motion:300};
 export function validateCreativeDirection(input){
- const errors=[], direction={};
+ const errors=[], failureDetails=[], direction={};
  for(const [key,max] of Object.entries(fields)){
   const value=input?.[key];
-  if(typeof value!=='string'||!value.trim()||value.length>max) errors.push('Invalid '+key);
+  if(typeof value!=='string'||!value.trim()||value.length>max){errors.push('Invalid '+key);failureDetails.push('creative-'+key);}
   else direction[key]=value.trim();
  }
  const goals=input?.goals;
- if(!Array.isArray(goals)||goals.length<1||goals.length>5||goals.some(g=>typeof g!=='string'||!g.trim()||g.length>200)) errors.push('Invalid goals');
+ if(!Array.isArray(goals)||goals.length<1||goals.length>5||goals.some(g=>typeof g!=='string'||!g.trim()||g.length>200)){errors.push('Invalid goals');failureDetails.push('creative-goals');}
  else direction.goals=goals.map(g=>g.trim());
  // Optional for compatibility with saved projects and older providers.
  if(input?.spatialIntent!==undefined){
@@ -17,7 +17,7 @@ export function validateCreativeDirection(input){
   if(intent)direction.spatialIntent=intent;
  }
  if(input?.colorPalettes!==undefined)direction.colorPalettes=validateColorDirections(input.colorPalettes);
- return {valid:!errors.length,errors,direction:errors.length?null:direction};
+ return {valid:!errors.length,errors,failureDetails,direction:errors.length?null:direction};
 }
 export function buildCreativeDirectionPrompt(brief){
  return ['Act as an independent creative director. Develop an original art direction for this business and audience, not a named template or imitation of a reference website.',
