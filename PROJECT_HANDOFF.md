@@ -107,21 +107,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-21T17:25:48.384Z
+Время обновления: 2026-12-22T06:56:15.864Z
 Ветка: main
-Последний commit: fc275320383e7dd345611980512d9e491af9d0bc
-Дата коммита: 2026-12-21T21:25:32+04:00
-Сообщение: Avoid duplicate OrbitControls captures and exercise live desktop and touch editing (#555)
+Последний commit: e508311528de101365587d5f769ce6005dce4564
+Дата коммита: 2026-12-22T10:55:50+04:00
+Сообщение: feat(ai-first): original page art systems and asymmetric responsive section framing (#568)
 
 Последние коммиты:
+- e508311 · 2026-12-22 · feat(ai-first): original page art systems and asymmetric responsive section framing (#568)
+- ecef19c · 2026-12-22 · AI First: полная генерация основной кнопкой «Сгенерировать всё» (#567)
+- de2e930 · 2026-12-22 · Единый режим генерации «Максимум» без выбора тарифа (#565)
+- 2cf0415 · 2026-12-21 · AI First: восстановление после двух отклонённых концепций и точная диагностика (#566)
+- 38a5c22 · 2026-12-21 · AI SVG: восстановление полностью вынесенной за холст композиции (#564)
+- 67f4620 · 2026-12-21 · Устойчивое появление секций при пропуске IntersectionObserver (#563)
+- 7a1d1ff · 2026-12-21 · docs: refresh project handoff
 - fc27532 · 2026-12-21 · Avoid duplicate OrbitControls captures and exercise live desktop and touch editing (#555)
-- be79781 · 2026-12-21 · docs: refresh project handoff
-- 90dfead · 2026-12-21 · Coordinate AI art direction across UX, UI, SVG and automatic 3D motion (#560)
-- da07bbe · 2026-12-21 · docs: refresh project handoff
-- 99497fd · 2026-12-21 · Autoplay visitor 3D scenes in AI preview and HTML export (#559)
-- e167472 · 2026-12-21 · Устранить сжатие кнопок связи в шапке на планшетах (#558)
-- 2afd706 · 2026-12-21 · AI First · Генерировать SVG-волны и дуги с переносом в 3D (#557)
-- 5106749 · 2026-12-21 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
