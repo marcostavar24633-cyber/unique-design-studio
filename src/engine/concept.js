@@ -1,3 +1,4 @@
+import { creativeControlPool, isCreativeControl } from './creative-controls.js';
 // Design Brief → Design DNA → структура главной → антишаблонная проверка (§2–§9 спецификации).
 import { ARCHETYPES, BUTTONS, DIRECTIONS, LEGACY_FAMILIES, MOTION_LABELS, NAV_LABELS, ROLES, SHAPES, TYPES, WEB_FONTS, WEB_FONT_PAIRS } from './data.js';
 import { contrast, ensureContrast, hexToHsl, hslToHex, mix, readableOn, rgba } from './color.js';
@@ -206,14 +207,10 @@ function compose(project, profile, ranked, seed, avoid) {
   const tierShapes = project.tier === 'luxury' ? arch.shapes.filter(x => x !== 'round') : arch.shapes;
   const shape = pick(stream(seed, 'shape'), tierShapes.length ? tierShapes : arch.shapes, avoid.shapes);
   const motif = pick(stream(seed, 'motif'), profile.motifs);
-  // Ручной стиль кнопок владельца главнее; авто-выбор: брутализм — плакатная, люкс — сдержанные,
-  // журнальные архитектуры — контурные и текстовые, остальные — весь спектр активных стилей.
+  // Legacy choices stay available only on explicit request; automatic selection
+  // uses creative materials matching the direction, tier and composition.
   const button = Object.hasOwn(BUTTONS, project.passthrough?.buttonStyle) ? project.passthrough.buttonStyle
-    : primary === 'brutalist' ? 'block'
-    : project.tier === 'luxury' ? pick(stream(seed, 'button'), ['outline', 'underline'])
-    : pick(stream(seed, 'button'), primary === 'editorial' || primary === 'storytelling'
-      ? ['solid', 'outline', 'underline', 'double', 'slide', 'arrow', 'ghost']
-      : ['solid', 'outline', 'pill', 'gradient', 'glow', 'press', 'arrow', 'slide', 'glass', 'neon', 'inset', 'ghost']);
+    : pick(stream(seed, 'button'), creativeControlPool({primary,tier:project.tier,direction}));
   // Вариант подачи секций — отдельная композиционная ось, а не только оформление hero.
   // 15 раскладок секций; ручной выбор владельца главнее (passthrough.sectionLayout).
   const sectionLayout = Object.hasOwn(SECTION_LAYOUTS, project.passthrough?.sectionLayout) ? project.passthrough.sectionLayout : pick(stream(seed, 'section-layout'), SECTION_LAYOUT_IDS, avoid.sectionLayouts || []);
@@ -510,7 +507,7 @@ export function buildConcept(input, options = {}) {
       ? `Архитектура ${arch.name} задана в проекте вручную: ${arch.summary}.`
       : `Выбрана архитектура ${arch.name}: ${arch.summary}. ${capitalize(profile.why)}.`,
     project.architecture.mode === 'family' ? `Выбор ограничен семейством «${project.architecture.family}», заданным в редакторе.` : '',
-    project.tier === 'luxury' ? 'Класс «люкс»: редакционная подача, контрастная антиква, сдержанная палитра, контурные кнопки и много воздуха.' : '',
+    project.tier === 'luxury' ? 'Класс «люкс»: редакционная подача, контрастная антиква, сдержанная палитра, авторские материалы кнопок и много воздуха.' : '',
     project.tier === 'premium' ? 'Класс «премиум»: авторская типографика и спокойная палитра без перегруза.' : '',
     top && top.reasons.length ? `Сигналы контента: ${top.reasons.join('; ')}.` : '',
     secondary ? `Вспомогательная архитектура — ${secondary.name}: от неё взята подача блоков (${secondary.summary}).` : '',
@@ -618,7 +615,7 @@ export function buildConcept(input, options = {}) {
       // Эффекты карточек и первого экрана; ручной выбор владельца главнее, фотоэффекты — только при наличии фото.
       effects: chooseEffects(project, { archetype: design.primary, tier: project.tier, intensity: motionPlan.intensity, motionPlan, itemsMechanic, seed }),
       // Оформление заголовков, анимации текста и кнопок; ручной выбор владельца главнее.
-      typography2: chooseTypography(project, { archetype: design.primary, typeCharacter: design.typeCharacter, intensity: motionPlan.intensity, seed }),
+      typography2: chooseTypography(project, { archetype: design.primary, typeCharacter: design.typeCharacter, intensity: motionPlan.intensity, creativeControl: isCreativeControl(design.button), seed }),
       forms: chooseForms(project, { shape: design.shape, motif: design.motif, archetype: design.primary }, seed),
       variants: { items: itemsVariant, itemsMechanic, advantages: arch.advantages, process: arch.process },
       seed,

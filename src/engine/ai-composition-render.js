@@ -1,4 +1,4 @@
-import {renderPageStyle,sectionFrame,SECTION_FRAME_CSS} from './ai-art-layout.js';
+import {renderPageStyle as pageStyleCss,sectionFrame,SECTION_FRAME_CSS} from './ai-art-layout.js';
 import { validateAiComposition } from './ai-composition.js';
 import { safeUrl } from './util.js';
 import {spatialStyleAttributes,spatialUiCss} from './ai-spatial-ui.js';
@@ -8,6 +8,8 @@ export function renderAiComposition(input, content) {
   if (!result.valid) throw new Error(result.errors.join('; '));
   const data = content || {};
   let heading = false, hasSpatial = false;
+  // Read hasSpatial after the section walk so authored surfaces retain their own contour.
+  const renderPageStyle = style => pageStyleCss(style, data.title || data.heading || '', hasSpatial);
   // One lighting direction per page; legacy pages without materials retain their own lights.
   const globalLight=result.composition.lighting?.angle??result.composition.sections.flatMap(s=>[s.style.material,...s.elements.map(e=>e.style.material)]).find(m=>m&&m.intensity>0)?.angle;
   const lit=style=>style&&globalLight!==undefined?{...style,lightAngle:globalLight}:style;

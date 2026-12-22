@@ -81,7 +81,7 @@ await matrixPage.close();
   const {primarySourceKey,primaryDesignBrief}=await import('../../src/engine/primary-ai-output.js');
   const raw={brand:'ORBIT',niche:'Architecture',title:'Architecture atelier',description:'Original interiors',cta:'Contact',ctaUrl:'https://example.test/contact'};
   const project=normalizeProject(raw),brief=primaryDesignBrief(project,{complete:true,version:2});
-  const composition={pageStyle:{maxWidth:960,gutter:20,mobileGutter:12,background:'#192423',foreground:'#ffffff'},sections:[{id:'opening',purpose:'Offer',style:{frameWidth:75,minHeight:320},elements:brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1}))}]};
+  const composition={pageStyle:{maxWidth:960,gutter:20,mobileGutter:12,background:'#192423',foreground:'#ffffff',controlStyle:'crystal'},sections:[{id:'opening',purpose:'Offer',style:{frameWidth:75,minHeight:320},elements:brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1}))}]};
   const primary=generate({...raw,aiPrimaryDraft:{version:2,projectId:project.id,sourceKey:primarySourceKey(project,2),composition}});
   if(primary.primary.status!=='ready')failures.push('AI fullscreen fixture failed validation');
   const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
@@ -97,6 +97,9 @@ await matrixPage.close();
         const view=await page.evaluate(()=>({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
         if(!rect||rect.height<height-1||Math.abs(rect.x)>1||Math.abs(rect.width-view.w)>1||view.scroll>view.w+1)failures.push(name+' fullscreen '+width+' '+JSON.stringify(rect));
         const drawer=page.locator(drawerSelector),summary=drawer.locator('summary');
+        const material=await summary.evaluate(el=>{const style=getComputedStyle(el);return {id:style.getPropertyValue('--uds-control').trim(),radius:parseFloat(style.borderTopLeftRadius),transition:style.transitionDuration}});
+        if(!material.id||material.radius<14||parseFloat(material.transition)>.001)failures.push(name+' creative menu material '+JSON.stringify(material));
+
         await summary.focus();await page.keyboard.press('Enter');
         if(await drawer.getAttribute('open')===null)failures.push(name+' menu not opened');
         const panel=drawer.locator(name==='AI'?'nav':'.nav__panel');

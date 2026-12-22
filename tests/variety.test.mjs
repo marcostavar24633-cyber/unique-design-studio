@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildConcept, generate, exportProject, BUTTONS, CARD_SHAPES, CARD_SHAPE_IDS, REVEALS, REVEAL_IDS, choosePhotoComposition, chooseVariety } from '../src/engine/index.js';
+import { creativeControlPool } from '../src/engine/creative-controls.js';
 import { BUTTON_CSS } from '../src/engine/css.js';
 import { cardShapeCss, photoCompositionCss, revealCss } from '../src/engine/variety.js';
 
@@ -11,7 +12,7 @@ test('формы карточек без арок, 25 эффектов появ�
   assert.equal(CARD_SHAPE_IDS.length, 14);
   assert.equal(CARD_SHAPES.arch, undefined, 'арочные карточки исключены из генератора');
   assert.equal(REVEAL_IDS.length, 25);
-  assert.equal(Object.keys(BUTTONS).length, 15);
+  assert.equal(Object.keys(BUTTONS).length, 32);
   assert.deepEqual(Object.keys(BUTTON_CSS).sort(), Object.keys(BUTTONS).sort(), 'у каждого стиля кнопки есть CSS');
   for (const id of CARD_SHAPE_IDS) assert.ok(cardShapeCss(id), id);
   for (const id of REVEAL_IDS) assert.ok(revealCss(id), id);
@@ -60,10 +61,10 @@ test('авто-компоновка сохраняет скруглённые к
     const lux = buildConcept({ ...base, brand: 'Люкс ' + i, tier: 'luxury' }).visualSystem;
     assert.equal(lux.variety.cardShape, 'rounded');
     assert.ok(['fade-in', 'fade-up', 'blur-in', 'clip-up'].includes(lux.variety.reveal));
-    assert.ok(['outline', 'underline'].includes(lux.button.id));
+    assert.ok(creativeControlPool({tier:'luxury'}).includes(lux.button.id));
     const brut = buildConcept({ ...base, brand: 'Брут ' + i, architecture: 'brutalist' }).visualSystem;
     assert.equal(brut.variety.cardShape, 'rounded');
-    assert.equal(brut.button.id, 'block');
+    assert.ok(creativeControlPool({primary:'brutalist'}).includes(brut.button.id));
   }
   assert.deepEqual(chooseVariety({}, { seed: 7 }), chooseVariety({}, { seed: 7 }), 'воспроизводимо');
 });

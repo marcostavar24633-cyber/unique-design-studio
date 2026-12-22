@@ -144,7 +144,7 @@ export function buttonAnimationScript(id) {
 
 /** Выбор стиля типографики, анимации текста и кнопок. Ручной выбор (passthrough.*) главнее; 'none' — без. */
 export function chooseTypography(project = {}, options = {}) {
-  const { archetype = '', typeCharacter = '', intensity = 'balanced', seed = 0 } = options && typeof options === 'object' ? options : {};
+  const { archetype = '', typeCharacter = '', intensity = 'balanced', creativeControl = false, seed = 0 } = options && typeof options === 'object' ? options : {};
   project = project && typeof project === 'object' ? project : {};
   const f = project.passthrough || {};
   const calm = project.tier === 'luxury' || intensity === 'calm';
@@ -160,7 +160,7 @@ export function chooseTypography(project = {}, options = {}) {
     styles = readable.length ? readable : ['compact', 'tall-leading'];
   }
   const texts = calm ? ['tracking-in', 'blur-in', 'underline-draw', 'none'] : ['tracking-in', 'blur-in', 'highlight-sweep', 'underline-draw', 'rise-headings', 'typewriter-kicker', 'skew-headings', 'none'];
-  const buttons = calm ? ['lift', 'border-draw', 'underline-grow', 'none'] : ['pulse', 'shine', 'ripple', 'nudge', 'border-draw', 'lift', 'press', 'glow-breath', 'jelly', 'none'];
+  const buttons = creativeControl ? ['none'] : calm ? ['lift', 'border-draw', 'underline-grow', 'none'] : ['pulse', 'shine', 'ripple', 'nudge', 'border-draw', 'lift', 'press', 'glow-breath', 'jelly', 'none'];
   const choose = (key, dict, pool, name) => (f[key] === 'none' || Object.hasOwn(dict, f[key]) ? f[key] : pick(stream(seed, name), pool));
   return Object.freeze({
     typeStyle: choose('typeStyle', TYPE_STYLES, styles, 'type-style'),
