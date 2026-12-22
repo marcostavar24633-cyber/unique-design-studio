@@ -33,3 +33,14 @@ test('only decoded inline raster sources are locally sampled at a bounded size',
  assert.equal(canvas.height,PHOTO_SAMPLE_SIZE);
  assert.equal(sampleEmbeddedPhoto({...node,getAttribute:()=> 'data:image/png;base64,x'},{createElement(){throw Error('blocked')}}),null);
 });
+
+test('responsive photo sampling follows currentSrc rather than the fallback src',()=>{
+ const node={getAttribute:()=> 'data:image/png;base64,desktop',naturalWidth:480,naturalHeight:360};
+ let called=0;
+ const doc={createElement:()=>({getContext:()=>({drawImage(){called++},getImageData(){return {data:rgba([1,1,1,255])}}})})};
+ assert.equal(sampleEmbeddedPhoto({...node,currentSrc:'https://example.test/remote.jpg'},doc),null);
+ assert.equal(sampleEmbeddedPhoto({...node,currentSrc:'data:image/svg+xml;base64,x'},doc),null);
+ assert.equal(called,0);
+ assert.equal(sampleEmbeddedPhoto({...node,getAttribute:()=> 'https://example.test/desktop.jpg',currentSrc:'data:image/png;base64,mobile'},doc).status,'uniform');
+ assert.equal(called,1);
+});

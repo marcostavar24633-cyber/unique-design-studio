@@ -142,3 +142,52 @@ test('gallery is designed by AI in v2, without a duplicated stock grid; extras a
  assert.equal(PRIMARY_GALLERY_LIMIT,8);
  assert.equal(generate({...next,gallery:next.gallery.slice(1)}).primary.status,'stale');
 });
+
+test('canonical mobile hero is used in primary preview/export without a new AI call or snapshot migration',async()=>{
+ const {generate,renderAiComposition}=await import('../src/engine/index.js');
+ const {primarySourceKey,primaryDesignBrief}=await import('../src/engine/primary-ai-output.js');
+ const {readPrimaryEditor,preparePrimaryEdit}=await import('../studio/primary-ai-editor.js');
+ const desktop='https://example.test/landscape.jpg', mobile='https://example.test/portrait.jpg';
+ const input={...raw,images:{hero:desktop,heroMobile:mobile,heroAlt:'Sculpture'}};
+ const withoutMobile=normalizeProject({...input,images:{hero:desktop,heroAlt:'Sculpture'}});
+ const project=normalizeProject(input);
+ let calls=0;
+ const r=await generatePrimaryComposition(input,{endpoint,fetch:async(_,init)=>{
+  calls++;
+  const {brief}=JSON.parse(init.body);
+  assert.deepEqual(brief.content.hero,{role:'image',alt:'Sculpture'});
+  const elements=brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':key==='hero'?'image':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1,...(key==='hero'?{style:{imageRatio:'16/9',mobileImageRatio:'3/4'}}:{})}));
+  return new Response(JSON.stringify({design:{source:'ai',composition:{sections:[{id:'intro',purpose:'Offer',elements}]}}}));
+ }});
+ assert.equal(calls,1);
+ assert.equal(r.status,'ready');
+ const picture='<picture><source media="(max-width:700px)" srcset="'+mobile+'"><img src="'+desktop+'" alt="Sculpture" loading="lazy"></picture>';
+ assert.ok(r.document.html.includes(picture));
+ assert.equal(r.snapshot.content.hero.mobileSrc,mobile);
+ const {content,...snapshot}=r.snapshot;
+ const active=generate({...input,aiPrimaryDraft:snapshot});
+ assert.equal(active.primary.status,'ready');
+ assert.ok(active.html.includes(picture));
+ assert.equal(active.exported.aiPrimaryDraft.content,undefined);
+ assert.equal(generate(JSON.parse(JSON.stringify(active.exported))).html,active.html);
+ const changed=generate({...active.exported,images:{...input.images,heroMobile:'https://example.test/new-mobile.jpg'}});
+ assert.equal(changed.primary.status,'ready');
+ assert.match(changed.html,/srcset="https:\/\/example\.test\/new-mobile\.jpg"/);
+ for(const version of [1,2]){
+  assert.equal(primarySourceKey(project,version),primarySourceKey(withoutMobile,version));
+  const legacy={...snapshot,version,sourceKey:primarySourceKey(withoutMobile,version)};
+  assert.ok(generate({...input,aiPrimaryDraft:legacy}).html.includes(picture));
+ }
+ const edit=readPrimaryEditor(active.exported);
+ assert.equal(edit.content.hero.mobileSrc,mobile);
+ const edited=preparePrimaryEdit(active.exported,active.exported.aiPrimaryDraft,{...edit,content:{...edit.content,hero:{...edit.content.hero,alt:'Portrait of sculpture'}}});
+ assert.match(generate(edited).html,/alt="Portrait of sculpture"/);
+ assert.equal(edited.images.heroMobile,mobile);
+ const brief=primaryDesignBrief(project,{version:2});
+ for(const unsafe of ['javascript:alert(1)','https://example.test/valid.webp 1x, https://evil.test/image.webp 2x','https://example.test/bad.webp,']){
+  const value={...brief.content,hero:{...brief.content.hero,mobileSrc:unsafe}};
+  const rendered=renderAiComposition(snapshot.composition,value);
+  assert.doesNotMatch(rendered.html,/<picture>/);
+  assert.match(rendered.html,/src="https:\/\/example\.test\/landscape\.jpg"/);
+ }
+});

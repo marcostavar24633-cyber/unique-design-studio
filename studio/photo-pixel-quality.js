@@ -31,7 +31,7 @@ export function summarizePhotoPixels(pixels) {
 
 export function sampleEmbeddedPhoto(node,doc) {
   // Never draw external URLs or SVGs, including when a browser happens to cache them.
-  if (!raster.test(node?.getAttribute('src')||'') || !node.naturalWidth || !node.naturalHeight) return null;
+  if (!raster.test(node?.currentSrc||node?.getAttribute('src')||'') || !node.naturalWidth || !node.naturalHeight) return null;
   try {
     const canvas=doc.createElement('canvas');
     canvas.width=canvas.height=PHOTO_SAMPLE_SIZE;

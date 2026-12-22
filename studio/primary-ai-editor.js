@@ -41,7 +41,7 @@ export function preparePrimaryEdit(raw,expectedSnapshot,draft){
       if(!value||!safeUrl(value.href))throw Error('Некорректный адрес кнопки.');
       next.cta=requireText(value.label);next.ctaUrl=value.href;
     }else if(key==='hero'){
-      if(value?.src!==old.src)throw Error('Изображения меняются в основном редакторе.');
+      if(value?.src!==old.src||value?.mobileSrc!==old.mobileSrc)throw Error('Изображения меняются в основном редакторе.');
       next.images={...raw.images,heroAlt:requireText(value.alt,true)};
     }else if(/^gallery\.\d+\.(image|caption)$/.test(key)){
       const [,index,field]=key.split('.');

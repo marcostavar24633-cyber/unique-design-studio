@@ -5,12 +5,17 @@ import {renderAiComposition} from './ai-composition-render.js';
 import {renderEnrichment} from './ai-enrichment-render.js';
 import {esc,hash,safeUrl} from './util.js';
 
-// Keep the v1 source key byte-for-byte compatible with exported projects.
+// Keep v1/v2 source keys byte-for-byte compatible with exported projects.
+// The separately authored mobile crop is a live canonical asset, not a layout identity.
 export const PRIMARY_GALLERY_LIMIT=8;
-export function primaryDesignBrief(project,{complete=false,version=1}={}){
+export function primaryDesignBrief(project,{complete=false,version=1,responsive=true}={}){
 
   const content = Object.fromEntries(Object.entries({title:project.title,description:project.description,about:project.aboutText}).filter(([,v])=>typeof v==='string' && v.trim()));
-  if (project.images?.hero) content.hero = {src:project.images.hero,alt:project.images.heroAlt || ''};
+  if (project.images?.hero) {
+    content.hero = {src:project.images.hero,alt:project.images.heroAlt || ''};
+    // Mobile art direction is a canonical asset, not another design content key.
+    if(responsive&&project.images.heroMobile)content.hero.mobileSrc=project.images.heroMobile;
+  }
   if (project.ctaUrl && project.cta) content.cta = {href:project.ctaUrl,label:project.cta};
   for (const group of ['services','advantages','process','faqs']) {
     const items = project[group];
@@ -37,7 +42,7 @@ export function primaryDesignBrief(project,{complete=false,version=1}={}){
   return brief;
 }
 export function primarySourceKey(project,version=1){
-  const serialized=JSON.stringify([primaryDesignBrief(project,{complete:true,version}),project.contacts,project.gallery,project.formAction,project.commerce,project.passthrough?.sitePages]);
+  const serialized=JSON.stringify([primaryDesignBrief(project,{complete:true,version,responsive:false}),project.contacts,project.gallery,project.formAction,project.commerce,project.passthrough?.sitePages]);
   return serialized.length+':'+hash(serialized).toString(16);
 }
 
