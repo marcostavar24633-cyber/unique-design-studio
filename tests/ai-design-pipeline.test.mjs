@@ -224,3 +224,39 @@ test('typed role recovery preserves explicit canonical content keys, geometry an
  const incompatible=await generateAiComposition(b,{request:async()=>plain});
  assert.equal(incompatible.failureKind,'content-mismatch');assert.deepEqual(incompatible.failureDetails,['element-role']);
 });
+
+test('UX schema recovery preserves accepted direction and uses one retry, not a new creative call',async()=>{
+ const calls=[];
+ const r=await generateAiDesign(brief,{request:async(prompt,{stage})=>{
+  calls.push(stage);
+  if(stage==='creative')return direction;
+  if(stage==='ux'&&calls.length===2)return {sections:[{...ux.sections[0],contentKeys:['invented']}]};
+  if(stage==='ux'){assert.match(prompt,/ux-required-content/);assert.match(prompt,/Original/);return ux;}
+  return ui;
+ }});
+ assert.equal(r.source,'ai');assert.equal(r.direction.concept,direction.concept);
+ assert.deepEqual(calls,['creative','ux','ux','ui']);
+ assert.deepEqual(r.architecture,ux);assert.ok(r.warnings.includes('UX contract corrected'));
+});
+test('UX notation repair saves a call without replacing section order or content',async()=>{
+ const broken={sections:[{...ux.sections[0],contentKeys:[' title ']}],navigation:['intro','intro','invented']};
+ const before=structuredClone(broken),calls=[];
+ const r=await generateAiDesign(brief,{request:async(_,{stage})=>{calls.push(stage);return stage==='creative'?direction:stage==='ux'?broken:ui;}});
+ assert.equal(r.source,'ai');assert.deepEqual(calls,['creative','ux','ui']);
+ assert.deepEqual(r.architecture,{...ux,navigation:['intro']});assert.ok(r.warnings.includes('UX notation repaired'));assert.deepEqual(broken,before);
+});
+test('UX refuses repeated missing content and does not retry transport errors or cancellation',async()=>{
+ for(const mode of ['schema','transport','cancel']){
+  const calls=[],controller=new AbortController();
+  const r=await generateAiDesign(brief,{signal:controller.signal,request:async(_,{stage})=>{
+   calls.push(stage);if(stage==='creative')return direction;
+   if(mode==='transport')throw Error('provider failed');
+   if(mode==='cancel')controller.abort();
+   return {sections:[{...ux.sections[0],contentKeys:['invented']}]};
+  }});
+  assert.equal(r.source,'unavailable');assert.equal(r.stage,'ux');assert.equal(r.composition,null);
+  assert.deepEqual(calls,mode==='schema'?['creative','ux','ux']:['creative','ux']);
+  assert.equal(r.failureKind,mode==='schema'?'stage-response':mode==='cancel'?'cancelled':'response-unavailable');
+  if(mode==='schema')assert.deepEqual(r.failureDetails,['ux-required-content']);
+ }
+});
