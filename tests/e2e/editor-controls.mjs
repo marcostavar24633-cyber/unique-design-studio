@@ -660,6 +660,10 @@ try {
     const canvas = document.createElement('canvas');
     canvas.width = 80;
     canvas.height = 10;
+    const transparent = canvas.toDataURL();
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#d4a36a'; ctx.fillRect(0,0,40,10);
+    ctx.fillStyle = '#455d72'; ctx.fillRect(40,0,40,10);
     const elements = [{role:'image',contentKey:'photo',row:1,column:1,span:12,mobileOrder:1,style:{imageRatio:'1/1'}}];
     const draft = {composition:{sections:[{id:'image',purpose:'Фото',elements}]},
       content:{photo:{src:canvas.toDataURL(),alt:''}}};
@@ -670,7 +674,13 @@ try {
         review.candidate.composition.sections[0].elements[0].style.imageFit !== 'contain') {
       throw new Error('Photo correction was not measured before and after');
     }
-    return inspectLayout(draft);
+    const issues = await inspectLayout(draft);
+    const blank = await inspectLayout({...draft,content:{photo:{src:transparent,alt:''}}});
+    const pixelIssues = blank.filter(i=>i.code==='photo-pixels');
+    if (issues.some(i=>i.code==='photo-pixels') || pixelIssues.length!==1 ||
+        pixelIssues[0].pixelEvidence.status!=='transparent' || pixelIssues[0].fix ||
+        pixelIssues[0].width!==320) throw new Error('Photo pixel evidence missing or misclassified');
+    return issues;
   });
   check(photoReview.filter(i=>i.code==='photo').length===14,'Missing crop or resolution warning');
   check(photoReview.filter(i=>i.code==='alt').length===1,'Missing image description warning');
