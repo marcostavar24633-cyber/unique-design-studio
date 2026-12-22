@@ -2,6 +2,7 @@ import {reviewAiComposition} from './ai-composition-review.js';
 import {generateCreativeDirection} from './ai-creative-direction.js';
 import {generateUxArchitecture} from './ai-ux-architecture.js';
 import {generateAiComposition,planSectionRepair,validateAiComposition} from './ai-composition.js';
+import {applyCreativePalette} from './ai-color-director.js';
 import {completeDepth} from './ai-spatial-depth.js';
 import {assessSpatialIntent} from './ai-spatial-intent.js';
 export async function generateAiDesign(brief,{request,signal}={}){
@@ -63,6 +64,14 @@ export async function generateAiDesign(brief,{request,signal}={}){
   if(actual.length!==planned.length||planned.some((s,i)=>s.id!==actual[i].id||s.contentKeys.some(k=>!actual[i].elements.some(e=>e.contentKey===k)))){
    if(!attempt)repair=planSectionRepair(draft,context);
    feedback='Preserve planned section IDs, order and content coverage.';failureKind='architecture-mismatch';continue;
+  }
+  const colored=applyCreativePalette(result.composition,creative.direction);
+  if(colored!==result.composition&&JSON.stringify(colored)!==JSON.stringify(result.composition)){
+   const checked=validateAiComposition(colored);
+   if(checked.valid){
+    result.composition=checked.composition;
+    result.warnings=[...(result.warnings??[]),'creative palette applied'];
+   }
   }
   const review = reviewAiComposition(result.composition, brief);
   const blocking = review.issues.filter(issue => ['critical','high'].includes(issue.severity));
