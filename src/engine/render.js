@@ -544,13 +544,13 @@ const SECTION = {
 // ---------- Скрипт страницы: только нужные фрагменты ----------
 // Serialized into standalone HTML. Keep the runtime independent of module scope.
 // Track targets without a positive intersection: clip/transform can hide their
-// real viewport entry. Recover from geometry once per frame on scroll/resize;
+// real viewport entry. Recover on scroll/resize and after quiet layout shifts;
 // preserve reversible motion, and remove listeners when reduced motion changes.
 function bindScrollReveal(highlight) {
   if(typeof IntersectionObserver!=='function'||typeof matchMedia!=='function')return;
   const pref=matchMedia('(prefers-reduced-motion: reduce)'),secs=document.querySelectorAll('[data-motion-section]');
   const editor='[data-uds-edit-key],[class*="uds-added-element"]',wait=new Set();
-  let io,active,cur,raf=null;
+  let io,active,cur,tick,raf=null;
   function vis(el){
     const r=el.getBoundingClientRect();
     return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight&&r.right>0&&r.left<window.innerWidth;
@@ -562,13 +562,13 @@ function bindScrollReveal(highlight) {
     catch{stop();}
   }
   function queue(){
-    if(io&&wait.size&&raf===null)raf=window.requestAnimationFrame(recover);
+    if(io&&wait.size&&!document.hidden&&raf===null)raf=window.requestAnimationFrame(recover);
   }
   function stop(){
     document.documentElement.classList.remove('js-reveal');
     io?.disconnect();active?.disconnect();cur?.classList.remove('is-motion-active');
     if(raf!==null)window.cancelAnimationFrame(raf);
-    raf=null;wait.clear();io=active=cur=null;
+    window.clearInterval(tick);raf=null;wait.clear();io=active=cur=null;
     window.removeEventListener('scroll',queue);window.removeEventListener('resize',queue);
   }
   function sync(){
@@ -596,6 +596,7 @@ function bindScrollReveal(highlight) {
         delays.set(el.parentElement,Math.min(ms+85,340));wait.add(el);io.observe(el);
       }
       window.addEventListener('scroll',queue,{passive:true});window.addEventListener('resize',queue,{passive:true});
+      tick=window.setInterval(queue,200);
       if(highlight){
         active=new IntersectionObserver((es,ob)=>{
           if(active!==ob)return;
