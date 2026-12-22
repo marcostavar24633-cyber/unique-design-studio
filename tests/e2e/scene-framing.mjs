@@ -1,6 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {gunzipSync} from 'node:zlib';
+import {readFile} from 'node:fs/promises';
 import {sceneImportMap,scenePlayerMarkup} from '../../src/engine/scene-player.js';
 import {payload} from '../../studio/three-runtime.js';
 
@@ -52,5 +53,27 @@ try{
   assert.ok(bounds.left>2 && bounds.top>2 && bounds.right<bounds.width-3 && bounds.bottom<bounds.height-3,'whole object must fit at '+width+' '+JSON.stringify(bounds));
  }
  await page.close();
- console.log('Full deformed WebGL scene at 320, 390 and 1000 px.');
+ // The local orbit critic captures real WebGL pixels with the bundled runtime,
+ // not just a synthetic fixture or a visible canvas. No external network calls.
+ const qa=await browser.newPage();
+ await qa.route('https://orbit-audit.invalid/**',async route=>{
+  const pathname=new URL(route.request().url()).pathname;
+  if(pathname==='/')return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Orbit QA</title>'});
+  if(!/^\/(studio|src\/engine)\/[a-z0-9-]+\.js$/.test(pathname))return route.abort();
+  try{return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../..'+pathname,import.meta.url))});}catch{return route.abort();}
+ });
+ await qa.goto('https://orbit-audit.invalid/');
+ const orbit=await qa.evaluate(async()=>{
+  const {auditSceneOrbit}=await import('/studio/scene-orbit-review.js');
+  const obj=(geometry,position,scale,color)=>({geometry,position,scale,color,rotation:[.3,.2,0],roughness:.5,metalness:.1});
+  return auditSceneOrbit({background:'#121212',camera:[0,1,6],objects:[obj('box',[.6,0,0],2,'#ffd040'),obj('cone',[-1,.3,.2],1,'#44aaff')]});
+ });
+ assert.ok(orbit,'local WebGL orbit audit must return actual sampled pixels');
+ assert.equal(orbit.method,'sampled-webgl-angles');
+ assert.equal(orbit.motionQualityVerified,false);
+ assert.equal(orbit.metrics.length,4);
+ assert.ok(orbit.metrics.every(m=>m.coverage>.005),'subject should be visible in each sample');
+ assert.ok(orbit.metrics.some(m=>m.change>.05),'asymmetric scene should visibly change');
+ await qa.close();
+ console.log('Full deformed WebGL scene at 320, 390 and 1000 px; local four-angle orbit audit.');
 }finally{await browser.close();}
