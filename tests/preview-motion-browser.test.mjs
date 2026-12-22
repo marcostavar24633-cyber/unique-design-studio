@@ -85,3 +85,39 @@ test('standard generated site has visible 3D geometry in four modes and mobile e
   }
  } finally {await browser.close();}
 });
+
+test('local full-page evidence is bounded and explicitly reports incomplete coverage', {skip:process.env.UDS_BROWSER_MOTION_TEST!=='1'},async()=>{
+ const {captureAiPreview}=await import('../scripts/capture-ai-preview.mjs');
+ const fs=await import('node:fs/promises');
+ const {createHash}=await import('node:crypto');
+ const rendered={html:'<main><section class="ai-section" id="ai-intro">Studio</section><section class="ai-section" id="ai-proof">Proof</section><section class="ai-section" id="ai-contact">Contact</section></main>',css:'body{margin:0}section{min-height:600px;padding:24px;box-sizing:border-box}#ai-proof{background:#ccbba8}#ai-contact{background:#514238;color:white}'};
+ const result=await captureAiPreview(rendered,{fullPage:true});
+ const report={fixture:'synthetic layout, no live AI output',limitations:result.limitations,coverage:result.coverage};
+ const path='artifacts/spatial-depth/local-full-page';
+ await fs.mkdir(path,{recursive:true});
+ for(const name of ['desktop','mobile']){
+  const info=result.coverage[name];
+  assert.equal(info.scope,'full-page');
+  assert.equal(info.imageSize.height,1800);
+  assert.equal(info.imageSize.width,name==='desktop'?1440:390);
+  assert.deepEqual(info.imageSize,info.documentSize);
+  assert.equal(info.reason,null);
+  info.sha256=createHash('sha256').update(result[name]).digest('hex');
+  await fs.writeFile(path+'/'+name+'.png',result[name]);
+ }
+ await fs.writeFile(path+'/coverage.json',JSON.stringify(report,null,2)+'\n');
+ const limited=await captureAiPreview({...rendered,css:rendered.css+'main{min-height:15000px}'},{fullPage:true});
+ assert.equal(limited.coverage.desktop.scope,'viewport');
+ assert.equal(limited.coverage.desktop.reason,'capture-limit');
+ assert.equal(limited.coverage.desktop.imageSize.height,900);
+ assert.equal(limited.coverage.mobile.imageSize.height,844);
+ const pixelLimited=await captureAiPreview({...rendered,css:rendered.css+'main{min-height:9000px}'},{fullPage:true});
+ assert.equal(pixelLimited.coverage.desktop.reason,'capture-limit');
+ assert.equal(pixelLimited.coverage.mobile.scope,'full-page');
+ assert.equal(pixelLimited.coverage.mobile.imageSize.height,9000);
+ const overflow=await captureAiPreview({...rendered,css:rendered.css+'main{min-width:1600px}'},{fullPage:true});
+ for(const name of ['desktop','mobile']){
+  assert.equal(overflow.coverage[name].scope,'viewport');
+  assert.equal(overflow.coverage[name].reason,'horizontal-overflow');
+ }
+});
