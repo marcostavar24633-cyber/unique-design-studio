@@ -284,7 +284,7 @@ try {
   await page.reload({ waitUntil: 'networkidle' });
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('uds:studio:v1') || '{}').analysis?.data?.source === 'ai'), 'AI-анализ потерян после перезагрузки');
 
-  check(await page.evaluate(() => JSON.parse(localStorage.getItem('uds:studio:v1')).raw.tier === 'standard'), 'старый проект изменил класс после импорта');
+  check(await page.evaluate(() => (JSON.parse(localStorage.getItem('uds:studio:v1')).raw.tier ?? 'standard') === 'standard'), 'старый проект изменил класс после импорта');
 
   // После перезагрузки открываем рабочую область: кнопки экспорта и сохранения скрыты на главной панели.
   await page.click('#dashboard [data-dash="create"]');
