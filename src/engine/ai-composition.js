@@ -1,10 +1,12 @@
+import {validatePageStyle,PAGE_ART_INSTRUCTION} from './ai-art-layout.js';
 // Provider-independent composition contract. No executable AI HTML or CSS.
 import {validateSpatialStyle} from './ai-spatial-ui.js';
 import {MAX_SPATIAL_CONTOURS} from './ai-spatial-contour.js';
 import {validateSpatialIntent,summarizeSpatialUi,SPATIAL_DECORATION_WARNING} from './ai-spatial-intent.js';
 const ROLES = new Set(['heading','text','image','action','list','metric']);
 const integer = (n,min,max) => Number.isInteger(n) && n >= min && n <= max;
-const SECTION_NUMBERS=[['mobileColumns',1,4],['columns',4,24],['gap',8,64],['padding',16,128],['radius',0,48]];
+const SECTION_NUMBERS=[['mobileColumns',1,4],['columns',4,24],['gap',8,64],['padding',16,128],['radius',0,48],['frameWidth',65,100],['minHeight',0,680]];
+const FRAME_CHOICES={frameAlign:['start','center','end'],contentAlign:['start','center','end','stretch']};
 const ELEMENT_NUMBERS=[['mobileLetterSpacing',-2,6],['mobileLineHeight',100,200],['mobileFontWeight',100,900],['mobileSpan',1,4],['mobileOffsetX',-6,6],['mobileOffsetY',-6,6],['offsetX',-12,12],['offsetY',-12,12],['rowSpan',1,4],['fontSize',12,112],['mobileFontSize',12,64],['fontWeight',100,900],['lineHeight',100,200],['letterSpacing',-4,12],['imageRadius',0,48],['focalX',0,100],['focalY',0,100]];
 const ELEMENT_CHOICES={imageFit:['cover','contain'],align:['start','center','end']};
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
@@ -36,6 +38,7 @@ function sectionStyle(style) {
   for (const [key,min,max] of SECTION_NUMBERS) {
     if (style[key] !== undefined) { if (!integer(style[key],min,max)) return null; out[key]=style[key]; }
   }
+  for(const [key,allowed] of Object.entries(FRAME_CHOICES))if(style[key]!==undefined){if(!allowed.includes(style[key]))return null;out[key]=style[key];}
   if(style.transition!==undefined){
     const t=style.transition;
     if(!object(t)||!['atmosphere','diagonal','mesh','horizon','immersion'].includes(t.kind)||!integer(t.height,16,400)||!integer(t.mobileHeight,16,200)||!integer(t.angle,0,359)||!integer(t.depth,0,100)||!integer(t.light,0,100))return null;
@@ -103,6 +106,8 @@ function elementStyle(style,role) {
 export function validateAiComposition(input) {
   const errors = [];
   const lighting=input?.lighting;
+  const pageStyle=input?.pageStyle===undefined?undefined:validatePageStyle(input.pageStyle);
+  if(input?.pageStyle!==undefined&&!pageStyle)errors.push('Invalid page style');
   if(lighting!==undefined&&(!object(lighting)||!integer(lighting.angle,0,359)))errors.push('Invalid global lighting');
   if (!input || !Array.isArray(input.sections) || input.sections.length < 1 || input.sections.length > 20) return { valid:false, errors:['sections: expected 1–20 sections'], composition:null };
   const ids = new Set();
@@ -147,7 +152,7 @@ export function validateAiComposition(input) {
     sections.push({id:s.id,purpose:s.purpose.trim(),style,elements});
   }
   if(contourCount>MAX_SPATIAL_CONTOURS)errors.push('spatial contours: at most '+MAX_SPATIAL_CONTOURS+' per page');
-  return {valid:errors.length===0,errors,composition:errors.length?null:{version:1,sections,...(lighting!==undefined?{lighting:{angle:lighting.angle}}:{})}};
+  return {valid:errors.length===0,errors,composition:errors.length?null:{version:1,sections,...(lighting!==undefined?{lighting:{angle:lighting.angle}}:{}),...(pageStyle!==undefined?{pageStyle}:{})}};
 }
 
 // Only the opt-in model generation boundary may discard invalid decoration.
@@ -180,7 +185,7 @@ function recoverSpatialDecoration(input) {
 }
 
 export const LAYOUT_RECOVERY_WARNING='numeric layout repaired';
-const LAYOUT_ISSUES=[['section-limit','sections: expected 1–20 sections'],['section-metadata','invalid metadata'],['section-style','invalid style'],['element-placement','invalid placement'],['element-object','element-object'],['element-role','element-role'],['element-content-key','element-content-key'],['element-geometry','element-geometry'],['element-style','invalid typography'],['grid-conflict','overlapping grid or duplicate mobile order'],['mobile-span','invalid mobile span'],['contour-limit','spatial contours: at most ']];
+const LAYOUT_ISSUES=[['page-style','Invalid page style'],['section-limit','sections: expected 1–20 sections'],['section-metadata','invalid metadata'],['section-style','invalid style'],['element-placement','invalid placement'],['element-object','element-object'],['element-role','element-role'],['element-content-key','element-content-key'],['element-geometry','element-geometry'],['element-style','invalid typography'],['grid-conflict','overlapping grid or duplicate mobile order'],['mobile-span','invalid mobile span'],['contour-limit','spatial contours: at most ']];
 export function sanitizeLayoutIssues(input){
   return Array.isArray(input)?LAYOUT_ISSUES.map(([code])=>code).filter(code=>input.includes(code)):[];
 }
@@ -215,6 +220,7 @@ function repairOptionalStyle(style,role){
     out[key]=clamp(n,min,max);
   }
   if(role==='section'){
+    for(const [key,allowed] of Object.entries(FRAME_CHOICES))if(allowed.includes(style[key]))out[key]=style[key];
     const bg=repairedColor(style.background),fg=repairedColor(style.foreground);
     if(bg)out.background=bg;if(fg)out.foreground=fg;
     if((bg||fg)&&contrast(bg||'#ffffff',fg||'#111111')<4.5){
@@ -416,6 +422,8 @@ export function planSectionRepair(candidate,brief){
   }
   if(!saved.size||!targets.length)return null;
   const lighting=candidate.lighting;
+  const pageStyle=candidate.pageStyle===undefined?undefined:validatePageStyle(candidate.pageStyle);
+  if(candidate.pageStyle!==undefined&&!pageStyle)return null;
   if(lighting!==undefined&&(!object(lighting)||!integer(lighting.angle,0,359)))return null;
   const keys=new Set(targets.flatMap(s=>s.contentKeys));
   const prompt=[
@@ -437,13 +445,14 @@ export function planSectionRepair(candidate,brief){
       targets.some((s,i)=>patch.sections[i]?.id!==s.id))return null;
     const replacements=new Map(patch.sections.map(s=>[s.id,s]));
     return {sections:planned.map(s=>saved.get(s.id)??replacements.get(s.id)),
-      ...(lighting!==undefined?{lighting:{angle:lighting.angle}}:{})};
+      ...(lighting!==undefined?{lighting:{angle:lighting.angle}}:{}),...(pageStyle?{pageStyle}:{})};
   }};
 }
 
 export function buildAiCompositionPrompt(brief) {
   return [
-    'Design an original website composition from the supplied brief, not a named template.',
+    'Design an original website composition from the supplied brief, not a named template. Build an identity specific to this business; avoid a default centered hero, repeated rounded cards, equal-height section slabs and generic accent gradients unless justified by real content.',
+    PAGE_ART_INSTRUCTION,
     'Optional top-level lighting: {angle:0–359}, a single integer direction for all material and spatial lighting, derived from the creative concept.',
     'Return JSON only: {sections:[{id,purpose,elements:[{role,contentKey,column,span,row,mobileOrder}]}]}.',
     'Use 1–20 sections and 1–16 elements per section. Roles: heading,text,image,action,list,metric.',
@@ -451,6 +460,7 @@ export function buildAiCompositionPrompt(brief) {
     'Mobile is an independent composition: section style.mobileColumns is an integer 1–4 (default 1). Element style.mobileSpan is an integer 1–mobileColumns (default full width). Place related small items side by side, keep long text and primary headings full width, and choose mobileOrder independently. At 320px prefer at most two columns for readable content; never shrink text to fit. Use different mobile compositions across sections, not a desktop copy.',
     'Example: a heading at column 1 span 8 row 1 mobileOrder 1; a separate image at column 9 span 4 row 1 mobileOrder 2; action at column 1 span 4 row 2 mobileOrder 3. Use JSON numbers, not CSS units, decimals for lineHeight, or numeric strings. Use 150 for lineHeight 1.5.',
     'Each section may define style: background and foreground as six-digit hex colors, gap 8–64, padding 16–128, radius 0–48 (pixels). Choose foreground and background colors with contrast ratio at least 4.5:1; default background is white and foreground is #111111.',
+    'Optional spatial section framing: style.frameWidth 65–100 percent, frameAlign start|center|end, minHeight 0–680 px on desktop only, contentAlign start|center|end|stretch. Compose deliberate asymmetric rhythms: vary section widths and anchor positions according to purpose, use full-width for dense content, and narrower sections only for focused concise content. Allow purposeful empty columns; do not make all sections the same width, spacing and geometry. Phone/tablet restore full section width, independent mobileOrder and grid. No overlapping content or arbitrary CSS.',
     'Optional section style transition: {kind: atmosphere|diagonal|mesh|horizon|immersion,height:16–400,mobileHeight:16–200,angle:0–359,depth:0–100,light:0–100}. Optional transition.geometry: {kind:bend|layers|relief|morph|landscape,amplitude:0–100,mobileAmplitude:0–50,frequency:1–6}, integer parameters. Generate independent numeric geometry and lighting appropriate to the adjacent sections; preserve readable content and avoid hard color boundaries.',
     'Optional section style edge: array of 3–9 integer heights 0–24 pixels, evenly spaced across the section width. Generates a decorative lower edge outside the content area. Invent a contour appropriate to the project, or omit it.',
     'Optional section style atmosphere: {color: six-digit HEX,x:0–100,y:0–100,size:10–80,opacity:0–8}, integers. Creates a subtle decorative radial light layer behind content; use sparingly and preserve contrast.',
@@ -488,6 +498,10 @@ export async function generateAiComposition(brief, { request, fallback, inspectC
       if(repaired){candidate=repaired;warnings.push(ELEMENT_CONTRACT_WARNING);result=validateAiComposition(candidate);}
       const typed=recoverTypedRoles(candidate,brief);
       if(typed){candidate=typed;warnings.push(TYPED_ROLE_WARNING);result=validateAiComposition(candidate);}
+    }
+    if(!result.valid&&recoverLayout&&candidate?.pageStyle!==undefined&&!validatePageStyle(candidate.pageStyle)){
+      const {pageStyle,...rest}=candidate;candidate=rest;
+      warnings.push('invalid page style omitted');result=validateAiComposition(candidate);
     }
     if(!result.valid&&recoverSpatial){
       const spatial=recoverSpatialDecoration(candidate);
