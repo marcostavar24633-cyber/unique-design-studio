@@ -5,6 +5,7 @@ import { ARCHETYPE_IDS, auditSite, exportProject, generate } from '../src/engine
 import { CORE_CSS } from '../src/engine/core-css.js';
 import { buildCoreModule } from '../scripts/sync-core.mjs';
 import { examples, full, root } from './helpers.mjs';
+import { measureExport, budgetFindings } from './performance-budget.mjs';
 
 test('immersive hero adds a stronger, readable mobile text zone', () => {
   const css = readFileSync(new URL('../src/engine/css.js', import.meta.url), 'utf8');
@@ -19,7 +20,7 @@ test('примеры проходят проверку перед выдачей
   for (const ex of examples) {
     const r = generate(ex);
     assert.deepEqual(r.audit.errors, [], ex.id);
-    assert.ok(r.html.length < 60_000, `${ex.id}: страница должна оставаться лёгкой`);
+    assert.deepEqual(budgetFindings(measureExport(r.html)), [], `${ex.id}: compressed fixture resource budget`);
   }
 });
 
