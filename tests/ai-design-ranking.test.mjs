@@ -10,7 +10,7 @@ test('ranks bounded AI candidates and detects duplicate layouts',async()=>{
 });
 test('failed candidates never become recommendations',async()=>{
  const result=await rankAiDesigns(brief,{request:async()=>({})});
- assert.equal(result.recommended,null);assert.equal(result.failures.length,2);
+ assert.equal(result.recommended,null);assert.equal(result.failures.length,3);
 });
 
 test('distinct layouts do not trigger extra generation',async()=>{

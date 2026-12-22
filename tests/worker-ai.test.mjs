@@ -838,6 +838,24 @@ const directionReply = JSON.stringify({concept:'Original',audience:'Readers',vis
 const uxReply = JSON.stringify({sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]});
 const uiReply = JSON.stringify({sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]});
 
+test('comparison provider failure after two calls with a 16-call budget reports creative, not ranking', async()=>{
+ const env=aiReturning('not JSON','not JSON');
+ const response=await worker.fetch(request({...designRequest,compare:true,variantCount:2,maxCalls:16}),env);
+ const body=await response.json();
+ assert.equal(response.status,502);assert.equal(body.stage,'creative');assert.equal(body.failureKind,'response-unavailable');
+ assert.equal(body.budget.used,2);assert.equal(body.budget.remaining,14);assert.equal(body.budget.blocked,false);
+ assert.deepEqual(body.usage.map(item=>item.stage),['creative','creative']);
+ assert.equal(body.errors,undefined);assert.equal(body.design,undefined);
+});
+test('comparison recovers two rejected creative contracts without raising the 16-call budget', async()=>{
+ const env=aiReturning('{}','{}',directionReply,uxReply,uiReply);
+ const response=await worker.fetch(request({...designRequest,compare:true,variantCount:2,maxCalls:16}),env);
+ const body=await response.json();
+ assert.equal(response.status,200);assert.equal(body.design.source,'ai');assert.equal(body.design.variant,3);
+ assert.equal(body.budget.used,5);assert.equal(body.budget.limit,16);assert.equal(body.budget.blocked,false);
+ assert.deepEqual(body.usage.map(item=>item.stage),['creative','creative','creative','ux','ui']);
+});
+
 test('Worker preserves a validated UI layout with malformed optional decoration and reports the omission',async()=>{
  const broken=JSON.parse(uiReply);
  broken.sections[0].elements[0].style={spatial:{type:'extrusion',depth:99}};
@@ -1097,4 +1115,54 @@ test('invalid editor comparison size does not expand the provider budget', async
   const response = await worker.fetch(request({...designRequest, compare:true, variantCount:'2'}), env);
   assert.equal(response.status,400);
   assert.equal(env.calls.length,0);
+});
+
+test('maximum profile adds stage requirements, limits dispatches and preserves legacy API',async()=>{
+ const env=aiReturning(directionReply,uxReply,uiReply);
+ const over=await worker.fetch(request({...designRequest,qualityProfile:'maximum',maxCalls:25}),env);
+ assert.equal(over.status,400);assert.equal((await over.json()).maxAllowed,24);
+ const invalid=await worker.fetch(request({...designRequest,qualityProfile:'invented'}),env);
+ assert.equal(invalid.status,400);assert.equal(env.calls.length,0);
+ const res=await worker.fetch(request({...designRequest,qualityProfile:'maximum'}),env);
+ const body=await res.json();
+ assert.equal(res.status,200);assert.equal(body.budget.limit,24);assert.equal(body.budget.used,3);
+ assert.equal(env.calls.length,3);
+ assert.ok(env.calls.every(call=>JSON.stringify(call).includes('MAXIMUM QUALITY')));
+ const legacyEnv=aiReturning(directionReply,uxReply,uiReply);
+ const legacy=await worker.fetch(request({...designRequest,maxCalls:25}),legacyEnv);
+ assert.equal(legacy.status,200);assert.equal((await legacy.json()).budget.limit,25);
+ assert.ok(legacyEnv.calls.every(call=>!JSON.stringify(call).includes('MAXIMUM QUALITY')));
+});
+
+test('UX recovery uses existing maximum cap and reserves the final UI call',async()=>{
+ for(const maxCalls of [3,4,24]){
+  const env=aiReturning(directionReply,'{"sections":[]}',uxReply,uiReply);
+  const response=await worker.fetch(request({...designRequest,maxCalls,qualityProfile:'maximum'}),env);
+  const body=await response.json();
+  assert.equal(response.status,maxCalls===3?429:200);
+  assert.equal(body.budget.used,maxCalls===3?2:4);
+  assert.equal(env.calls.length,body.budget.used);
+  assert.deepEqual(body.usage.map(x=>x.stage),maxCalls===3?['creative','ux']:['creative','ux','ux','ui']);
+  if(maxCalls!==3)assert.ok(body.design.warnings.includes('UX contract corrected'));
+ }
+});
+test('UX invalid JSON is retried once, and client exposes safe exact contract codes',async()=>{
+ const env=aiReturning(directionReply,'not JSON',uxReply,uiReply);
+ const response=await worker.fetch(request({...designRequest,maxCalls:4}),env);
+ assert.equal(response.status,200);assert.equal((await response.json()).budget.used,4);
+ const {generateAiPreview}=await import('../src/engine/index.js');
+ const bad=aiReturning(directionReply,'{"sections":[]}','{"sections":[]}');
+ const preview=await generateAiPreview({brand:'Test',niche:'Sculpture',title:'Offer'},{pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing',fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),bad)});
+ assert.equal(preview.source,'unavailable');assert.equal(preview.failureStage,'ux');assert.equal(preview.failureKind,'stage-response');
+ assert.deepEqual(preview.failureDetails,['ux-sections']);assert.equal(preview.budget.used,3);
+});
+
+test('visual hints returns one bounded optional photo direction without an extra inference',async()=>{
+ const answer={niche:'car service',setting:'brick workshop',hero:'mechanic inspecting suspension',items:{},gallery:[],photography:{light:'soft amber side light',heroFraming:'low diagonal view',heroLens:50,serviceLens:999,serviceBackground:'x'.repeat(160),colorMood:'кириллица',unexpected:'ignore'}};
+ const env=aiReturning(JSON.stringify(answer));
+ const res=await worker.fetch(new Request('https://w.dev/api/visual-hints',{method:'POST',headers:{Origin:ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'10.9.9.17'},body:JSON.stringify({niche:'автосервис',artDirection:'Matte graphite, warm brass'})}),env);
+ const body=await res.json();
+ assert.equal(res.status,200);assert.equal(env.calls.length,1);assert.equal(env.calls[0].max_tokens,1300);
+ assert.match(env.calls[0].messages[0].content,/Matte graphite, warm brass/);
+ assert.deepEqual(body.hints.photography,{light:'soft amber side light',heroFraming:'low diagonal view',serviceBackground:'x'.repeat(120),heroLens:50});
 });

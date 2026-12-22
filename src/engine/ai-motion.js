@@ -16,7 +16,7 @@ export function motionKeyframes(effect,{reducedMotion=false}={}){
 }
 export async function generateMotionPlan(brief,sectionIds,{request}={}){
  try{
-  const raw=await request('Design restrained original motion. JSON only: effects array with sectionId, trigger enter or hover, duration 100–1200 ms, delay 0–500 ms, translateY -40–40 px, opacity 0–1, scale 0.95–1.05. Use optional zero-based elementIndex from targets for individual elements. One effect per target. Follow mobile reading order and avoid delaying actions. Reduced motion disables effects. Data: '+JSON.stringify({brief,sectionIds}));
+  const raw=await request('Design intentional original motion matching the art direction. When graphicsPlan.scenePlayback is automatic-orbit, the continuous 3D motion is handled by the scene player; use only complementary short entrances or hover accents for HTML elements. Echo the SVG contour rhythm and section transition without animating the entire reading surface or delaying the offer. Keep essential text and actions visible immediately; never invent play controls or animate disabled assets. JSON only: effects array with sectionId, trigger enter or hover, duration 100–1200 ms, delay 0–500 ms, translateY -40–40 px, opacity 0–1, scale 0.95–1.05. Use optional zero-based elementIndex from targets for individual elements. One effect per target. Follow mobile reading order and avoid delaying actions. Reduced motion disables effects. Data: '+JSON.stringify({brief,sectionIds}));
   const checked=validateMotionPlan(typeof raw==='string'?JSON.parse(raw):raw,sectionIds);
   if(checked.valid){
    const targets=Array.isArray(brief?.targets)?brief.targets:[];

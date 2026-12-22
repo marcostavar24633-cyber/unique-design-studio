@@ -1,8 +1,48 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {renderAiComposition} from '../../src/engine/ai-composition-render.js';
 import {importSceneProject} from '../../src/engine/ai-scene-project.js';
 
 export async function testDesignPipeline(page) {
+  // Verify geometry and type in the actual browser at desktop and phone widths.
+  const artPage=await page.context().newPage();
+  try{
+    const art={pageStyle:{background:'#14212c',foreground:'#ffffff',displayFont:'editorial',bodyFont:'humanist',maxWidth:1600,gutter:20,mobileGutter:12,sectionGap:32,mobileGap:8},
+      sections:[{id:'first',purpose:'Offer',style:{frameWidth:75,frameAlign:'end',minHeight:480,contentAlign:'center'},elements:[{contentKey:'title',role:'heading',column:1,span:12,row:1,mobileOrder:1}]},
+       {id:'second',purpose:'Details',elements:[{contentKey:'description',role:'text',column:1,span:12,row:1,mobileOrder:1}]}]};
+    const rendered=renderAiComposition(art,{title:'Original composition',description:'Readable copy'});
+    await artPage.setViewportSize({width:1280,height:800});
+    await artPage.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+rendered.html);
+    const measure=()=>artPage.evaluate(()=>{
+      const a=document.querySelector('#ai-first'),b=document.querySelector('#ai-second');
+      const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();
+      return {fraction:x.width/y.width,right:Math.abs(x.right-y.right),height:x.height,gap:y.top-x.bottom,font:getComputedStyle(a.querySelector('h1')).fontFamily,overflow:document.documentElement.scrollWidth-innerWidth,background:getComputedStyle(document.body).backgroundColor};
+    });
+    const desktop=await measure();
+    assert.ok(Math.abs(desktop.fraction-.75)<.02 && desktop.right<2 && desktop.height>=480);
+    assert.ok(Math.abs(desktop.gap-32)<2);assert.match(desktop.font,/Georgia/);
+    assert.equal(desktop.background,'rgb(20, 33, 44)');
+    await artPage.setViewportSize({width:390,height:844});
+    const phone=await measure();
+    assert.ok(Math.abs(phone.fraction-1)<.02 && phone.right<2 && phone.height<480 && phone.overflow<=1);
+    assert.ok(Math.abs(phone.gap-8)<2);
+  }finally{await artPage.close();}
+
+  // The primary generation uses this same local two-pass audit on the rendered composition.
+  const layoutQuality=await page.evaluate(async()=>{
+    const {reviewPrimaryLayout}=await import('/studio/primary-layout-quality.js');
+    const snapshot={content:{title:'Offer',description:'Original text'},composition:{sections:[{id:'intro',purpose:'Offer',elements:[
+      {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1},
+      {role:'text',contentKey:'description',column:1,span:12,row:2,mobileOrder:2,style:{fontSize:12,mobileFontSize:12,lineHeight:150}}
+    ]}]}};
+    const result=await reviewPrimaryLayout(snapshot,{html:'initial'},{validate:()=>({html:'corrected'})});
+    return {quality:result.layoutQuality,original:snapshot.composition.sections[0].elements[1].style.fontSize,corrected:result.snapshot.composition.sections[0].elements[1].style.fontSize};
+  });
+  assert.equal(layoutQuality.quality.status,'corrected');
+  assert.equal(layoutQuality.quality.widths.length,7);
+  assert.ok(layoutQuality.quality.after<layoutQuality.quality.before);
+  assert.equal(layoutQuality.original,12);assert.equal(layoutQuality.corrected,16);
+
   const endpoint='https://example.test/api/generate-landing';
   const start=page.getByRole('button',{name:'ИИ: индивидуальная композиция (предпросмотр)'});
   const preview=page.locator('iframe[title="Экспериментальная ИИ-композиция"]');
@@ -39,12 +79,12 @@ export async function testDesignPipeline(page) {
     await page.getByText(/Восстановлен порядок секций по плану UX/).waitFor();
     await page.getByText(/Исправлены семантические роли элементов по исходному типу контента/).waitFor();
     assert.equal(await page.getByText(/Часть дополнительных эффектов недоступна/).count(),0);
-    assert.match(await preview.getAttribute('srcdoc'),/ai-scene-fallback/);
+    assert.match(await preview.getAttribute('srcdoc'),/data-uds-autoplay/);
     assert.match(await preview.getAttribute('srcdoc'),/data-ai-spatial-section="first"/);
     assert.match(await preview.getAttribute('srcdoc'),/data-ai-spatial-ui="extrusion"/);
     await page.getByRole('button',{name:'Применить · Макет ИИ №2'}).click();
     assert.match(await preview.getAttribute('srcdoc'),/id="ai-second"/);
-    assert.match(await preview.getAttribute('srcdoc'),/ai-scene-fallback/);
+    assert.match(await preview.getAttribute('srcdoc'),/data-uds-autoplay/);
     await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
     assert.match(await preview.getAttribute('srcdoc'),/id="ai-first"/);
     // Selecting a generated alternative clears its comparison cards on manual edit.

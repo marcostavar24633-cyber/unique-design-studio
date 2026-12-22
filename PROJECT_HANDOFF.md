@@ -4,6 +4,9 @@
 > Архитектурное описание и статус задач редактируются разработчиком; блок Git автоматически обновляется после push.
 
 ## Текущее состояние
+
+- 21 декабря 2026 года. Merge Engine слил #553 в `de74cad`. После перезагрузки OrbitControls мог повторно записать тот же ракурс из-за погрешности координат. Ветка `codex/camera-capture-regression` проверяет поворот мышью и касанием, явную запись, историю, автосохранение, перезагрузку и экспорт в Chromium. Проверки используют Three.js 0.180.0 из devDependencies. Публикацию сверять отдельно по `release.json`. Выпуск после #553 остановился на проверке появления masonry, исправление в #554.
+
 - [Инструкция для нового аккаунта](docs/NEXT_ACCOUNT_RU.md) охватывает PR #345, редактор AI-черновиков, новую палитру студии и проверку PWA после публикации.
 
 - Основная ветка: `main`.
@@ -104,21 +107,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-21T16:06:51.076Z
+Время обновления: 2026-12-22T14:21:32.189Z
 Ветка: main
-Последний commit: daee48e3e5672946c70e5ed0f61a62f2504498af
-Дата коммита: 2026-12-21T20:06:31+04:00
-Сообщение: Derive procedural 3D compositions from site niche and brand (#556)
+Последний commit: 5600e84fa6202cb52311e92b40d5292de0231274
+Дата коммита: 2026-12-22T18:21:13+04:00
+Сообщение: fix(ai-first): refine repetitive layouts despite high structural scores (#572)
 
 Последние коммиты:
-- daee48e · 2026-12-21 · Derive procedural 3D compositions from site niche and brand (#556)
-- ab28896 · 2026-12-21 · docs: refresh project handoff
-- f9638d2 · 2026-12-21 · Keep clip reveals observable inside CSS columns (#554)
-- de74cad · 2026-12-21 · 3D editor: authored camera presets and save current view (#553)
-- a9b1b9f · 2026-12-21 · 3D: procedural brief lighting, exposure and camera direction (#552)
-- 038a727 · 2026-12-21 · AI First: expressive default spatial design for site elements (#550)
-- 43a8a43 · 2026-12-21 · 3D/SVG: directional lighting and material shading in scene previews (#551)
-- 4bfb88e · 2026-12-21 · AI First: expand scene lighting and expose profiles to generation (#503)
+- 5600e84 · 2026-12-22 · fix(ai-first): refine repetitive layouts despite high structural scores (#572)
+- b82b29a · 2026-12-22 · docs: refresh project handoff
+- 2c81437 · 2026-12-22 · fix(ai-first): recover UX contract without regenerating creative direction (#571)
+- 9f1b868 · 2026-12-22 · AI First: автоматическая проверка вёрстки и безопасная коррекция (#570)
+- 0b2cfa6 · 2026-12-22 · AI First: расширенные промпты максимума и бюджет 24 (#569)
+- 4d59f6f · 2026-12-22 · docs: refresh project handoff
+- e508311 · 2026-12-22 · feat(ai-first): original page art systems and asymmetric responsive section framing (#568)
+- ecef19c · 2026-12-22 · AI First: полная генерация основной кнопкой «Сгенерировать всё» (#567)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
