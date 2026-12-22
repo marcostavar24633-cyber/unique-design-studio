@@ -67,10 +67,11 @@ try{
      });
      assert.ok(before.encodedBodySize>0,path+' missing encoded transport bytes');
      assert.ok(Number.isFinite(before.fcpMs),path+' missing FCP');
-     const cta=page.locator('a[data-cta="primary"][href="#contact"]:visible').first();
+     const hash=path==='/ai'?'#ai-details':'#contact';
+     const cta=page.locator('a[data-cta="primary"][href="'+hash+'"]:visible').first();
      await cta.click({timeout:5000});
      await page.waitForFunction(()=>Number.isFinite(window.__perfLab?.interactionPaintMs),null,{timeout:5000});
-     assert.equal(new URL(page.url()).hash,'#contact',path+' CTA must continue to work');
+     assert.equal(new URL(page.url()).hash,hash,path+' CTA must continue to work');
      const interaction=await page.evaluate(()=>{const s=window.__perfLab;return Math.max(s.interactionMs??0,s.interactionPaintMs);});
      samples.push({...before,interactionMs:interaction});
     }finally{await context.close();}

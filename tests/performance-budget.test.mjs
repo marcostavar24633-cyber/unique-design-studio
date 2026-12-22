@@ -11,7 +11,11 @@ test('content-rich original design is not rejected for its raw HTML length',()=>
  const metrics=measureExport(r.html);
  assert.equal(metrics.utf8,Buffer.byteLength(r.html));
  assert.deepEqual(budgetFindings(metrics),[]);
- assert.deepEqual(budgetFindings(measureExport(aiFixture())),[]);
+ const ai=aiFixture();
+ assert.deepEqual(budgetFindings(measureExport(ai)),[]);
+ assert.match(ai,/id="ai-details"/);
+ assert.match(ai,/href="#ai-details"/);
+ assert.doesNotMatch(ai,/mailto:/);
 });
 test('excessive compressed CSS and JavaScript fail independently; JSON-LD is not executable JS',()=>{
  // Deterministic incompressible-ish fixture data, not a real script.
