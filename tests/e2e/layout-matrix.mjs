@@ -189,7 +189,10 @@ async function checkMotion(browser, batch) {
           while (!opaque(el) && performance.now() < deadline) {
             await new Promise(resolve => requestAnimationFrame(resolve));
           }
-          const hidden = opaque(el) ? null : el.outerHTML.slice(0,100) + ' opacity=' + getComputedStyle(el).opacity;
+          const bounds=el.getBoundingClientRect();
+          const hidden = opaque(el) ? null : el.outerHTML.slice(0,100) + ' opacity=' + getComputedStyle(el).opacity
+            + ' is-in=' + el.classList.contains('is-in') + ' rect=' + JSON.stringify([bounds.top,bounds.bottom,bounds.left,bounds.right])
+            + ' viewport=' + innerWidth+'x'+innerHeight+' scrollY='+scrollY+' document.hidden='+document.hidden;
           const settled = [...document.querySelectorAll('[data-reveal]')].flatMap((node, index) => {
             const r = node.getBoundingClientRect();
             return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight
@@ -228,6 +231,38 @@ async function checkMotion(browser, batch) {
     return failures;
   } finally {
     await Promise.all([motionPage.close(),geometryPage.close()]);
+  }
+}
+
+// Regression: the real reveal runtime must recover a missed observer entry even
+// when a late layout change brings the block onscreen without scroll or resize.
+export async function quietRevealCheck(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+  try {
+    await page.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.abort());
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const fixture = layoutPages().find(({name}) => name === 'тёмная/brutalist/masonry/rounded-rect');
+    if (!fixture) throw new Error('Missing masonry reveal regression fixture');
+    const setup = `<style>#items .sec__head{position:fixed;top:200vh;left:20px;width:500px;z-index:10}</style>
+<script>(()=>{const Native=window.IntersectionObserver;
+window.IntersectionObserver=class extends Native{
+  constructor(callback,options){
+    super(callback,options);
+    if(!callback.toString().includes("classList.toggle('is-in'"))return;
+    const observe=this.observe.bind(this);
+    this.observe=target=>{if(!target.querySelector('#items-h'))observe(target);};
+  }
+};})();</script>`;
+    await page.setContent(fixture.html.replace('<head>', '<head>'+setup), { waitUntil: 'load' });
+    const target=page.locator('#items .sec__head');
+    await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#items .sec__head')).opacity)<.01);
+    const before=await page.evaluate(()=>scrollY);
+    await target.evaluate(el=>{el.style.top='100px';});
+    // Wait for the actual opacity transition, not a forced class assignment.
+    await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('#items .sec__head')).opacity)>=.99, null, {timeout:2200});
+    if(await page.evaluate(()=>scrollY)!==before) throw new Error('Quiet reveal fixture unexpectedly scrolled');
+  } finally {
+    await page.close();
   }
 }
 

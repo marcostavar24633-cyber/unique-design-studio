@@ -2,6 +2,7 @@ import { qualityReport } from './quality.js';
 // Публичный API движка Unique Design Studio.
 import { buildConcept, registryEntry, upsertRegistry } from './concept.js';
 import { renderSite } from './render.js';
+import {primaryDesignBrief,resolvePrimaryDesign} from './primary-ai-output.js';
 import { auditSite } from './audit.js';
 import { exportProject, normalizeProject } from './project.js';
 
@@ -32,10 +33,11 @@ export function generate(input, options = {}) {
   const registry = Array.isArray(settings.registry) ? settings.registry : [];
   const project = normalizeProject(input);
   const concept = buildConcept(project, { registry, neighbors: settings.neighbors });
-  const html = renderSite(project, concept);
+  const primary = resolvePrimaryDesign(project);
+  const html = primary.status==='ready'?primary.html:renderSite(project, concept);
   const audit = auditSite(html, concept, project);
   const entry = registryEntry(project, concept);
-  return { project, concept, html, audit, entry, registry: upsertRegistry(registry, entry), exported: exportProject(project, concept) };
+  return { project, concept, html, audit, primary, entry, registry: upsertRegistry(registry, entry), exported: exportProject(project, concept) };
 }
 export { BRANDS } from './brands.js';
 export { nicheVisual, itemSubject, photoPrompt, translit } from './photo-brief.js';
@@ -64,25 +66,11 @@ export { reviewAiComposition } from './ai-composition-review.js';
 export async function generateAiPreview(input, options = {}) {
   const { generateAiComposition, sanitizeLayoutIssues } = await import('./ai-composition.js');
   const { renderAiComposition } = await import('./ai-composition-render.js');
+  const { sanitizeUxIssues } = await import('./ai-ux-architecture.js');
   const { reviewAiComposition } = await import('./ai-composition-review.js');
   const project = normalizeProject(input);
-  const content = Object.fromEntries(Object.entries({title:project.title,description:project.description,about:project.aboutText}).filter(([,v])=>typeof v==='string' && v.trim()));
-  if (project.images?.hero) content.hero = {src:project.images.hero,alt:project.images.heroAlt || ''};
-  if (project.ctaUrl && project.cta) content.cta = {href:project.ctaUrl,label:project.cta};
-  for (const group of ['services','advantages','process','faqs']) {
-    const items = project[group];
-    if (!Array.isArray(items)) continue;
-    items.slice(0,12).forEach((item,i)=>{
-      const key=group+'.'+i;
-      if (item.title) content[key+'.title']=item.title;
-      if (item.text) content[key+'.text']=item.text;
-      if (item.price) content[key+'.price']=item.price;
-      if (item.image) content[key+'.image']={src:item.image,alt:item.alt || item.title || ''};
-    });
-  }
-  const brief = {brand:project.brand,niche:project.niche,audience:project.targetAudience,
-    goal:project.primaryGoal,offer:project.mainOffer,tier:project.tier,character:project.brandCharacter,
-    visualDirection:project.visualDirection,language:project.lang,content,requiredKeys:Object.keys(content).filter(k=>['title','description','cta'].includes(k)||k.startsWith('services.')&&!k.endsWith('.image'))};
+  const brief = primaryDesignBrief(project,{complete:options.primary===true,version:options.primary===true?2:1});
+  const {content}=brief;
   const modelBrief = {...brief,content:Object.fromEntries(Object.entries(content).map(([key,value])=>[
     key,value && typeof value==='object' && !Array.isArray(value)
       ? {role:Object.hasOwn(value,'src')?'image':'action',label:value.label,alt:value.alt}:value
@@ -93,7 +81,7 @@ export async function generateAiPreview(input, options = {}) {
   async function send(task, settings={}) {
     const response=await (options.fetch||globalThis.fetch)(options.endpoint,{
       method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
-      body:JSON.stringify({task,brief:modelBrief,maxCalls:options.maxCalls,...settings}),signal:options.signal
+      body:JSON.stringify({task,brief:modelBrief,maxCalls:options.maxCalls,...(task==='ai-design-pipeline'&&options.qualityProfile?{qualityProfile:options.qualityProfile}:{}),...settings}),signal:options.signal
     });
     const payload=await response.json();
     budget=payload?.budget;
@@ -103,7 +91,7 @@ export async function generateAiPreview(input, options = {}) {
       failureCode=payload?.code;
       failureStage=stages.has(payload?.stage)?payload.stage:undefined;
       failureKind=kinds.has(payload?.failureKind)?payload.failureKind:undefined;
-      failureDetails=sanitizeLayoutIssues(payload?.failureDetails);
+      failureDetails=failureStage==='ux'?sanitizeUxIssues(payload?.failureDetails):sanitizeLayoutIssues(payload?.failureDetails);
       throw new Error('AI design HTTP '+response.status);
     }
     return payload;

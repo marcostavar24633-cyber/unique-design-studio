@@ -15,11 +15,17 @@ export async function generateAiDesign(brief,{request,signal}={}){
  const fail=(stage,errors,failureKind='stage-response',failureDetails=[])=>({source:'unavailable',stage,errors,stages,composition:null,failureKind,failureDetails});
  if(typeof request!=='function')return fail('creative',['AI provider unavailable']);
  const creative=await generateCreativeDirection(brief,{request:call('creative')});
- if(creative.source!=='ai')return fail('creative',creative.errors);
+ if(creative.source!=='ai')return fail('creative',creative.errors,creative.failureKind);
  if(!creative.direction.spatialIntent||creative.direction.spatialIntent.mode==='flat')creative.direction.spatialIntent={mode:'relief',rationale:'Required dimensional focal treatment adapted to the brief.'};
  stages.push('creative');
- const ux=await generateUxArchitecture(brief,creative.direction,{request:call('ux')});
- if(ux.source!=='ai')return fail('ux',ux.errors);
+ let ux=await generateUxArchitecture(brief,creative.direction,{request:call('ux'),recover:true});
+ if(ux.source!=='ai'&&['stage-response','invalid-json'].includes(ux.failureKind)&&!signal?.aborted){
+  // Keep the accepted concept. One bounded repair only for model contract errors;
+  // the Worker must reserve a remaining UI call before dispatching this retry.
+  ux=await generateUxArchitecture(brief,creative.direction,{request:call('ux'),recover:true,feedback:ux.failureDetails.length?ux.failureDetails:['invalid-json']});
+  if(ux.source==='ai')ux.warnings=[...(ux.warnings??[]),'UX contract corrected'];
+ }
+ if(ux.source!=='ai')return fail('ux',ux.errors,signal?.aborted?'cancelled':ux.failureKind,ux.failureDetails);
  stages.push('ux');
  let repair=null;
  let feedback='',attempts=0,failureKind='stage-response',failureDetails=[];
@@ -71,7 +77,7 @@ export async function generateAiDesign(brief,{request,signal}={}){
    Object.assign(result,completeDepth({...result,direction:creative.direction},true,{expand:false}));
   }
   const spatialIntent=assessSpatialIntent(result.composition,creative.direction.spatialIntent);
-  const candidate={...result,review,direction:creative.direction,architecture:ux.architecture,stages,spatialIntent};
+  const candidate={...result,warnings:[...(ux.warnings??[]),...(result.warnings??[])],review,direction:creative.direction,architecture:ux.architecture,stages,spatialIntent};
   if(spatialIntent&&!spatialIntent.applied){
    failureKind='spatial-intent-missing';
    feedback=spatialIntent.correction;continue;

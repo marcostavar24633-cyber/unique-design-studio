@@ -543,69 +543,74 @@ const SECTION = {
 
 // ---------- Скрипт страницы: только нужные фрагменты ----------
 // Serialized into standalone HTML. Keep the runtime independent of module scope.
+// Track targets without a positive intersection: clip/transform can hide their
+// real viewport entry. Recover on scroll/resize and after quiet layout shifts;
+// preserve reversible motion, and remove listeners when reduced motion changes.
 function bindScrollReveal(highlight) {
-  if (typeof IntersectionObserver !== 'function' || typeof matchMedia !== 'function') return;
-  const preference = matchMedia('(prefers-reduced-motion: reduce)');
-  const sections = document.querySelectorAll('[data-motion-section]');
-  const editor = '[data-uds-edit-key],[class*="uds-added-element"]';
-  let io, active, current;
-  function stop() {
-    document.documentElement.classList.remove('js-reveal');
-    io?.disconnect();
-    active?.disconnect();
-    current?.classList.remove('is-motion-active');
-    io = active = current = null;
+  if(typeof IntersectionObserver!=='function'||typeof matchMedia!=='function')return;
+  const pref=matchMedia('(prefers-reduced-motion: reduce)'),secs=document.querySelectorAll('[data-motion-section]');
+  const editor='[data-uds-edit-key],[class*="uds-added-element"]',wait=new Set();
+  let io,active,cur,tick,raf=null;
+  function vis(el){
+    const r=el.getBoundingClientRect();
+    return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight&&r.right>0&&r.left<window.innerWidth;
   }
-  function sync() {
-    stop();
-    if (preference.matches) return;
-    try {
-      sections.forEach((section, index) => {
-        section.dataset.motionIndex = String(index);
-        const box = section.querySelector('.ds-container');
-        if (box) for (const child of section.matches('.foot')?[box]:box.children) {
-          if (!child.matches(editor) && !child.querySelector('[data-reveal],' + editor)) child.setAttribute('data-reveal','');
+  function recover(){
+    raf=null;
+    if(!io||pref.matches)return;
+    try{for(const [el,inView] of [...wait].map(el=>[el,vis(el)]))el.classList.toggle('is-in',inView);}
+    catch{stop();}
+  }
+  function queue(){
+    if(io&&wait.size&&!document.hidden&&raf===null)raf=window.requestAnimationFrame(recover);
+  }
+  function stop(){
+    document.documentElement.classList.remove('js-reveal');
+    io?.disconnect();active?.disconnect();cur?.classList.remove('is-motion-active');
+    if(raf!==null)window.cancelAnimationFrame(raf);
+    window.clearInterval(tick);raf=null;wait.clear();io=active=cur=null;
+    window.removeEventListener('scroll',queue);window.removeEventListener('resize',queue);
+  }
+  function sync(){
+    stop();if(pref.matches)return;
+    try{
+      secs.forEach((sec,index)=>{
+        sec.dataset.motionIndex=String(index);
+        const box=sec.querySelector('.ds-container');
+        if(box)for(const child of sec.matches('.foot')?[box]:box.children){
+          if(!child.matches(editor)&&!child.querySelector('[data-reveal],'+editor))child.setAttribute('data-reveal','');
         }
       });
-      // A zero threshold works even when the element is taller than the viewport.
-      io = new IntersectionObserver((entries, observer) => {
-        if (io !== observer) return;
-        for (const e of entries) e.target.classList.toggle('is-in',e.isIntersecting);
-      }, {threshold:0, rootMargin:'64px 0px 64px 0px'});
-      const delays = new WeakMap();
-      for (const el of document.querySelectorAll('[data-reveal]')) {
-        if (el.closest(editor)) {
-          el.classList.add('is-in');
-          continue;
+      io=new IntersectionObserver((es,ob)=>{
+        if(io!==ob)return;
+        for(const e of es){
+          if(e.isIntersecting)wait.delete(e.target);else wait.add(e.target);
+          e.target.classList.toggle('is-in',e.isIntersecting||vis(e.target));
         }
-        const delay = delays.get(el.parentElement) || 0;
-        el.style.setProperty('--uds-reveal-delay', delay + 'ms');
-        delays.set(el.parentElement, Math.min(delay + 85, 340));
-        io.observe(el);
+      },{threshold:0,rootMargin:'64px 0px 64px 0px'});
+      const delays=new WeakMap();
+      for(const el of document.querySelectorAll('[data-reveal]')){
+        if(el.closest(editor)){el.classList.add('is-in');continue;}
+        const ms=delays.get(el.parentElement)||0;
+        el.style.setProperty('--uds-reveal-delay',ms+'ms');
+        delays.set(el.parentElement,Math.min(ms+85,340));wait.add(el);io.observe(el);
       }
-      if (highlight) {
-        active = new IntersectionObserver((entries, observer) => {
-          if (active !== observer) return;
-          for (const e of entries) {
-            if (e.isIntersecting) {
-              current?.classList.remove('is-motion-active');
-              current = e.target;
-              current.classList.add('is-motion-active');
-            } else if (current === e.target) {
-              current.classList.remove('is-motion-active');
-              current = null;
-            }
+      window.addEventListener('scroll',queue,{passive:true});window.addEventListener('resize',queue,{passive:true});
+      tick=window.setInterval(queue,200);
+      if(highlight){
+        active=new IntersectionObserver((es,ob)=>{
+          if(active!==ob)return;
+          for(const e of es){
+            if(e.isIntersecting){cur?.classList.remove('is-motion-active');cur=e.target;cur.classList.add('is-motion-active');}
+            else if(cur===e.target){cur.classList.remove('is-motion-active');cur=null;}
           }
-        }, {rootMargin:'-42% 0px -42% 0px',threshold:0});
-        sections.forEach(section => active.observe(section));
+        },{rootMargin:'-42% 0px -42% 0px',threshold:0});
+        secs.forEach(sec=>active.observe(sec));
       }
-      document.documentElement.classList.add('js-reveal');
-    } catch {
-      stop();
-    }
+      document.documentElement.classList.add('js-reveal');queue();
+    }catch{stop();}
   }
-  if (preference.addEventListener) preference.addEventListener('change', sync);
-  else preference.addListener?.(sync);
+  if(pref.addEventListener)pref.addEventListener('change',sync);else pref.addListener?.(sync);
   sync();
 }
 
@@ -631,7 +636,7 @@ function script(c, scene) {
   }
   if (c.order.includes('calculator')) parts.push(`document.querySelectorAll('[data-uds-calculator]').forEach(function(form){var input=form.querySelector('[name="quantity"]'),out=form.querySelector('[data-calculator-result]'),base=Number(form.dataset.base),rate=Number(form.dataset.rate),max=Number(form.dataset.max)||Infinity;if(!input||!out)return;var update=function(){var q=Math.max(0,Math.min(max,Number(input.value)||0));out.textContent=new Intl.NumberFormat(${JSON.stringify(c.p.lang)}, {style:'currency',currency:${JSON.stringify(c.p.calculator.currency)},maximumFractionDigits:0}).format(base+rate*q)};input.addEventListener('input',update);update()})`);
   if (c.p.services.length > 12) parts.push(`document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a)return;var target;try{target=document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1)))}catch(_){return}var more=target&&target.closest('details.items__more');if(more&&!more.open){e.preventDefault();more.open=true;history.pushState(null,'',a.getAttribute('href'));requestAnimationFrame(function(){target.scrollIntoView({behavior:'smooth',block:'center'})})}})`);
-  if (siteRevealActive(c.vs)) parts.push(`(${bindScrollReveal})(${siteMotionActive(c.vs)})`);
+  if (siteRevealActive(c.vs)) parts.push(`(${String(bindScrollReveal).split('\n').map(line=>line.trim()).join('\n')})(${siteMotionActive(c.vs)})`);
   if (siteMotionActive(c.vs)) {
     if (!c.vs.motionPlan?.mechanics.includes('scroll-progress')) parts.push(`if(!${reduce}){var bar=document.createElement('div');bar.className='m-progress uds-reading-progress';bar.setAttribute('aria-hidden','true');document.body.appendChild(bar);var queued=false,update=function(){if(queued)return;queued=true;requestAnimationFrame(function(){var max=document.documentElement.scrollHeight-innerHeight,progress=max>0?Math.max(0,Math.min(1,scrollY/max)):0;bar.style.setProperty('--m-p',String(progress));queued=false})};addEventListener('scroll',update,{passive:true});addEventListener('resize',update,{passive:true});update()}`);
     const photoTargets = ['.hero__bg img', ...(HERO_PHOTO_BG.has(c.vs.archetype) ? ['.hero__photo-bg img'] : []), '.item__media img', '.gallery img'].join(',');
@@ -856,4 +861,3 @@ ${canvasEditsRuntime(project.passthrough.canvasEdits)}
 </html>
 `;
 }
-

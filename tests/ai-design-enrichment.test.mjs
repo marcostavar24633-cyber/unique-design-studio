@@ -3,6 +3,25 @@ import assert from 'node:assert/strict';
 import {generateEnrichedDesign} from '../src/engine/ai-design-enrichment.js';
 const brief={content:{title:'Offer'},requiredKeys:['title']};
 const responses={creative:{concept:'Original',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain']},ux:{sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]},ui:{sections:[{id:'intro',purpose:'Offer',elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1,style:{spatial:{type:'extrusion',depth:4}}}]}]},svg:{width:100,height:100,shapes:[{type:'circle',cx:50,cy:50,r:20,fill:'#123456'}]},motion:{effects:[]}};
+test('rejected creative candidates retain the original failure and bounded recovery prompt',async()=>{
+ const prompts=[];
+ const result=await generateEnrichedDesign(brief,{variants:2,request:async(prompt,{stage})=>{prompts.push([stage,prompt]);return {};}});
+ assert.deepEqual(prompts.map(([stage])=>stage),['creative','creative','creative']);
+ assert.equal(result.source,'unavailable');assert.equal(result.stage,'creative');assert.equal(result.failureKind,'stage-response');
+ assert.match(prompts[1][1],/preceding candidate failed validation at the creative stage/);
+});
+test('third candidate recovers two invalid creative responses within the existing comparison allowance',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign(brief,{variants:2,svg:false,motion:false,scene:false,request:async(_, {stage})=>{stages.push(stage);return stages.length<=2?{}:responses[stage];}});
+ assert.equal(result.source,'ai');assert.equal(result.variant,3);
+ assert.deepEqual(stages,['creative','creative','creative','ux','ui']);
+});
+test('valid second candidate survives first creative failure with no extra comparison attempt',async()=>{
+ const stages=[];
+ const result=await generateEnrichedDesign(brief,{variants:2,svg:false,motion:false,scene:false,request:async(_, {stage})=>{stages.push(stage);return stages.length===1?{}:responses[stage];}});
+ assert.equal(result.source,'ai');assert.equal(result.variant,2);
+ assert.deepEqual(stages,['creative','creative','ux','ui']);
+});
 test('one asset request each receives the actual subject and bounded element targets',async()=>{
  const prompts=[];
  await generateEnrichedDesign(brief,{request:async(prompt,{stage})=>{prompts.push([stage,prompt]);return responses[stage];}});
@@ -131,4 +150,38 @@ test('provider failure uses the same subject-aware geometry without retrying the
  const fallback=await generateEnrichedDesign(input,{request,scene:true});
  assert.equal(stages.filter(s=>s==='scene').length,1);
  assert.deepEqual(fallback.assets.spatial,local.assets.spatial);
+});
+
+test('all AI roles receive coordinated enabled graphics and autoplay without extra calls',async()=>{
+ const prompts=new Map(),fixture={...brief,brand:'Aureum',niche:'Architecture',sceneBrief:'Asymmetric brass sculpture'};
+ const scene={background:'#101018',camera:[0,1,6],objects:[{geometry:'box',position:[0,0,0],rotation:[0,0,0],scale:1,color:'#cfa55a',roughness:.4,metalness:.8}]};
+ const result=await generateEnrichedDesign(fixture,{scene:true,svg:true,motion:true,request:async(prompt,{stage})=>{
+  assert.ok(!prompts.has(stage));prompts.set(stage,prompt);
+  return stage==='scene'?scene:responses[stage];
+ }});
+ assert.equal(result.source,'ai');
+ assert.equal(result.assets.spatial.source,'ai');
+ assert.deepEqual([...prompts.keys()],['creative','ux','ui','svg','motion','scene']);
+ for(const p of prompts.values())assert.match(p,/"graphicsPlan":\{"svg":"ai","scene":"ai","pageMotion":"enabled","scenePlayback":"automatic-orbit"\}/);
+ assert.match(prompts.get('creative'),/subject-specific focal silhouette/);
+ assert.match(prompts.get('ux'),/without a click or instruction/);
+ assert.match(prompts.get('ui'),/non-overlapping free desktop region/);
+ assert.match(prompts.get('svg'),/complementary 2D accent/);
+ assert.match(prompts.get('motion'),/continuous 3D motion is handled by the scene player/);
+ assert.match(prompts.get('scene'),/360 degrees.*18 seconds/);
+ assert.match(prompts.get('scene'),/Object motion starts automatically/);
+ assert.doesNotMatch(prompts.get('scene'),/initiated by the visitor/);
+ for(const stage of ['svg','scene']) {
+  assert.match(prompts.get(stage),/"brand":"Aureum"/);
+  assert.match(prompts.get(stage),/"niche":"Architecture"/);
+  assert.match(prompts.get(stage),/"subject":\["Offer"\]/);
+ }
+});
+
+test('disabled asset flags override brief claims; no extra graphics calls',async()=>{
+ const prompts=new Map();
+ const result=await generateEnrichedDesign({...brief,graphicsPlan:{svg:'ai',scene:'ai'}},{svg:false,scene:false,motion:false,request:async(prompt,{stage})=>{prompts.set(stage,prompt);return responses[stage];}});
+ assert.equal(result.source,'ai');
+ assert.deepEqual([...prompts.keys()],['creative','ux','ui']);
+ for(const p of prompts.values())assert.match(p,/"graphicsPlan":\{"svg":"disabled","scene":"disabled","pageMotion":"disabled","scenePlayback":"disabled"\}/);
 });

@@ -1,3 +1,5 @@
+import {readPrimaryEditor,preparePrimaryEdit} from './primary-ai-editor.js';
+import {generatePrimaryComposition,MAXIMUM_DESIGN_OPTIONS,summarizePrimaryBudget} from './primary-ai-generation.js';
 import {exportDepthStatus} from './export-depth.js';
 import {SURFACE_DEPTH_MODES,resolveSurfaceDepth} from '../src/engine/site-depth.js';
 import {compareDesigns} from './design-comparison.js';
@@ -18,7 +20,18 @@ import { inspectLayout, correctTypography, improvesLayout, renderDraft, widths }
 import { listProjectVersions, saveProjectVersion, getProjectVersion, deleteProjectVersion, compareProjectSnapshots } from './project-history.js';
 import { flushPending as flushEmergencyBackup, scheduleEmergencyBackup, loadEmergencyBackup } from './project-storage.js';
 import { STYLE_PRESETS } from '../src/style-presets.js';
-import { ARCHETYPES, LEGACY_LABELS, LIBRARY_KEY, TIERS, MECHANICS, MASKS, TEXT_EFFECTS, WEB_FONT_PAIRS, GRAPHIC_DIRECTIONS, ART_DIRECTION_PRESETS, NAV_LABELS, autopilot, buildConcept, buildSpec, fromAiLanding, buildPrompt, exportProject, generate, normalizeLibrary, normalizeProject, referencesFor, similarity, qualityReport, qualityStageStatus, fixAndRecheck, QUALITY_CATEGORIES, SEVERITY_LABELS, imageSlots, GALLERY_FRAMES, CASE_IMAGE_LIMIT, slotBrief, imageTaskPackage, applyApprovedDesignPatch, photoPrompt, loadPromptRegistry, activePrompt, reviewGeneratedContent, listVisualIdentityOptions, CINEMATIC_PRESETS, describeCinematicLayers, TRANSITION_LIMITS, describeTransition, CARD_SHAPES, REVEALS, BUTTONS, CARD_EFFECTS, HERO_EFFECTS, describeEffects, TYPE_STYLES, SECTION_LAYOUTS, TEXT_ANIMATIONS, BUTTON_ANIMATIONS, canvasFanPlacements } from '../src/engine/index.js';
+import { ARCHETYPES, LEGACY_LABELS, LIBRARY_KEY, MECHANICS, MASKS, TEXT_EFFECTS, WEB_FONT_PAIRS, GRAPHIC_DIRECTIONS, ART_DIRECTION_PRESETS, NAV_LABELS, autopilot, buildConcept, buildSpec, fromAiLanding, buildPrompt, exportProject, generate, normalizeLibrary, normalizeProject, referencesFor, similarity, qualityReport, qualityStageStatus, fixAndRecheck, QUALITY_CATEGORIES, SEVERITY_LABELS, imageSlots, GALLERY_FRAMES, CASE_IMAGE_LIMIT, slotBrief, imageTaskPackage, applyApprovedDesignPatch, photoPrompt, loadPromptRegistry, activePrompt, reviewGeneratedContent, listVisualIdentityOptions, CINEMATIC_PRESETS, describeCinematicLayers, TRANSITION_LIMITS, describeTransition, CARD_SHAPES, REVEALS, BUTTONS, CARD_EFFECTS, HERO_EFFECTS, describeEffects, TYPE_STYLES, SECTION_LAYOUTS, TEXT_ANIMATIONS, BUTTON_ANIMATIONS, canvasFanPlacements } from '../src/engine/index.js';
+
+function designFailureMessage(preview){
+   const stages=new Map([['creative','Креативная концепция'],['ux','UX-архитектура'],['ui','UI-макет'],['ranking','Сравнение макетов'],['client-validation','Проверка ответа в студии'],['rendering','Отрисовка'],['transport','Связь с AI-сервером'],['cancelled','Проектирование']]);
+   const reasons=new Map([['stage-response','Ответ этапа не прошёл проверку.'],['response-unavailable','Не получен пригодный ответ модели.'],['invalid-json','Ответ не соответствует формату JSON.'],['invalid-layout','Некорректные параметры или сетка макета.'],['content-mismatch','Контент или роль элемента не соответствует исходным данным.'],['architecture-mismatch','Макет не соответствует утверждённой структуре.'],['structural-review','Обнаружены критичные замечания к структуре.']]);
+   const details=new Map([['ux-sections','число секций'],['ux-section-id','идентификаторы секций'],['ux-rationale','обоснование секций'],['ux-content-keys','формат ключей контента'],['ux-required-content','пропущен обязательный контент'],['ux-unknown-content','выдуманный ключ контента'],['ux-navigation','навигация'],['section-limit','число секций'],['section-metadata','описание или идентификатор секции'],['section-style','оформление секции'],['element-placement','расположение, роль или ключ элемента'],['element-object','формат элемента'],['element-role','роль элемента'],['element-content-key','ключ контента'],['element-geometry','координаты и размеры элемента'],['element-style','оформление элемента'],['grid-conflict','пересечение сетки или порядок на мобильном'],['contour-limit','лимит контуров']]);
+   const stage=stages.get(preview.failureStage),reason=reasons.get(preview.failureKind);
+   const codes=preview.failureDetails||[];
+   const precise=codes.some(code=>['element-object','element-role','element-content-key','element-geometry'].includes(code));
+   const issues=codes.filter(code=>!(precise&&code==='element-placement')).map(code=>details.get(code)).filter(Boolean);
+   return [stage?'Этап: '+stage+'.':'',reason||'',issues.length?'Проверка: '+issues.join(', ')+'.':''].filter(Boolean).join(' ');
+ }
 
 const STORE = 'uds:studio:v1';
 const PREVIEW_STORE = 'uds:design-preview:v1';
@@ -168,6 +181,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const EMPTY = { formatVersion: 2, brand: '', niche: '', architecture: 'auto', architectureMode: 'auto' };
 let state = { raw: { ...EMPTY }, library: [] };
 let result = null;
+let syncPrimaryEditor=()=>{};
 let pendingCanvasFrameScroll = null;
 let canvasFrameScroll = { x: 0, y: 0 };
 function readCanvasFrameScroll() {
@@ -730,7 +744,6 @@ $('#quick-start')?.addEventListener('submit', e => {
   resetDesignSource();
   $('#auto-niche').value = niche;
   $('#auto-brand').value = $('#qs-brand').value.trim();
-  $('#auto-tier').value = $('#qs-tier').value;
   openWorkspace('create');
   $('#auto').requestSubmit();
 });
@@ -783,7 +796,6 @@ const GROUPS = [
     ['@navStyle', 'Стиль шапки и навигации', 'navStyle', '20 вариантов расположения шапки, независимо от архитектуры страницы.'],
     ['@arch', 'Архитектура главной страницы', 'arch'], ['@palette', 'Палитра', 'palette'], ['@accent', 'Акцентный цвет', 'accent'],
     ['@visualIdentity', 'Новая визуальная система', 'visualIdentity', 'Новая система: палитры по нише, геометрия, типографика и интервалы. Можно включить отдельно, не меняя старые проекты.'],
-    ['@tier', 'Класс', 'tier', 'Премиум и люкс меняют композицию, шрифты, палитру, кнопки и тон текстов'],
     ['@mechanic', 'Поведение карточек', 'mechanic', 'Авто — движок выбирает по архитектуре и данным: раскрытие, переворот, колода, лента или мозаика. Всё работает с клавиатуры и без анимации'],
     ['@imageMask', 'Форма фотографий', 'imageMask', 'Авто — по форме углов и характеру бренда. Маска применяется только к фото, рамки фокуса не обрезаются'],
     ['@graphicDirection', 'Направление графики', 'graphicDirection', 'Стиль фото и заданий на графику: кинематографичная съёмка, макрофактура, студийная съёмка товара и др. Авто — по нише'],
@@ -1201,7 +1213,6 @@ function buildForm() {
         <label for="${id}-shape">Геометрия</label><select id="${id}-shape" data-special="visualIdentityShape"><option value="">Автоматически</option>${options.shapes.map(item => `<option value="${item.id}"${shape === item.id ? ' selected' : ''}>${esc(item.id)} — ${esc(item.card)}</option>`).join('')}</select>
         <small>Предпросмотр обновится автоматически. Выбор сохраняется вместе с проектом.</small>`;
     }
-    else if (type === 'tier') control = `<select id="${id}" data-special="tier"${d}>${Object.entries(TIERS).map(([k, v]) => `<option value="${k}"${p.tier === k ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
     else if (type === 'promptMode') control = `<select id="${id}" data-special="promptMode">${[['append', 'Дополнить стандартный — мои указания важнее'], ['replace', 'Заменить стандартный моим']].map(([k, v]) => `<option value="${k}"${p.customPromptMode === k ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
     else if (type === 'mechanic') control = `<select id="${id}" data-special="mechanic"${d}><option value="">Авто</option>${Object.entries(MECHANICS).map(([k, v]) => `<option value="${k}"${state.raw.itemsMechanic === k ? ' selected' : ''}>${esc(v.split(':')[0])}</option>`).join('')}</select>`;
     else if (type === 'imageMask') { const dict = MASKS; control = `<select id="${id}" data-special="${type}"${d}><option value="">Авто</option>${Object.entries(dict).map(([k, v]) => `<option value="${k}"${state.raw[type] === k ? ' selected' : ''}>${esc(v.split(':')[0])}</option>`).join('')}</select>`; }
@@ -1324,16 +1335,25 @@ function run(saveChanges = true) {
   }
   lastRenderedRaw = JSON.parse(JSON.stringify(state.raw));
   if (changedPreview) pendingDesignPreview = { ...changedPreview, afterRaw: lastRenderedRaw };
-  $('#frame').srcdoc = previewHtml(result.html);
+  const primaryReady=result.primary?.status==='ready';
+  $('#frame').srcdoc = primaryReady ? result.html : previewHtml(result.html);
+  const primaryStatus=$('#primary-design-status');
+  primaryStatus.hidden=result.primary?.status==='none';
+  primaryStatus.textContent=primaryReady?'Индивидуальный AI-дизайн · основной предпросмотр и HTML-экспорт. Проверяйте замечания аудита перед публикацией.':'AI-дизайн не соответствует текущим данным или недоступен. Отображается базовый проект; сохранённая композиция не удалена.';
+  $('#primary-design-edit').hidden=!primaryReady;
+  $('#arrange-toggle').disabled=primaryReady;
+  $('#arrange-toggle').title=primaryReady?'Редактор базовой страницы недоступен для AI-композиции':'Перетаскивать, выбирать и менять элементы на странице';
   const refreshEffects = $('#preview-quick-actions [data-refresh-effects]');
-  refreshEffects.disabled = !canRefreshEffects();
-  refreshEffects.title = refreshEffects.disabled
+  refreshEffects.disabled = primaryReady || !canRefreshEffects();
+  for(const button of $('#preview-quick-actions').querySelectorAll('[data-refresh-design],[data-compare-design]'))button.disabled=primaryReady;
+  refreshEffects.title = primaryReady?'Эффекты AI-композиции меняются в AI-редакторе':refreshEffects.disabled
     ? 'Переключите режим эффектов на «Авто» или «Смешанный»'
     : 'Обновить автоматически подобранные эффекты';
   $('#preview-quick-actions [data-demo-ack]').hidden = !state.raw.demoContent;
   renderSpec(); renderConcept(); renderAudit(); renderProduction(); renderRegistry();
   renderPublishManager();
   updateChangePreviewButton();
+  syncPrimaryEditor();
   if (saveChanges) schedulePersist();
 }
 
@@ -1924,6 +1944,8 @@ window.addEventListener('pageshow', resetDesignSource);
 resetDesignSource();
 
 // ---------- Автопилот ----------
+// Maximum is the strongest existing generation tier; keep legacy project data unchanged.
+const MAX_GENERATION_TIER = 'luxury';
 try {
   $('#auto-endpoint').value = localStorage.getItem('uds:ai-endpoint') || getDefaultAiEndpoint();
   $('#auto-prompt').value = localStorage.getItem('uds:custom-prompt') || '';
@@ -1932,9 +1954,10 @@ try {
 } catch { /* нет хранилища */ }
 $('#auto').addEventListener('submit', async e => {
   e.preventDefault();
+  if ($('#auto-go').disabled) return;
   userStartedProject = true;
   const input = {
-    niche: $('#auto-niche').value.trim(), tier: $('#auto-tier').value, brand: $('#auto-brand').value.trim(), city: $('#auto-city').value.trim(),
+    niche: $('#auto-niche').value.trim(), tier: MAX_GENERATION_TIER, brand: $('#auto-brand').value.trim(), city: $('#auto-city').value.trim(),
     surfaceDepth: resolveSurfaceDepth($('#auto-surface-depth')?.value),
     details: $('#auto-details').value.trim(), mainOffer: $('#auto-offer').value.trim(), targetAudience: $('#auto-audience').value.trim(),
     services: $('#auto-services').value.trim(), email: $('#auto-email').value.trim(), phone: $('#auto-phone').value.trim(),
@@ -2081,6 +2104,7 @@ $('#auto').addEventListener('submit', async e => {
   setAutoProgress(58, 'Сборка сайта', 'Подготавливаем предпросмотр, SEO и проверку качества');
   state.analysis = { projectId: draft.project.id, data: draft.analysis };
   load(draft.project);
+  const generatedProjectId=result.project.id;
   if (onlineGeneration) {
     setAutoStatus(note + ' Подготавливаю фотографии для сайта…');
     setAutoProgress(65, 'Генерация изображений', 'Подготавливаем визуальные материалы');
@@ -2094,6 +2118,60 @@ $('#auto').addEventListener('submit', async e => {
     setAutoStatus(note);
     refreshAiUsage();
   }
+  if (onlineGeneration && result.project.id===generatedProjectId) {
+    // Finish pending edits before capturing the immutable source for design.
+    renderPendingChanges();
+    const capturedRaw=state.raw;
+    const capturedText=JSON.stringify(capturedRaw);
+    const isCurrent=()=>result.project.id===generatedProjectId && JSON.stringify(state.raw)===capturedText;
+    const controller=new AbortController();
+    const stop=$('#auto-cancel-design');
+    const onProjectChange=()=>controller.abort();
+    const timeout=setTimeout(()=>controller.abort(),240_000);
+    stop.hidden=false;
+    stop.onclick=()=>controller.abort();
+    document.addEventListener('uds-project-changed',onProjectChange);
+    setAutoProgress(96,'AI проектирует индивидуальный сайт','UX, UI, SVG, 3D, анимация, сравнение и коррекция · до '+MAXIMUM_DESIGN_OPTIONS.maxCalls+' обращений');
+    setAutoStatus(note+' AI проектирует индивидуальный дизайн…');
+    try {
+      const design=await generatePrimaryComposition(capturedRaw,{endpoint,signal:controller.signal,isCurrent});
+      if(design.status==='ready' && isCurrent()){
+        const {content,...snapshot}=design.snapshot;
+        state.raw={...state.raw,aiPrimaryDraft:snapshot};
+        run();
+        if(result.primary?.status==='ready'){
+          flushScheduledPersist();
+          note+=' Индивидуальный AI-дизайн применён к основному сайту.';
+          const layout=design.layoutQuality;
+          if(layout?.status==='corrected')note+=' Адаптивная вёрстка: замечаний '+layout.before+' → '+layout.after+'.';
+          else if(layout?.status==='clean')note+=' Локальная проверка вёрстки: замечаний нет.';
+          else if(layout?.status==='reviewed')note+=' Локальная проверка вёрстки: замечаний '+layout.before+'.';
+          else if(layout?.status==='unavailable')note+=' Локальная проверка вёрстки недоступна.';
+        }else{
+          state.raw=capturedRaw;
+          run();
+          note+=' AI-композиция не завершена: проверка основного вывода не пройдена.';
+        }
+      }else{
+        const reason=design.status==='cancelled'?'остановлена':design.status==='stale'?'проект изменился':(design.preview&&designFailureMessage(design.preview))||'ответ недоступен';
+        note+=' AI-композиция не завершена ('+reason+'). Базовый проект сохранён.';
+      }
+      const preview=design.preview;
+      if(preview){
+        const accounting=summarizePrimaryBudget(preview);
+        if(accounting){note+=' Обращений к AI на дизайн: '+accounting.used+' из '+accounting.limit+'.';if(accounting.totalTokens!==null)note+=' Учтено токенов: '+accounting.totalTokens+(accounting.complete?'':' (неполные данные)')+'.';}
+        logAi({kind:'text',label:'Индивидуальный AI-дизайн',status:design.status==='ready'?'ok':'error',error:design.status==='ready'?'':designFailureMessage(preview)||design.status,tokens:accounting?.totalTokens??null});
+      }
+      refreshAiUsage();
+    }catch(error){
+      note+=' AI-композиция не завершена. Базовый проект сохранён.';
+    }finally{
+      clearTimeout(timeout);
+      stop.hidden=true;
+      stop.onclick=null;
+      document.removeEventListener('uds-project-changed',onProjectChange);
+    }
+  } else if(onlineGeneration) note+=' AI-композиция не завершена: открыт другой проект.';
   // Статус обязателен и для локального режима без AI endpoint.
   // Иначе генерация проходит, но пользователь и E2E-тест не видят завершения.
   setAutoStatus(note);
@@ -3020,7 +3098,6 @@ $('#form').addEventListener('input', e => {
   }
   else if (t.dataset.special === 'visualIdentityPalette') { if (t.value) state.raw.visualIdentityPaletteId = t.value; else delete state.raw.visualIdentityPaletteId; }
   else if (t.dataset.special === 'visualIdentityShape') { if (t.value) state.raw.visualIdentityShapeId = t.value; else delete state.raw.visualIdentityShapeId; }
-  else if (t.dataset.special === 'tier') state.raw.tier = t.value;
   else if (t.dataset.special === 'promptMode') state.raw.customPromptMode = t.value;
   else if (t.dataset.special === 'accent') { state.raw.accent = t.value; state.raw.accentLocked = true; }
   else if (t.dataset.special === 'accent-auto') {
@@ -3208,6 +3285,8 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
       .filter(Boolean).join('\n').slice(0, 600);
     const hintsResponse = await fetch(hintsEndpoint.toString(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       niche: generationProject.niche || '', details: photoDetails,
+      artDirection: [generationProject.visualDirection, generationProject.brandCharacter, generationProject.targetAudience]
+        .map(value=>typeof value==='string'?value.trim().slice(0,140):'').filter(Boolean).join(' | ').slice(0,450),
       items: targets.filter(slot => slot.role === 'service' || slot.role === 'case').map(slot => slot.label),
     }) });
     const hintsPayload = await hintsResponse.json().catch(() => ({}));
@@ -5001,7 +5080,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    const pipeline=aiPipelineToggle.checked;
    const compareDesigns=pipeline && aiAssetOptions[3].input.checked;
    const extras=aiAssetOptions.slice(0,3).filter(o=>o.input.checked).length;
-   const maximum=pipeline?(compareDesigns?12:4)+extras+(aiAssetOptions[4].input.checked?2:0):2;
+   const maximum=pipeline?(compareDesigns?MAXIMUM_DESIGN_OPTIONS.maxCalls:4+extras+(aiAssetOptions[4].input.checked?2:0)):2;
    limitInput.min=String(pipeline?(compareDesigns?6:3):1);
    limitInput.max=String(maximum);
    limitInput.value=String(maximum);
@@ -5019,16 +5098,6 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  cancelDesign.hidden=true;
  const designUsage=document.createElement('small');
  designUsage.setAttribute('role','status');
- function designFailureMessage(preview){
-   const stages=new Map([['creative','Креативная концепция'],['ux','UX-архитектура'],['ui','UI-макет'],['ranking','Сравнение макетов'],['client-validation','Проверка ответа в студии'],['rendering','Отрисовка'],['transport','Связь с AI-сервером'],['cancelled','Проектирование']]);
-   const reasons=new Map([['stage-response','Ответ этапа не прошёл проверку.'],['response-unavailable','Не получен пригодный ответ модели.'],['invalid-json','Ответ не соответствует формату JSON.'],['invalid-layout','Некорректные параметры или сетка макета.'],['content-mismatch','Контент или роль элемента не соответствует исходным данным.'],['architecture-mismatch','Макет не соответствует утверждённой структуре.'],['structural-review','Обнаружены критичные замечания к структуре.']]);
-   const details=new Map([['section-limit','число секций'],['section-metadata','описание или идентификатор секции'],['section-style','оформление секции'],['element-placement','расположение, роль или ключ элемента'],['element-object','формат элемента'],['element-role','роль элемента'],['element-content-key','ключ контента'],['element-geometry','координаты и размеры элемента'],['element-style','оформление элемента'],['grid-conflict','пересечение сетки или порядок на мобильном'],['contour-limit','лимит контуров']]);
-   const stage=stages.get(preview.failureStage),reason=reasons.get(preview.failureKind);
-   const codes=preview.failureDetails||[];
-   const precise=codes.some(code=>['element-object','element-role','element-content-key','element-geometry'].includes(code));
-   const issues=codes.filter(code=>!(precise&&code==='element-placement')).map(code=>details.get(code)).filter(Boolean);
-   return [stage?'Этап: '+stage+'.':'',reason||'',issues.length?'Проверка: '+issues.join(', ')+'.':''].filter(Boolean).join(' ');
- }
  function reportDesignUsage(preview,started){
    const b=preview.budget;
    const known=Number.isInteger(b?.used)&&Number.isInteger(b?.limit);
@@ -5176,6 +5245,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    applyAiEdit({type:'section-style',sectionId:aiSectionSelect.value,style});
  });
  let aiDraft=null;
+ let primaryEditorDraft=null, primaryEditorSnapshot=null;
  const roleNames = {heading:'Заголовок', text:'Текст', metric:'Показатель', image:'Описание изображения', action:'Текст кнопки', list:'Список по строкам'};
  const draftHistory = createDraftHistory();
  document.addEventListener('uds-project-changed', () => {
@@ -5187,6 +5257,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    designUsage.textContent='';
    setAiChoices([]);
    aiDraft = null;
+   primaryEditorDraft=primaryEditorSnapshot=null;
    dirtyCopy = false;
    draftHistory.clear();
    aiEditPanel.hidden = aiPreviewFrame.hidden = true;
@@ -5236,7 +5307,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    try {
      const next = changeContent(aiDraft,selectedElement(),copyInput.value,linkInput.value);
      commitDraft(next);
-     copyHint.textContent = 'Текст обновлён в макете';
+     copyHint.textContent = aiDraft===primaryEditorDraft?'Текст обновлён в основном проекте':'Текст обновлён в макете';
      return true;
    } catch (error) {
      copyHint.textContent = error.message;
@@ -5293,7 +5364,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
          if(session.apply(i))clearComponent();
        });
        const preview=draftButton('Посмотреть вариант '+(i+1),()=>{
-         if(run===componentRun&&currentDraft(draft))showAiPreview(renderDraft({...draft,composition}));
+         if(run===componentRun&&currentDraft(draft))showAiPreview(renderDraft({...draft,composition}),{...draft,composition});
        });
        componentOptions.append(preview,button);
      });
@@ -5335,11 +5406,21 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  }
  function commitDraft(next, {record=true, issues=null}={}) {
    const rendered = renderDraft(next);
+   const primary=aiDraft===primaryEditorDraft && aiDraft!==null;
+   const updatedRaw=primary?preparePrimaryEdit(state.raw,primaryEditorSnapshot,next):null;
    if (record) draftHistory.record(aiDraft);
    const id = aiSectionSelect.value;
    const index = aiElementSelect.value;
    resetDirections();
    aiDraft = next;
+   if(primary){
+     state.raw=updatedRaw;
+     primaryEditorDraft=next;
+     primaryEditorSnapshot=updatedRaw.aiPrimaryDraft;
+     buildForm();
+     run();
+     flushScheduledPersist();
+   }
    showAiPreview(rendered);
    refreshAiSectionSelect(id);
    aiElementSelect.value = [...aiElementSelect.options].some(o=>o.value===index)?index:'0';
@@ -5348,19 +5429,32 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    if (issues) resetVisual();
    if (issues) showReview(next,issues);
    else void reviewDraft();
-   aiPreviewStatus.textContent = 'Композиция обновлена. Основной проект не изменён.';
+   aiPreviewStatus.textContent = primary?'AI-композиция обновлена в основном проекте.':'Композиция обновлена. Основной проект не изменён.';
  }
  function stepDraft(redo) {
    if (!currentDraft(aiDraft)) return;
    const next = draftHistory.step(aiDraft,redo);
-   if (next !== aiDraft) commitDraft(next,{record:false});
+   if (next !== aiDraft) {
+     try{commitDraft(next,{record:false});}catch(error){draftHistory.step(next,!redo);aiPreviewStatus.textContent=error.message;updateHistory();}
+   }
  }
 
  let previewRevision=0;
- function showAiPreview(rendered) {
+ function showAiPreview(rendered,draft=aiDraft) {
+   if(draft&&draft===primaryEditorDraft&&result.primary?.status==='ready'){
+     ++previewRevision;
+     aiPreviewFrame.setAttribute('sandbox','allow-scripts');
+     aiPreviewFrame.srcdoc=result.html;
+     return;
+   }
+   // Keep the static renderer for layout inspection; the visible isolated iframe
+   // gets the same fixed WebGL player as the visitor's HTML export.
+   if(draft?.assets?.spatial?.scene){
+     try{rendered=renderDraft(draft,{interactive:true});}catch{/* retain SVG */}
+   }
    const revision=++previewRevision;
    const wrap=body=>'<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+body+'</html>';
-   aiPreviewFrame.setAttribute('sandbox','');
+   aiPreviewFrame.setAttribute('sandbox',rendered.html.includes('data-uds-autoplay')?'allow-scripts':'');
    aiPreviewFrame.srcdoc=wrap(rendered.html);
    if(!rendered.html.includes('data-ai-transition-geometry='))return;
    import('../src/engine/ai-transition-player.js').then(({appendTransitionPlayer})=>{
@@ -5692,7 +5786,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      if(!project.valid)throw new Error('scene');
      if(!currentDraft(draft)||dirtyCopy)return;
      commitDraft({...draft,assets:{...draft.assets,spatial:{source:'project',scene:project.scene}}});
-     aiPreviewStatus.textContent='Сцена добавлена. В предпросмотре показана SVG-проекция.';
+     aiPreviewStatus.textContent='Сцена добавлена. 3D запускается автоматически; при недоступности WebGL останется SVG.';
    }catch{aiPreviewStatus.textContent='Выберите JSON из 3D-редактора размером до 128 КиБ.';}
  };
  aiEditPanel.append(attachScene,sceneFile,interactiveLabel,offlineLabel,aiSaveDraft,aiExportDraft);
@@ -5713,6 +5807,18 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    if (dirtyCopy && !applyContent()) return;
    const draft=aiDraft;
    if(!draft || draft.projectId!==result.project.id) return;
+   if(draft===primaryEditorDraft){
+     renderPendingChanges();
+     if(!currentDraft(draft)||result.primary?.status!=='ready')return;
+     try{
+       let html=result.html;
+       if(offlineScene.checked&&html.includes('data-uds-player'))html=await (await import('./offline-scene.js')).embedSceneRuntime(html);
+       if(!currentDraft(draft)||dirtyCopy)return;
+       download('ai-site.html',html,'text/html;charset=utf-8');
+       aiPreviewStatus.textContent='Основной HTML подготовлен к скачиванию.';
+     }catch{aiPreviewStatus.textContent='Не удалось экспортировать основной AI-сайт.';}
+     return;
+   }
    try {
      const rendered=renderDraft(draft,{interactive:interactiveScene.checked});
      const hasSpatialAsset=Boolean(draft.assets?.spatial?.scene);
@@ -5790,6 +5896,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      draftHistory.clear(); updateHistory();
      setAiChoices([]);
      aiDraft={projectId,composition:checked.composition,content:saved.content,assets:saved.assets};
+     primaryEditorDraft=primaryEditorSnapshot=null;interactiveScene.disabled=false;
      showAiPreview(rendered);
      refreshAiSectionSelect(); aiEditPanel.hidden=false; aiPreviewFrame.hidden=false;
      void reviewDraft();
@@ -5902,12 +6009,13 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
        profile:'Сравнение макетов ИИ. SVG-графика и анимации от ИИ относятся к исходному макету.'
      })):[];
      setAiChoices(options);
-     showAiPreview(preview);
+     showAiPreview(preview,preview);
      aiPreviewFrame.hidden=false;
      draftHistory.clear();
      if(orbitOriginal)draftHistory.record(orbitOriginal);
      updateHistory();
      aiDraft={projectId,composition:preview.composition,content:preview.content,assets:preview.assets};
+     primaryEditorDraft=primaryEditorSnapshot=null;interactiveScene.disabled=false;
      refreshAiSectionSelect();aiEditPanel.hidden=false;
      void reviewDraft();
      const volume=preview.spatialUi;
@@ -5942,3 +6050,40 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      if (aiDraft && currentDraft(aiDraft)) aiEditPanel.hidden=aiPreviewFrame.hidden=false;
    }
  });
+
+ // Primary editing is explicit; independent experiments never replace the project.
+ $('#primary-design-edit').addEventListener('click',()=>{
+   renderPendingChanges();
+   if(designRun){aiPreviewStatus.textContent='Дождитесь завершения отдельной генерации или остановите её.';return;}
+   if(dirtyCopy&&!applyContent())return;
+   const active=readPrimaryEditor(state.raw);
+   if(!active)return;
+   if(aiDraft!==primaryEditorDraft||primaryEditorSnapshot!==state.raw.aiPrimaryDraft||!aiDraft){
+     resetVisual();setAiChoices([]);draftHistory.clear();
+     aiDraft=primaryEditorDraft=active;
+     primaryEditorSnapshot=state.raw.aiPrimaryDraft;
+     showAiPreview(renderDraft(active));
+     refreshAiSectionSelect();updateHistory();
+     void reviewDraft();
+   }
+   aiEditPanel.hidden=aiPreviewFrame.hidden=false;
+   interactiveScene.checked=true;
+   interactiveScene.disabled=true;
+   offlineLabel.hidden=false;
+   aiPreviewStatus.textContent='Редактирование основного AI-сайта. Правки автоматически сохраняются в проекте.';
+   if(document.body.classList.contains('workspace-settings-collapsed'))$('#toggle-settings').click();
+   $('#ptab-own').click();
+   aiEditPanel.scrollIntoView({block:'start'});
+ });
+ syncPrimaryEditor=()=>{
+   const active=aiDraft&&aiDraft===primaryEditorDraft;
+   if(active&&(result.primary?.status!=='ready'||state.raw.aiPrimaryDraft!==primaryEditorSnapshot)){
+     resetVisual();++previewRevision;draftHistory.clear();updateHistory();
+     aiDraft=primaryEditorDraft=primaryEditorSnapshot=null;
+     dirtyCopy=false;
+     aiEditPanel.hidden=aiPreviewFrame.hidden=true;
+     aiPreviewFrame.removeAttribute('srcdoc');
+     aiPreviewStatus.textContent='Основной проект изменён. Откройте актуальную AI-композицию.';
+   }
+   interactiveScene.disabled=!!aiDraft&&aiDraft===primaryEditorDraft;
+ };

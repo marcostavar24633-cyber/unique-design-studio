@@ -719,9 +719,9 @@ try {
   const namedProject=JSON.parse(readFileSync(join(root,'studio/showcase/orbit.json'),'utf8'));
   for(const object of namedProject.scene.objects.slice(0,2))object.part='Корпус';
   await page.setInputFiles('#ai-scene-file',{name:'assembly.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(namedProject))});
-  await page.getByText('Сцена добавлена. В предпросмотре показана SVG-проекция.',{exact:true}).waitFor();
+  await page.getByText('Сцена добавлена. 3D запускается автоматически; при недоступности WebGL останется SVG.',{exact:true}).waitFor();
   const scenePreview=await aiFrame.evaluate(frame=>frame.srcdoc);
-  check(scenePreview.includes('ai-scene-fallback')&&!scenePreview.includes('<script'),'3D draft must remain a script-free SVG preview');
+  check(scenePreview.includes('data-uds-autoplay')&&scenePreview.includes('<svg'),'3D draft must contain the fixed autoplay player and SVG fallback');
   await page.check('#ai-webgl-export');
   const [interactiveDownload]=await Promise.all([
     page.waitForEvent('download'),
@@ -735,7 +735,7 @@ try {
     await exportedSite.setContent(interactiveHtml);
     const part=exportedSite.getByRole('checkbox',{name:'Корпус',exact:true});
     await part.check();
-    await exportedSite.locator('[data-uds-player] button').click();
+    await exportedSite.locator('[data-uds-player]').scrollIntoViewIfNeeded();
     await exportedSite.getByText('3D недоступно.',{exact:false}).waitFor();
     check(await part.isChecked(),'Offline fallback lost grouped selection');
     check(await exportedSite.locator('[data-uds-player] svg').isVisible(),'Offline export lost SVG');
