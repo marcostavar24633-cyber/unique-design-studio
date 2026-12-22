@@ -45,6 +45,35 @@ export async function testDesignPipeline(page) {
   assert.ok(layoutQuality.quality.after<layoutQuality.quality.before);
   assert.equal(layoutQuality.original,12);assert.equal(layoutQuality.corrected,16);
 
+  // The text gets easier to read, but the previously visible primary action
+  // would drop below the fold. Measure both layouts in the real audit frame.
+  const opening=await page.evaluate(async()=>{
+    const {reviewPrimaryLayout}=await import('/studio/primary-layout-quality.js');
+    const {inspectLayout}=await import('/studio/ai-layout-review.js');
+    const snapshot={content:{title:'Offer',description:'form '.repeat(240),cta:{label:'Contact',href:'#contact'}},
+      composition:{sections:[{id:'intro',purpose:'Offer',elements:[
+        {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1},
+        {role:'text',contentKey:'description',column:1,span:12,row:2,mobileOrder:2,style:{fontSize:12,mobileFontSize:12,lineHeight:150}},
+        {role:'action',contentKey:'cta',column:1,span:12,row:3,mobileOrder:3,style:{fontSize:16,mobileFontSize:16}}
+      ]}]}};
+    const passes=[];
+    const inspect=(draft,measure)=>{
+      const views=[];
+      passes.push(views);
+      return inspectLayout(draft,(doc,width)=>{
+        const link=doc.querySelector('.ai-element a');
+        views.push({width,bottom:link.getBoundingClientRect().bottom,height:doc.documentElement.clientHeight});
+        measure(doc,width);
+      });
+    };
+    const result=await reviewPrimaryLayout(snapshot,{html:'initial'},{inspect,validate:()=>({html:'candidate'})});
+    return {passes,retained:result.snapshot===snapshot,status:result.layoutQuality.status};
+  });
+  assert.equal(opening.passes.length,2);
+  assert.ok(opening.passes[0].some((v,i)=>v.bottom<=v.height && opening.passes[1][i].bottom>v.height+1),JSON.stringify(opening));
+  assert.equal(opening.status,'reviewed');
+  assert.equal(opening.retained,true);
+
   const endpoint='https://example.test/api/generate-landing';
   const start=page.getByRole('button',{name:'ИИ: индивидуальная композиция (предпросмотр)'});
   const preview=page.locator('iframe[title="Экспериментальная ИИ-композиция"]');
