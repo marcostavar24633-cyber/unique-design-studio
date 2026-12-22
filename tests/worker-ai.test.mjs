@@ -1116,3 +1116,20 @@ test('invalid editor comparison size does not expand the provider budget', async
   assert.equal(response.status,400);
   assert.equal(env.calls.length,0);
 });
+
+test('maximum profile adds stage requirements, limits dispatches and preserves legacy API',async()=>{
+ const env=aiReturning(directionReply,uxReply,uiReply);
+ const over=await worker.fetch(request({...designRequest,qualityProfile:'maximum',maxCalls:25}),env);
+ assert.equal(over.status,400);assert.equal((await over.json()).maxAllowed,24);
+ const invalid=await worker.fetch(request({...designRequest,qualityProfile:'invented'}),env);
+ assert.equal(invalid.status,400);assert.equal(env.calls.length,0);
+ const res=await worker.fetch(request({...designRequest,qualityProfile:'maximum'}),env);
+ const body=await res.json();
+ assert.equal(res.status,200);assert.equal(body.budget.limit,24);assert.equal(body.budget.used,3);
+ assert.equal(env.calls.length,3);
+ assert.ok(env.calls.every(call=>JSON.stringify(call).includes('MAXIMUM QUALITY')));
+ const legacyEnv=aiReturning(directionReply,uxReply,uiReply);
+ const legacy=await worker.fetch(request({...designRequest,maxCalls:25}),legacyEnv);
+ assert.equal(legacy.status,200);assert.equal((await legacy.json()).budget.limit,25);
+ assert.ok(legacyEnv.calls.every(call=>!JSON.stringify(call).includes('MAXIMUM QUALITY')));
+});

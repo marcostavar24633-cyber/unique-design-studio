@@ -1,5 +1,5 @@
 import {readPrimaryEditor,preparePrimaryEdit} from './primary-ai-editor.js';
-import {generatePrimaryComposition} from './primary-ai-generation.js';
+import {generatePrimaryComposition,MAXIMUM_DESIGN_OPTIONS,summarizePrimaryBudget} from './primary-ai-generation.js';
 import {exportDepthStatus} from './export-depth.js';
 import {SURFACE_DEPTH_MODES,resolveSurfaceDepth} from '../src/engine/site-depth.js';
 import {compareDesigns} from './design-comparison.js';
@@ -2120,7 +2120,7 @@ $('#auto').addEventListener('submit', async e => {
     stop.hidden=false;
     stop.onclick=()=>controller.abort();
     document.addEventListener('uds-project-changed',onProjectChange);
-    setAutoProgress(96,'AI проектирует индивидуальный сайт','UX, UI, SVG, 3D, анимация, сравнение и коррекция · до 16 обращений');
+    setAutoProgress(96,'AI проектирует индивидуальный сайт','UX, UI, SVG, 3D, анимация, сравнение и коррекция · до '+MAXIMUM_DESIGN_OPTIONS.maxCalls+' обращений');
     setAutoStatus(note+' AI проектирует индивидуальный дизайн…');
     try {
       const design=await generatePrimaryComposition(capturedRaw,{endpoint,signal:controller.signal,isCurrent});
@@ -2146,7 +2146,11 @@ $('#auto').addEventListener('submit', async e => {
         note+=' AI-композиция не завершена ('+reason+'). Базовый проект сохранён.';
       }
       const preview=design.preview;
-      if(preview)logAi({kind:'text',label:'Индивидуальный AI-дизайн',status:design.status==='ready'?'ok':'error',error:design.status==='ready'?'':preview.failureStage||design.status,tokens:preview.usage?.totalTokens??null});
+      if(preview){
+        const accounting=summarizePrimaryBudget(preview);
+        if(accounting){note+=' Обращений к AI на дизайн: '+accounting.used+' из '+accounting.limit+'.';if(accounting.totalTokens!==null)note+=' Учтено токенов: '+accounting.totalTokens+(accounting.complete?'':' (неполные данные)')+'.';}
+        logAi({kind:'text',label:'Индивидуальный AI-дизайн',status:design.status==='ready'?'ok':'error',error:design.status==='ready'?'':preview.failureStage||design.status,tokens:accounting?.totalTokens??null});
+      }
       refreshAiUsage();
     }catch(error){
       note+=' AI-композиция не завершена. Базовый проект сохранён.';
@@ -5063,7 +5067,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
    const pipeline=aiPipelineToggle.checked;
    const compareDesigns=pipeline && aiAssetOptions[3].input.checked;
    const extras=aiAssetOptions.slice(0,3).filter(o=>o.input.checked).length;
-   const maximum=pipeline?(compareDesigns?12:4)+extras+(aiAssetOptions[4].input.checked?2:0):2;
+   const maximum=pipeline?(compareDesigns?MAXIMUM_DESIGN_OPTIONS.maxCalls:4+extras+(aiAssetOptions[4].input.checked?2:0)):2;
    limitInput.min=String(pipeline?(compareDesigns?6:3):1);
    limitInput.max=String(maximum);
    limitInput.value=String(maximum);

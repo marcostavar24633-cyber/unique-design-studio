@@ -80,7 +80,7 @@ export async function generateAiPreview(input, options = {}) {
   async function send(task, settings={}) {
     const response=await (options.fetch||globalThis.fetch)(options.endpoint,{
       method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
-      body:JSON.stringify({task,brief:modelBrief,maxCalls:options.maxCalls,...settings}),signal:options.signal
+      body:JSON.stringify({task,brief:modelBrief,maxCalls:options.maxCalls,...(task==='ai-design-pipeline'&&options.qualityProfile?{qualityProfile:options.qualityProfile}:{}),...settings}),signal:options.signal
     });
     const payload=await response.json();
     budget=payload?.budget;

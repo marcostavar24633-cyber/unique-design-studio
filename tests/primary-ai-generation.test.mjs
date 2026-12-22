@@ -7,7 +7,7 @@ const raw={brand:'Atelier',niche:'Sculpture',title:'Original work',description:'
 const endpoint='https://worker.example/api/generate-landing';
 const response=(body)=>{
  const elements=body.brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1}));
- return new Response(JSON.stringify({design:{source:'ai',composition:{sections:[{id:'intro',purpose:'Offer',elements}]}},budget:{limit:16,used:6,remaining:10,blocked:false}}),{status:200});
+ return new Response(JSON.stringify({design:{source:'ai',composition:{sections:[{id:'intro',purpose:'Offer',elements}]}},budget:{limit:24,used:6,remaining:18,blocked:false}}),{status:200});
 };
 test('one bounded design pipeline automatically enables roles, SVG, motion, scene, comparison and refinement',async()=>{
  let calls=0;
