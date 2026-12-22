@@ -1,3 +1,4 @@
+import { creativeControlPool } from '../src/engine/creative-controls.js';
 // Автопилот: сайт по одной нише, класс проекта, подробный промт и разбор ответа AI-сервера.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,7 +35,7 @@ test('общие слова не уводят в чужую нишу: «ювел
   assert.notEqual(autopilot({ niche: 'свадебный салон' }).analysis.profileId, 'beauty');
 });
 
-test('класс меняет концепцию: люкс — редакционная подача, антиква, контурные кнопки, без капсул', () => {
+test('класс меняет концепцию: люкс — редакционная подача, антиква, авторские кнопки, без капсул', () => {
   assert.equal(tierOf('Люкс'), 'luxury');
   assert.equal(tierOf('премиум'), 'premium');
   assert.equal(tierOf('что угодно'), 'standard');
@@ -42,7 +43,7 @@ test('класс меняет концепцию: люкс — редакцио�
   const lux = generate(autopilot({ ...base, tier: 'luxury' }).project).concept;
   assert.ok(['editorial', 'immersive', 'minimal', 'asymmetric'].includes(lux.designDNA.primaryArchetype));
   assert.ok(['didone-contrast', 'serif-editorial'].includes(lux.visualSystem.typography.id));
-  assert.ok(['outline', 'underline'].includes(lux.visualSystem.button.id));
+  assert.ok(creativeControlPool({tier:'luxury'}).includes(lux.visualSystem.button.id));
   assert.notEqual(lux.visualSystem.shape.id, 'round');
   assert.match(lux.designDNA.selectionRationale, /люкс/i);
   assert.equal(normalizeProject({ niche: 'x', tier: 'luxury' }).tier, 'luxury');

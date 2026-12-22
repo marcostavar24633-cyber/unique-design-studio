@@ -1,3 +1,4 @@
+import { CREATIVE_CONTROL_LABELS } from './creative-controls.js';
 // Справочники движка: библиотека архитектур (§3 спецификации), профили ниш (§4, §10),
 // цветовые направления, типографические характеры и формы.
 
@@ -497,6 +498,7 @@ export const BUTTONS = {
   glass: 'стеклянная полупрозрачная кнопка',
   neon: 'светящийся контур акцента',
   inset: 'мягкая утопленная кнопка',
+  ...CREATIVE_CONTROL_LABELS,
 };
 
 const re = s => new RegExp(s, 'i');

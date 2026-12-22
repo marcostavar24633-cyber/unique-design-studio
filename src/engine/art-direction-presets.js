@@ -16,7 +16,7 @@ export const ART_DIRECTION_PRESETS = Object.freeze({
     directions: ['night-sky', 'gallery-black'], graphicDirection: 'cinematic', cinematicLayers: 'film',
     heroWithPhoto: 'ken-burns', heroWithGallery: 'slideshow', heroWithoutPhoto: 'aurora', cardEffect: 'photo-zoom',
     textEffect: 'scroll-fade',
-    buttonStyle: 'glass', typeStyle: 'italic-accent', textAnimation: 'blur-in', buttonAnimation: 'shine',
+    buttonStyle: 'liquid-glass', typeStyle: 'italic-accent', textAnimation: 'blur-in', buttonAnimation: 'shine',
     sectionLayout: 'alternating', transitionType: 'glow', imageMask: 'rounded-rect', motionStyle: 'cinematic',
   },
   aurora: {
@@ -25,7 +25,7 @@ export const ART_DIRECTION_PRESETS = Object.freeze({
     directions: ['graphite-coral', 'night-sky', 'clean-tech'], graphicDirection: 'gradient', cinematicLayers: 'soft-grain',
     heroWithPhoto: 'duotone', heroWithGallery: 'slideshow', heroWithoutPhoto: 'aurora', cardEffect: 'gradient-border',
     textEffect: 'scroll-fade',
-    buttonStyle: 'glow', typeStyle: 'oversized', textAnimation: 'highlight-sweep', buttonAnimation: 'pulse',
+    buttonStyle: 'light-edge', typeStyle: 'oversized', textAnimation: 'highlight-sweep', buttonAnimation: 'pulse',
     sectionLayout: 'bands', transitionType: 'mesh', imageMask: 'rounded-rect', motionStyle: 'cinematic',
   },
   editorial: {
@@ -34,7 +34,7 @@ export const ART_DIRECTION_PRESETS = Object.freeze({
     directions: ['warm-paper', 'gallery-white', 'aubergine'], graphicDirection: 'editorial', cinematicLayers: 'paper-light',
     heroWithPhoto: 'line-split', heroWithGallery: 'line-split', heroWithoutPhoto: 'line-split', cardEffect: 'underline-arrow',
     textEffect: 'scroll-fade',
-    buttonStyle: 'outline', typeStyle: 'italic-accent', textAnimation: 'rise-headings', buttonAnimation: 'underline-grow',
+    buttonStyle: 'editorial-motion', typeStyle: 'italic-accent', textAnimation: 'rise-headings', buttonAnimation: 'underline-grow',
     sectionLayout: 'magazine', transitionType: 'fade', imageMask: 'rounded-rect', motionStyle: 'cinematic',
   },
   product: {
@@ -43,7 +43,7 @@ export const ART_DIRECTION_PRESETS = Object.freeze({
     directions: ['clean-tech', 'gallery-white', 'night-sky'], graphicDirection: '3d-object', cinematicLayers: 'soft-grain',
     heroWithPhoto: 'ken-burns', heroWithGallery: 'slideshow', heroWithoutPhoto: 'morph', cardEffect: 'spotlight',
     textEffect: 'scroll-fade',
-    buttonStyle: 'gradient', typeStyle: 'tight-display', textAnimation: 'tracking-in', buttonAnimation: 'shine',
+    buttonStyle: 'tactile-3d', typeStyle: 'tight-display', textAnimation: 'tracking-in', buttonAnimation: 'shine',
     sectionLayout: 'inset-panel', transitionType: 'glow', imageMask: 'rounded-rect', motionStyle: 'cinematic',
   },
   graphic: {
@@ -52,7 +52,7 @@ export const ART_DIRECTION_PRESETS = Object.freeze({
     directions: ['signal', 'sunny-ink', 'graphite-coral'], graphicDirection: 'collage', cinematicLayers: 'halftone',
     heroWithPhoto: 'photo-wipe', heroWithGallery: 'double-exposure', heroWithoutPhoto: 'grid', cardEffect: 'stack',
     textEffect: 'scroll-fade',
-    buttonStyle: 'block', typeStyle: 'oversized', textAnimation: 'skew-headings', buttonAnimation: 'nudge',
+    buttonStyle: 'layered', typeStyle: 'oversized', textAnimation: 'skew-headings', buttonAnimation: 'nudge',
     sectionLayout: 'index-number', transitionType: 'split', imageMask: 'rounded-rect', motionStyle: 'cinematic',
   },
   'atelier-luxe': {
@@ -61,7 +61,7 @@ export const ART_DIRECTION_PRESETS = Object.freeze({
     directions: ['warm-paper', 'aubergine', 'gallery-white'], graphicDirection: 'editorial', cinematicLayers: 'paper-light',
     heroWithPhoto: 'focus-pull', heroWithGallery: 'duotone', heroWithoutPhoto: 'atelier-light', cardEffect: 'satin-edge',
     textEffect: 'scroll-fade',
-    buttonStyle: 'outline', typeStyle: 'italic-accent', textAnimation: 'rise-headings', buttonAnimation: 'underline-grow',
+    buttonStyle: 'luxury-engraved', typeStyle: 'italic-accent', textAnimation: 'rise-headings', buttonAnimation: 'underline-grow',
     sectionLayout: 'magazine', transitionType: 'fade', imageMask: 'rounded-rect', motionStyle: 'luxury',
   },
   'black-tie': {
@@ -70,7 +70,7 @@ export const ART_DIRECTION_PRESETS = Object.freeze({
     directions: ['gallery-black', 'night-sky', 'aubergine'], graphicDirection: 'cinematic', cinematicLayers: 'film',
     heroWithPhoto: 'duotone', heroWithGallery: 'slideshow', heroWithoutPhoto: 'atelier-light', cardEffect: 'layered-shadow',
     textEffect: 'scroll-fade',
-    buttonStyle: 'outline', typeStyle: 'small-caps', textAnimation: 'tracking-in', buttonAnimation: 'border-draw',
+    buttonStyle: 'titanium', typeStyle: 'small-caps', textAnimation: 'tracking-in', buttonAnimation: 'border-draw',
     sectionLayout: 'wide', transitionType: 'glow', imageMask: 'rounded-rect', motionStyle: 'luxury',
   },
   'modern-heirloom': {
@@ -79,7 +79,7 @@ export const ART_DIRECTION_PRESETS = Object.freeze({
     directions: ['chestnut', 'warm-paper', 'forest'], graphicDirection: 'macro', cinematicLayers: 'soft-grain',
     heroWithPhoto: 'focus-pull', heroWithGallery: 'duotone', heroWithoutPhoto: 'line-split', cardEffect: 'satin-edge',
     textEffect: 'scroll-fade',
-    buttonStyle: 'underline', typeStyle: 'small-caps', textAnimation: 'rise-headings', buttonAnimation: 'underline-grow',
+    buttonStyle: 'crystal', typeStyle: 'small-caps', textAnimation: 'rise-headings', buttonAnimation: 'underline-grow',
     sectionLayout: 'inset-panel', transitionType: 'fade', imageMask: 'rounded-rect', motionStyle: 'luxury',
   },
 });

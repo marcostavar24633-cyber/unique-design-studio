@@ -1,3 +1,4 @@
+import { CREATIVE_CONTROL_IDS, creativeControlCss } from './creative-controls.js';
 // Стили генерируемой страницы. В итоговый HTML попадают только фрагменты выбранной концепции:
 // токены проекта, навигация, hero и варианты блоков — поэтому страницы разных архитектур
 // отличаются композицией, а не только значениями переменных.
@@ -54,6 +55,7 @@ html.js-reveal [data-reveal].is-in{opacity:1;transform:none}
 `;
 
 export const BUTTON_CSS = {
+  ...Object.fromEntries(CREATIVE_CONTROL_IDS.map(id=>[id,creativeControlCss(id)])),
   solid: '',
   // Все стили построены на проверенных парах палитры: текст кнопки на акценте (--ds-accent-contrast),
   // цвет текста на фоне, поверхности или тоне (--u-tint) и акцентный текст на фоне (--u-accent-ink).
