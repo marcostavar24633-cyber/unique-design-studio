@@ -1,10 +1,11 @@
 import {generateAiPreview} from '../src/engine/index.js';
+import {MAXIMUM_DESIGN_CALLS,MAXIMUM_QUALITY_PROFILE} from '../src/engine/ai-maximum-profile.js';
 import {normalizeProject} from '../src/engine/project.js';
 import {primaryDesignDocument,primarySourceKey} from '../src/engine/primary-ai-output.js';
 export {primaryDesignDocument};
 // One bounded server-side pipeline, not one request per asset from the browser.
 // This is a per-run design budget, not the daily Neuron or photo budget.
-export const MAXIMUM_DESIGN_OPTIONS=Object.freeze({pipeline:true,svg:true,motion:true,scene:true,compare:true,refine:true,maxCalls:16});
+export const MAXIMUM_DESIGN_OPTIONS=Object.freeze({pipeline:true,svg:true,motion:true,scene:true,compare:true,refine:true,maxCalls:MAXIMUM_DESIGN_CALLS,qualityProfile:MAXIMUM_QUALITY_PROFILE});
 
 // Capture the exact project once. The caller must additionally check the
 // current editor revision before committing, since edits can happen in flight.
@@ -24,4 +25,14 @@ export async function generatePrimaryComposition(raw,{endpoint,signal,isCurrent=
   const document=primaryDesignDocument(snapshot,project.id,project);
   if(!document)return {status:'unavailable',preview};
   return {status:'ready',snapshot,document,preview};
+}
+
+// Report measured dispatches and known usage only: never infer token usage from the call cap.
+export function summarizePrimaryBudget(preview){
+ const {used,limit}=preview?.budget??{};
+ if(!Number.isSafeInteger(used)||!Number.isSafeInteger(limit)||used<0||limit<used)return null;
+ const entries=Array.isArray(preview.stageUsage)?preview.stageUsage.slice(0,used):[];
+ const tokens=entries.map(e=>e?.usage?.totalTokens).filter(n=>Number.isSafeInteger(n)&&n>=0);
+ const sum=tokens.reduce((a,b)=>a+b,0);
+ return {used,limit,totalTokens:tokens.length&&Number.isSafeInteger(sum)?sum:null,complete:tokens.length===used};
 }

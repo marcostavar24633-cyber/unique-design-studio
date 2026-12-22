@@ -92,13 +92,13 @@ try {
       if(payload.task==='ai-design-pipeline'){
         designRequests++;
         check(payload.brief.tier==='luxury','основная AI-композиция не использует Максимум');
-        check(payload.maxCalls===16 && ['svg','motion','scene','compare','refine'].every(key=>payload[key]===true),'не включён максимальный AI-пакет');
+        check(payload.maxCalls===24 && payload.qualityProfile==='maximum' && ['svg','motion','scene','compare','refine'].every(key=>payload[key]===true),'не включён максимальный AI-пакет');
         const keys=payload.brief.requiredKeys;
         const sections=[];
         for(let i=0;i<keys.length;i+=8){
           sections.push({id:'group-'+i,purpose:'Content '+i,elements:keys.slice(i,i+8).map((key,j)=>({role:key==='title'?'heading':key==='cta'?'action':key==='hero'||key.endsWith('.image')?'image':'text',contentKey:key,column:1,span:12,row:j+1,mobileOrder:j+1}))});
         }
-        return route.fulfill({status:200,headers:cors,contentType:'application/json',body:JSON.stringify({design:{source:'ai',composition:{sections}},budget:{limit:16,used:6,remaining:10}})});
+        return route.fulfill({status:200,headers:cors,contentType:'application/json',body:JSON.stringify({design:{source:'ai',composition:{sections}},budget:{limit:24,used:6,remaining:18}})});
       }
       textRequests++;
       check(payload.tier==='luxury','текстовый запрос не использует Максимум');
