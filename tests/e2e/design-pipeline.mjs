@@ -28,6 +28,21 @@ export async function testDesignPipeline(page) {
     assert.ok(Math.abs(phone.gap-8)<2);
   }finally{await artPage.close();}
 
+  // The primary generation uses this same local two-pass audit on the rendered composition.
+  const layoutQuality=await page.evaluate(async()=>{
+    const {reviewPrimaryLayout}=await import('/studio/primary-layout-quality.js');
+    const snapshot={content:{title:'Offer',description:'Original text'},composition:{sections:[{id:'intro',purpose:'Offer',elements:[
+      {role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1},
+      {role:'text',contentKey:'description',column:1,span:12,row:2,mobileOrder:2,style:{fontSize:12,mobileFontSize:12,lineHeight:150}}
+    ]}]}};
+    const result=await reviewPrimaryLayout(snapshot,{html:'initial'},{validate:()=>({html:'corrected'})});
+    return {quality:result.layoutQuality,original:snapshot.composition.sections[0].elements[1].style.fontSize,corrected:result.snapshot.composition.sections[0].elements[1].style.fontSize};
+  });
+  assert.equal(layoutQuality.quality.status,'corrected');
+  assert.equal(layoutQuality.quality.widths.length,7);
+  assert.ok(layoutQuality.quality.after<layoutQuality.quality.before);
+  assert.equal(layoutQuality.original,12);assert.equal(layoutQuality.corrected,16);
+
   const endpoint='https://example.test/api/generate-landing';
   const start=page.getByRole('button',{name:'ИИ: индивидуальная композиция (предпросмотр)'});
   const preview=page.locator('iframe[title="Экспериментальная ИИ-композиция"]');

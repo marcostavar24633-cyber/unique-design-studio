@@ -2131,6 +2131,11 @@ $('#auto').addEventListener('submit', async e => {
         if(result.primary?.status==='ready'){
           flushScheduledPersist();
           note+=' Индивидуальный AI-дизайн применён к основному сайту.';
+          const layout=design.layoutQuality;
+          if(layout?.status==='corrected')note+=' Адаптивная вёрстка: замечаний '+layout.before+' → '+layout.after+'.';
+          else if(layout?.status==='clean')note+=' Локальная проверка вёрстки: замечаний нет.';
+          else if(layout?.status==='reviewed')note+=' Локальная проверка вёрстки: замечаний '+layout.before+'.';
+          else if(layout?.status==='unavailable')note+=' Локальная проверка вёрстки недоступна.';
         }else{
           state.raw=capturedRaw;
           run();
