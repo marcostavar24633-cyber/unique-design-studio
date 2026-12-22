@@ -91,6 +91,7 @@ try {
       const payload=JSON.parse(request.postData()||'{}');
       if(payload.task==='ai-design-pipeline'){
         designRequests++;
+        check(payload.brief.tier==='luxury','основная AI-композиция не использует Максимум');
         check(payload.maxCalls===16 && ['svg','motion','scene','compare','refine'].every(key=>payload[key]===true),'не включён максимальный AI-пакет');
         const keys=payload.brief.requiredKeys;
         const sections=[];
@@ -100,6 +101,7 @@ try {
         return route.fulfill({status:200,headers:cors,contentType:'application/json',body:JSON.stringify({design:{source:'ai',composition:{sections}},budget:{limit:16,used:6,remaining:10}})});
       }
       textRequests++;
+      check(payload.tier==='luxury','текстовый запрос не использует Максимум');
       return route.fulfill({ status: 503, headers: cors, contentType: 'application/json', body: JSON.stringify({ error: 'mock text AI unavailable' }) });
     }
     if (url.pathname.endsWith('/api/visual-hints')) {
