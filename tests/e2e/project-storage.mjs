@@ -47,18 +47,18 @@ try {
   await page.fill('#qs-brand', 'BACKUP E2E');
   await page.click('#quick-start [type="submit"]');
   await page.waitForFunction(() => document.querySelector('#auto-status').textContent.includes('Готово'), null, { timeout: 20000 });
-  await page.waitForFunction(() => new Promise(resolve => {
-    const request = indexedDB.open('uds-emergency-project-backup', 1);
-    request.onsuccess = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains('state')) { db.close(); resolve(false); return; }
-      const tx = db.transaction('state', 'readonly');
-      const get = tx.objectStore('state').get('latest');
-      get.onsuccess = () => { const ok = get.result?.state?.raw?.brand === 'BACKUP E2E'; db.close(); resolve(ok); };
-      get.onerror = () => { db.close(); resolve(false); };
-    };
-    request.onerror = () => resolve(false);
-  }), null, { timeout: 10000 });
+  // Await the actual read, not the truthiness of a pending Promise. Startup
+  // and idle persistence can finish after the generation UI becomes ready.
+  const committed = await page.evaluate(async () => {
+    const {loadEmergencyBackup} = await import('/studio/project-storage.js');
+    const deadline = performance.now() + 10000;
+    do {
+      const current = await loadEmergencyBackup();
+      if (current?.state?.raw?.brand === 'BACKUP E2E') return current.savedAt;
+      await new Promise(resolve => setTimeout(resolve, 50));
+    } while (performance.now() < deadline);
+    throw new Error('No committed BACKUP E2E revision within 10 seconds');
+  });
   check(await page.locator('#frame').getAttribute('srcdoc').then(html => html.includes('BACKUP E2E')), 'проект не сформирован перед перезагрузкой');
   await page.waitForTimeout(600);
   const backupBeforeReload = await page.evaluate(async () => {
@@ -82,6 +82,7 @@ try {
   });
   const revision = await page.evaluate(async () =>
     (await (await import('/studio/project-storage.js')).loadEmergencyBackup()).savedAt);
+  check(revision >= committed, 'backup revision regressed before navigation');
   await page.goto(base + '/studio/index.html?unreadable', {waitUntil:'networkidle'});
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await page.goto(base + '/studio/index.html', {waitUntil:'networkidle'});
