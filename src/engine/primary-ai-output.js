@@ -5,7 +5,10 @@ import {renderAiComposition} from './ai-composition-render.js';
 import {renderEnrichment} from './ai-enrichment-render.js';
 import {esc,hash,safeUrl} from './util.js';
 
-export function primaryDesignBrief(project,{complete=false}={}){
+// Keep the v1 source key byte-for-byte compatible with exported projects.
+export const PRIMARY_GALLERY_LIMIT=8;
+export function primaryDesignBrief(project,{complete=false,version=1}={}){
+
   const content = Object.fromEntries(Object.entries({title:project.title,description:project.description,about:project.aboutText}).filter(([,v])=>typeof v==='string' && v.trim()));
   if (project.images?.hero) content.hero = {src:project.images.hero,alt:project.images.heroAlt || ''};
   if (project.ctaUrl && project.cta) content.cta = {href:project.ctaUrl,label:project.cta};
@@ -20,14 +23,21 @@ export function primaryDesignBrief(project,{complete=false}={}){
       if (item.image) content[key+'.image']={src:item.image,alt:item.alt || item.title || ''};
     });
   }
+  if(version===2){
+    for(const [index,item] of (project.gallery||[]).slice(0,PRIMARY_GALLERY_LIMIT).entries()){
+      if(!safeUrl(item.src,{image:true}))continue;
+      content['gallery.'+index+'.image']={src:item.src,alt:item.alt||item.caption||''};
+      if(item.caption)content['gallery.'+index+'.caption']=item.caption;
+    }
+  }
   const brief = {brand:project.brand,niche:project.niche,audience:project.targetAudience,
     goal:project.primaryGoal,offer:project.mainOffer,tier:project.tier,character:project.brandCharacter,
     visualDirection:project.visualDirection,language:project.lang,content,requiredKeys:Object.keys(content).filter(k=>['title','description','cta'].includes(k)||k.startsWith('services.')&&!k.endsWith('.image'))};
   if(complete)brief.requiredKeys=Object.keys(content);
   return brief;
 }
-export function primarySourceKey(project){
-  const serialized=JSON.stringify([primaryDesignBrief(project,{complete:true}),project.contacts,project.gallery,project.formAction,project.commerce,project.passthrough?.sitePages]);
+export function primarySourceKey(project,version=1){
+  const serialized=JSON.stringify([primaryDesignBrief(project,{complete:true,version}),project.contacts,project.gallery,project.formAction,project.commerce,project.passthrough?.sitePages]);
   return serialized.length+':'+hash(serialized).toString(16);
 }
 
@@ -38,14 +48,14 @@ function requiredKeys(content){
 // Do not persist provider HTML, CSS or scripts. Rebuild only from the same
 // validated composition and asset renderers used by the experimental editor.
 export function primaryDesignDocument(snapshot, projectId, project){
-  if(snapshot?.version!==1||snapshot.projectId!==projectId||(!project&&(!snapshot.content||typeof snapshot.content!=='object'||Array.isArray(snapshot.content))))return null;
-  if(project && snapshot.sourceKey!==primarySourceKey(project))return null;
+  if(![1,2].includes(snapshot?.version)||snapshot.projectId!==projectId||(!project&&(!snapshot.content||typeof snapshot.content!=='object'||Array.isArray(snapshot.content))))return null;
+  if(project && snapshot.sourceKey!==primarySourceKey(project,snapshot.version))return null;
   try{
     const checked=validateAiComposition(snapshot.composition);
     if(!checked.valid)return null;
-    const brief=project?primaryDesignBrief(project,{complete:true}):null;
+    const brief=project?primaryDesignBrief(project,{complete:true,version:snapshot.version}):null;
     const content=brief?brief.content:snapshot.content;
-    const review=reviewAiComposition(checked.composition,{content,requiredKeys:brief?brief.requiredKeys:requiredKeys(content)});
+    const review=reviewAiComposition(checked.composition,{content,requiredKeys:brief?brief.requiredKeys:snapshot.version===2?Object.keys(content):requiredKeys(content)});
     if(review.issues.some(i=>i.severity==='critical'||i.severity==='high'))return null;
     const base=renderAiComposition(checked.composition,content);
     const rendered=snapshot.assets?renderEnrichment(base,checked.composition,snapshot.assets,{interactive:true}):base;
@@ -59,7 +69,7 @@ export function primaryDesignDocument(snapshot, projectId, project){
       if(url)links.push('<a href="'+esc(url)+'">'+esc(value)+'</a>');
     }
     const contact=links.length?'<footer class="uds-primary-contact" id="contact"><div id="contacts"><h2>'+(ru?'Контакты':'Contact')+'</h2>'+links.join('')+'</div></footer>':'';
-    const gallery=(project?.gallery||[]).filter(item=>safeUrl(item.src,{image:true})).map(item=>'<figure><img loading="lazy" src="'+esc(item.src)+'" alt="'+esc(item.alt||item.caption||'')+'">'+(item.caption?'<figcaption>'+esc(item.caption)+'</figcaption>':'')+'</figure>').join('');
+    const gallery=(project?.gallery||[]).slice(snapshot.version===2?PRIMARY_GALLERY_LIMIT:0).filter(item=>safeUrl(item.src,{image:true})).map(item=>'<figure><img loading="lazy" src="'+esc(item.src)+'" alt="'+esc(item.alt||item.caption||'')+'">'+(item.caption?'<figcaption>'+esc(item.caption)+'</figcaption>':'')+'</figure>').join('');
     const galleryHtml=gallery?'<section class="uds-primary-gallery" id="gallery"><h2>'+(ru?'Галерея':'Gallery')+'</h2><div>'+gallery+'</div></section>':'';
     let markup=rendered.html.replace('<main class="ai-composition">','<main class="ai-composition" id="uds-main">');
     if(content.cta?.href)markup=markup.replace('<a href="'+esc(content.cta.href)+'">','<a data-cta="primary" href="'+esc(content.cta.href)+'">');
@@ -75,7 +85,7 @@ export function primaryDesignDocument(snapshot, projectId, project){
 export function resolvePrimaryDesign(project){
   const snapshot=project.passthrough?.aiPrimaryDraft;
   if(!snapshot)return {status:'none'};
-  if(snapshot.sourceKey!==primarySourceKey(project))return {status:'stale'};
+  if(snapshot.sourceKey!==primarySourceKey(project,snapshot.version))return {status:'stale'};
   if(project.commerce===true||project.formAction||project.passthrough?.sitePages)return {status:'unsupported'};
   const document=primaryDesignDocument(snapshot,project.id,project);
   return document?{status:'ready',...document}:{status:'invalid'};

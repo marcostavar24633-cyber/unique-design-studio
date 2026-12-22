@@ -1,5 +1,6 @@
 import {inspectLayout, correctTypography, improvesLayout} from './ai-layout-review.js';
 import {validateVisualReview, improvesVisualReview} from '../src/engine/ai-visual-critic.js';
+import {planScenePlacement} from '../src/engine/ai-scene-placement.js';
 
 // Only the isolated, script-free draft is rasterized. Never capture the editor or desktop.
 async function snapshot(doc,width,sectionId){
@@ -38,7 +39,7 @@ async function snapshot(doc,width,sectionId){
  return canvas.toDataURL('image/png');
 }
 
-export async function evaluateDraft(draft,url,active,signal,previous,sectionId){
+export async function evaluateDraft(draft,url,active,signal,previous,sectionId,previousOrbit){
  const images={};
  const issues=await inspectLayout(draft,async(doc,width)=>{
   if(!active())throw Error('Stale');
@@ -51,7 +52,23 @@ export async function evaluateDraft(draft,url,active,signal,previous,sectionId){
  if(!response.ok)throw Error('Review unavailable');
  const review=validateVisualReview((await response.json()).review);
  if(!review||review.scores.motion!==0)throw Error('Invalid review');
- return {review,issues,images};
+ const staticReview={...review,issues:[...review.issues]};
+ const spatial=draft.assets?.spatial;
+ const placement=spatial?.scene?planScenePlacement(draft.composition,spatial.placement?.sectionId):null;
+ // Locally sample the scene only for a whole draft or the section that owns it.
+ // No extra images leave the device; the existing visual provider request is unchanged.
+ if(spatial?.scene&&(sectionId===undefined||placement?.sectionId===sectionId)){
+  const audit=previousOrbit!==undefined?previousOrbit:
+   await (await import('./scene-orbit-review.js')).auditSceneOrbit(spatial.scene,{active:()=>active()&&!signal?.aborted});
+  if(!active()||signal?.aborted)throw Error('Stale');
+  if(audit){
+   review.issues.push(...audit.issues);
+   if(!audit.issues.length)review.issues.push({severity:'low',message:'3D: четыре ракурса проверены, пустых или обрезанных кадров не найдено. Плавность в реальном времени не оценивалась.'});
+   review.orbitAudit=audit;
+   if(audit.issues.some(i=>i.severity==='high'||i.severity==='critical'))review.passed=false;
+  }else review.issues.push({severity:'low',message:'3D: локальная проверка четырёх ракурсов недоступна (WebGL). Оценка движения не подтверждена.'});
+ }
+ return {review,staticReview,issues,images};
 }
 
 export async function checkAndRepair(draft,url,active,signal,progress,sectionId){
@@ -67,9 +84,9 @@ export async function checkAndRepair(draft,url,active,signal,progress,sectionId)
  if(!active()||!improvesLayout(before.issues,next))return {before};
  progress();
  try{
-  const after=await evaluateDraft(candidate,url,active,signal,before.images,sectionId);
+  const after=await evaluateDraft(candidate,url,active,signal,before.images,sectionId,before.review.orbitAudit??null);
   if(!after)return {before};
-  const improved=improvesLayout(before.issues,after.issues)&&improvesVisualReview(before.review,after.review);
+  const improved=improvesLayout(before.issues,after.issues)&&improvesVisualReview(before.staticReview,after.staticReview);
   return {before,after,candidate:improved?candidate:null};
  }catch{return {before,failed:true};}
 }

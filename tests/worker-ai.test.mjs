@@ -1156,3 +1156,13 @@ test('UX invalid JSON is retried once, and client exposes safe exact contract co
  assert.equal(preview.source,'unavailable');assert.equal(preview.failureStage,'ux');assert.equal(preview.failureKind,'stage-response');
  assert.deepEqual(preview.failureDetails,['ux-sections']);assert.equal(preview.budget.used,3);
 });
+
+test('visual hints returns one bounded optional photo direction without an extra inference',async()=>{
+ const answer={niche:'car service',setting:'brick workshop',hero:'mechanic inspecting suspension',items:{},gallery:[],photography:{light:'soft amber side light',heroFraming:'low diagonal view',heroLens:50,serviceLens:999,serviceBackground:'x'.repeat(160),colorMood:'кириллица',unexpected:'ignore'}};
+ const env=aiReturning(JSON.stringify(answer));
+ const res=await worker.fetch(new Request('https://w.dev/api/visual-hints',{method:'POST',headers:{Origin:ORIGIN,'Content-Type':'application/json','CF-Connecting-IP':'10.9.9.17'},body:JSON.stringify({niche:'автосервис',artDirection:'Matte graphite, warm brass'})}),env);
+ const body=await res.json();
+ assert.equal(res.status,200);assert.equal(env.calls.length,1);assert.equal(env.calls[0].max_tokens,1300);
+ assert.match(env.calls[0].messages[0].content,/Matte graphite, warm brass/);
+ assert.deepEqual(body.hints.photography,{light:'soft amber side light',heroFraming:'low diagonal view',serviceBackground:'x'.repeat(120),heroLens:50});
+});

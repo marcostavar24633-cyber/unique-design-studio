@@ -73,3 +73,29 @@ test('individual generation preserves a manual edit made during the request', as
   assert.deepEqual(requests, [['https://example.test/api/generate-image', { prompt: 'custom', aspect: '3:2' }]]);
   assert.equal(state.raw.images.hero, 'manual');
 });
+
+test('existing hints request receives project art direction and its result reaches the image request',async()=>{
+ const {photoPrompt}=await import('../src/engine/photo-brief.js');
+ const state={raw:{id:'original'}},requests=[];
+ const project={niche:'автосервис',visualDirection:'Matte graphite and orange reflections',brandCharacter:'Precise',targetAudience:'Restoration specialists'};
+ const generate=vm.runInNewContext('('+fn+')',{
+  state,result:{project,concept:{visualSystem:{graphicDirection:'cinematic'}}},URL,location:{href:'https://example.test/'},
+  imageSlots:()=>({slots:[{id:'hero',role:'hero',filled:false,aspect:'16:9'}]}),
+  MAX_SERVICE_PHOTOS:6,GALLERY_FRAMES:8,CASE_IMAGE_LIMIT:3,IMAGE_CONCURRENCY:1,
+  currentAnalysis:()=>({imagePrompts:['Suspension close up']}),photoPrompt,
+  fetch:async(url,init)=>{
+   requests.push([url.toString(),JSON.parse(init.body)]);
+   if(requests.length===1)return {ok:true,json:async()=>({hints:{niche:'car service',hero:'mechanic inspecting a coil spring',photography:{light:'warm sidelight',heroFraming:'low diagonal angle',heroLens:50}}})};
+   state.raw={id:'different'};
+   return {ok:false,status:503,json:async()=>({})};
+  }
+ });
+ await assert.rejects(generate('/api/generate-landing','original'),/Проект изменён/);
+ assert.equal(requests.length,2);
+ assert.match(requests[0][0],/visual-hints$/);
+ assert.match(requests[0][1].artDirection,/Matte graphite.*Precise.*Restoration specialists/);
+ assert.match(requests[1][0],/generate-image$/);
+ assert.match(requests[1][1].prompt,/coil spring/);
+ assert.match(requests[1][1].prompt,/50mm lens/);
+ assert.match(requests[1][1].prompt,/warm sidelight/);
+});

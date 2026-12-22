@@ -95,3 +95,50 @@ test('primary editor commits content and style to the same authoritative project
  assert.throws(()=>preparePrimaryEdit(active,active.aiPrimaryDraft,{...draft,composition:{sections:[]}}),/проверку/);
  assert.throws(()=>preparePrimaryEdit(active,active.aiPrimaryDraft,{...draft,content:{...draft.content,cta:{href:'javascript:alert(1)',label:'bad'}}}),/Некорректный адрес/);
 });
+
+test('gallery is designed by AI in v2, without a duplicated stock grid; extras and v1 remain available',async()=>{
+ const {generate}=await import('../src/engine/index.js');
+ const {primarySourceKey,primaryDesignBrief,PRIMARY_GALLERY_LIMIT}=await import('../src/engine/primary-ai-output.js');
+ const {readPrimaryEditor,preparePrimaryEdit}=await import('../studio/primary-ai-editor.js');
+ const gallery=Array.from({length:10},(_,i)=>({src:'https://example.test/photo-'+i+'.jpg',caption:'Scene '+i,alt:'View '+i}));
+ const input={...raw,gallery};
+ const project=normalizeProject(input);
+ const mock=body=>{
+  const keys=body.brief.requiredKeys;
+  const sections=[];
+  for(let i=0;i<keys.length;i+=8)sections.push({id:'group-'+i,purpose:'Content '+i,elements:keys.slice(i,i+8).map((key,j)=>({role:key==='title'?'heading':key==='cta'?'action':key.endsWith('.image')?'image':'text',contentKey:key,column:1,span:12,row:j+1,mobileOrder:j+1}))});
+  return {source:'ai',composition:{sections}};
+ };
+ let calls=0;
+ const r=await generatePrimaryComposition(input,{endpoint,fetch:async(_,init)=>{
+  calls++;const body=JSON.parse(init.body);
+  assert.equal(body.brief.content['gallery.0.image'].role,'image');
+  assert.equal(body.brief.content['gallery.0.image'].src,undefined);
+  assert.equal(body.brief.content['gallery.0.caption'],'Scene 0');
+  assert.equal(body.brief.content['gallery.8.image'],undefined);
+  return new Response(JSON.stringify({design:mock(body)}));
+ }});
+ assert.equal(calls,1);assert.equal(r.status,'ready');assert.equal(r.snapshot.version,2);
+ const {content,...snapshot}=r.snapshot;
+ const active=generate({...input,aiPrimaryDraft:snapshot});
+ assert.equal(active.primary.status,'ready');
+ for(const item of gallery)assert.equal(active.html.split('src="'+item.src+'"').length,2);
+ assert.match(active.html,/<section class="uds-primary-gallery"/);
+ assert.equal(figureCount(active.html),2);
+ function figureCount(html){return (html.match(/<figure>/g)||[]).length;}
+ assert.equal(generate(JSON.parse(JSON.stringify(active.exported))).html,active.html);
+ const draft=readPrimaryEditor(active.exported);
+ const edit={...draft,content:{...draft.content,'gallery.0.caption':'New caption','gallery.0.image':{...draft.content['gallery.0.image'],alt:'New alt'}}};
+ const next=preparePrimaryEdit(active.exported,active.exported.aiPrimaryDraft,edit);
+ assert.equal(next.gallery[0].caption,'New caption');
+ assert.equal(next.gallery[0].alt,'New alt');
+ assert.equal(generate(next).primary.status,'ready');
+ assert.match(generate(next).html,/New caption/);
+ const legacyBrief=primaryDesignBrief(project,{complete:true});
+ const legacy={version:1,projectId:project.id,sourceKey:primarySourceKey(project),composition:mock({brief:legacyBrief}).composition};
+ const restored=generate({...input,aiPrimaryDraft:legacy});
+ assert.equal(restored.primary.status,'ready');
+ assert.equal(figureCount(restored.html),gallery.length);
+ assert.equal(PRIMARY_GALLERY_LIMIT,8);
+ assert.equal(generate({...next,gallery:next.gallery.slice(1)}).primary.status,'stale');
+});

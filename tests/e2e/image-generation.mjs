@@ -94,6 +94,7 @@ try {
         check(payload.brief.tier==='luxury','основная AI-композиция не использует Максимум');
         check(payload.maxCalls===24 && payload.qualityProfile==='maximum' && ['svg','motion','scene','compare','refine'].every(key=>payload[key]===true),'не включён максимальный AI-пакет');
         const keys=payload.brief.requiredKeys;
+        check(keys.some(k=>/^gallery\.\d+\.image$/.test(k)),'галерея не передана AI-архитектору');
         const sections=[];
         for(let i=0;i<keys.length;i+=8){
           sections.push({id:'group-'+i,purpose:'Content '+i,elements:keys.slice(i,i+8).map((key,j)=>({role:key==='title'?'heading':key==='cta'?'action':key==='hero'||key.endsWith('.image')?'image':'text',contentKey:key,column:1,span:12,row:j+1,mobileOrder:j+1}))});
@@ -202,6 +203,9 @@ try {
   check(snapshot.hero.startsWith('data:image/'), 'сгенерированное главное фото не сохранено в images.hero');
   check(new Set([snapshot.hero, ...snapshot.gallerySources, ...snapshot.serviceSources]).size === 1 + snapshot.gallerySources.length + snapshot.serviceSources.length, 'повторяющиеся изображения сохранены');
   check(snapshot.gallery > 0, 'сгенерированные изображения не добавлены в галерею');
+  const primaryHtml=await page.locator('#frame').getAttribute('srcdoc');
+  check(snapshot.gallerySources.every(src=>primaryHtml.includes(src)), 'фотографии галереи отсутствуют в AI HTML');
+  check(!primaryHtml.includes('<section class="uds-primary-gallery"'), 'новый AI-сайт дублирует галерею стандартной секцией');
   check(snapshot.galleryCaptions.length >= snapshot.gallery && snapshot.galleryCaptions.every(title => !/галерея|кадр\s*\d/i.test(title)),
     'сгенерированные фото галереи не получили осмысленные названия');
   check([...snapshot.gallerySources, ...snapshot.serviceSources].every(src => typeof src === 'string' && src.startsWith('data:image/')), 'галерея или услуги содержат не встроенный image data URI');

@@ -3285,6 +3285,8 @@ async function generateProjectImages(endpoint, expectedProjectId, onProgress = (
       .filter(Boolean).join('\n').slice(0, 600);
     const hintsResponse = await fetch(hintsEndpoint.toString(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       niche: generationProject.niche || '', details: photoDetails,
+      artDirection: [generationProject.visualDirection, generationProject.brandCharacter, generationProject.targetAudience]
+        .map(value=>typeof value==='string'?value.trim().slice(0,140):'').filter(Boolean).join(' | ').slice(0,450),
       items: targets.filter(slot => slot.role === 'service' || slot.role === 'case').map(slot => slot.label),
     }) });
     const hintsPayload = await hintsResponse.json().catch(() => ({}));
