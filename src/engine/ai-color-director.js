@@ -24,4 +24,22 @@ export function validateColorDirections(input){
  }
  return palettes;
 }
-export const colorDirectionInstruction='Create ten genuinely distinct project-specific color palettes, not a fixed catalog. Respect supplied brand colors, image context and audience. Each palette has name, background, surface, text, muted, accent, onAccent (six-digit HEX). Text and muted contrast at least 4.5:1 on background and surface, accent at least 3:1 on both, onAccent at least 4.5:1 on accent. Explore distinct hue families, saturation levels, light and dark tonal strategies where appropriate, and warm or cool neutrals rather than merely swapping accents. Establish a dominant neutral, supporting surface and purposeful accent; reserve the strongest saturation for key actions. Avoid generic purple-blue gradients unless justified by the brief. Preserve explicit brand constraints and do not sacrifice contrast for variety. Return them as colorPalettes.';
+export const colorDirectionInstruction='Create exactly one project-specific color palette for this concept, not a catalog of alternatives. Respect supplied brand colors, image context and audience. Return colorPalettes as an array with one object: name, background, surface, text, muted, accent, onAccent (six-digit HEX). Text and muted contrast at least 4.5:1 on background and surface, accent at least 3:1 on both, onAccent at least 4.5:1 on accent. Select a dominant neutral, supporting surface and purposeful accent from the concept; reserve the strongest saturation for key actions. Avoid generic purple-blue gradients unless justified by the brief. Preserve explicit brand constraints and do not sacrifice contrast for variety.';
+
+// Generation-only handoff. Explicit UI color choices take precedence, including
+// a single explicit channel if the proposed counterpart would reduce contrast.
+export function applyCreativePalette(composition,direction){
+ const palette=validateColorDirections(direction?.colorPalettes)[0];
+ if(!palette)return composition;
+ function fill(style={},base){
+  const background=style.background??base.background;
+  const foreground=style.foreground??base.foreground;
+  return contrast(background,foreground)>=4.5?{...style,background,foreground}:style;
+ }
+ const pageStyle=fill(composition.pageStyle,{background:palette.background,foreground:palette.text});
+ const base=pageStyle.background&&pageStyle.foreground
+  ?{background:pageStyle.background,foreground:pageStyle.foreground}
+  :{background:palette.background,foreground:palette.text};
+ const sections=composition.sections.map(section=>({...section,style:fill(section.style,base)}));
+ return {...composition,pageStyle,sections};
+}

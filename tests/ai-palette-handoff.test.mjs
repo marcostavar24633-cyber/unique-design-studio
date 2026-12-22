@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {applyCreativePalette,colorDirectionInstruction} from '../src/engine/ai-color-director.js';
+import {validateCreativeDirection} from '../src/engine/ai-creative-direction.js';
+import {generateAiDesign} from '../src/engine/ai-design-pipeline.js';
+import {renderAiComposition} from '../src/engine/ai-composition-render.js';
+const dark={name:'Deep forest',background:'#102A20',surface:'#183A2A',text:'#FFFFFF',muted:'#DDDDDD',accent:'#AADD99',onAccent:'#112211'};
+const light={name:'Paper',background:'#FFFFFF',surface:'#EEEEEE',text:'#111111',muted:'#333333',accent:'#224466',onAccent:'#FFFFFF'};
+const direction={concept:'Original',audience:'Readers',visualLanguage:'Grid',typography:'Clear',colorStrategy:'Contrast',imagery:'Vector',motion:'Static',goals:['Explain'],colorPalettes:[dark,light]};
+const brief={content:{title:'Offer'},requiredKeys:['title']};
+const ux={sections:[{id:'intro',purpose:'Offer',journey:'Discover',mobilePriority:'Title',contentKeys:['title']}]};
+const ui={sections:[{id:'intro',purpose:'Offer',style:{padding:40},elements:[{role:'heading',contentKey:'title',column:1,span:12,row:1,mobileOrder:1}]}]};
+test('one AI palette per concept reaches HTML and CSS without a fourth call; legacy directions still read',async()=>{
+ assert.match(colorDirectionInstruction,/exactly one/);
+ assert.equal(validateCreativeDirection(direction).direction.colorPalettes.length,2);
+ const calls=[];
+ const r=await generateAiDesign(brief,{request:async(prompt,{stage})=>{
+  calls.push(stage);
+  if(stage==='creative')return direction;
+  assert.ok(prompt.includes(dark.background));
+  assert.ok(!prompt.includes('Paper'));
+  return stage==='ux'?ux:ui;
+ }});
+ assert.equal(r.source,'ai');
+ assert.deepEqual(calls,['creative','ux','ui']);
+ assert.equal(r.direction.colorPalettes.length,1);
+ assert.equal(r.composition.pageStyle.background,dark.background);
+ assert.equal(r.composition.sections[0].style.foreground,dark.text);
+ assert.equal(r.composition.sections[0].style.padding,40);
+ assert.ok(r.warnings.includes('creative palette applied'));
+ const rendered=renderAiComposition(r.composition,brief.content);
+ assert.ok(rendered.html.includes(dark.background));
+ assert.ok(rendered.css.includes('body{background:'+dark.background));
+ assert.equal(ui.sections[0].style.background,undefined);
+});
+test('explicit colors and geometry take precedence; unstyled sections inherit the page',()=>{
+ const explicit={...ui,pageStyle:{background:'#F5E9CE',foreground:'#222222',bodyFont:'editorial'},sections:[...ui.sections,{...ui.sections[0],id:'other',style:{background:'#222222',foreground:'#EEEEEE',padding:80}}]};
+ const r=applyCreativePalette(explicit,direction);
+ assert.deepEqual(r.pageStyle,explicit.pageStyle);
+ assert.equal(r.sections[0].style.background,'#F5E9CE');
+ assert.deepEqual(r.sections[1],explicit.sections[1]);
+ assert.equal(r.sections[0].elements,ui.sections[0].elements);
+ assert.equal(explicit.sections[0].style.background,undefined);
+});
+test('invalid palette is ignored; incompatible partial colors are not overwritten',()=>{
+ assert.equal(applyCreativePalette(ui,{colorPalettes:[{...dark,text:'#102A20'}]}),ui);
+ const partial={...ui,sections:[{...ui.sections[0],style:{background:'#EEEEEE'}}]};
+ assert.deepEqual(applyCreativePalette(partial,direction).sections[0].style,partial.sections[0].style);
+ const compatible={...ui,sections:[{...ui.sections[0],style:{background:'#123111'}}]};
+ assert.equal(applyCreativePalette(compatible,direction).sections[0].style.foreground,'#FFFFFF');
+});

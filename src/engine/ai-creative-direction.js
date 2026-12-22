@@ -40,6 +40,7 @@ export async function generateCreativeDirection(brief,{request}={}){
  try{
   const response=await request(buildCreativeDirectionPrompt(brief));
   const checked=validateCreativeDirection(typeof response==='string'?JSON.parse(response):response);
+  if(checked.valid&&checked.direction.colorPalettes?.length>1)checked.direction.colorPalettes=checked.direction.colorPalettes.slice(0,1);
   return {...checked,source:checked.valid?'ai':'unavailable',...(checked.valid?{}:{failureKind:'stage-response'})};
  }catch{return {source:'unavailable',direction:null,errors:['Creative direction generation failed'],failureKind:'response-unavailable'};}
 }
