@@ -18,7 +18,7 @@ import { inspectLayout, correctTypography, improvesLayout, renderDraft, widths }
 import { listProjectVersions, saveProjectVersion, getProjectVersion, deleteProjectVersion, compareProjectSnapshots } from './project-history.js';
 import { flushPending as flushEmergencyBackup, scheduleEmergencyBackup, loadEmergencyBackup } from './project-storage.js';
 import { STYLE_PRESETS } from '../src/style-presets.js';
-import { ARCHETYPES, LEGACY_LABELS, LIBRARY_KEY, TIERS, MECHANICS, MASKS, TEXT_EFFECTS, WEB_FONT_PAIRS, GRAPHIC_DIRECTIONS, ART_DIRECTION_PRESETS, NAV_LABELS, autopilot, buildConcept, buildSpec, fromAiLanding, buildPrompt, exportProject, generate, normalizeLibrary, normalizeProject, referencesFor, similarity, qualityReport, qualityStageStatus, fixAndRecheck, QUALITY_CATEGORIES, SEVERITY_LABELS, imageSlots, GALLERY_FRAMES, CASE_IMAGE_LIMIT, slotBrief, imageTaskPackage, applyApprovedDesignPatch, photoPrompt, loadPromptRegistry, activePrompt, reviewGeneratedContent, listVisualIdentityOptions, CINEMATIC_PRESETS, describeCinematicLayers, TRANSITION_LIMITS, describeTransition, CARD_SHAPES, REVEALS, BUTTONS, CARD_EFFECTS, HERO_EFFECTS, describeEffects, TYPE_STYLES, SECTION_LAYOUTS, TEXT_ANIMATIONS, BUTTON_ANIMATIONS, canvasFanPlacements } from '../src/engine/index.js';
+import { ARCHETYPES, LEGACY_LABELS, LIBRARY_KEY, MECHANICS, MASKS, TEXT_EFFECTS, WEB_FONT_PAIRS, GRAPHIC_DIRECTIONS, ART_DIRECTION_PRESETS, NAV_LABELS, autopilot, buildConcept, buildSpec, fromAiLanding, buildPrompt, exportProject, generate, normalizeLibrary, normalizeProject, referencesFor, similarity, qualityReport, qualityStageStatus, fixAndRecheck, QUALITY_CATEGORIES, SEVERITY_LABELS, imageSlots, GALLERY_FRAMES, CASE_IMAGE_LIMIT, slotBrief, imageTaskPackage, applyApprovedDesignPatch, photoPrompt, loadPromptRegistry, activePrompt, reviewGeneratedContent, listVisualIdentityOptions, CINEMATIC_PRESETS, describeCinematicLayers, TRANSITION_LIMITS, describeTransition, CARD_SHAPES, REVEALS, BUTTONS, CARD_EFFECTS, HERO_EFFECTS, describeEffects, TYPE_STYLES, SECTION_LAYOUTS, TEXT_ANIMATIONS, BUTTON_ANIMATIONS, canvasFanPlacements } from '../src/engine/index.js';
 
 const STORE = 'uds:studio:v1';
 const PREVIEW_STORE = 'uds:design-preview:v1';
@@ -730,7 +730,6 @@ $('#quick-start')?.addEventListener('submit', e => {
   resetDesignSource();
   $('#auto-niche').value = niche;
   $('#auto-brand').value = $('#qs-brand').value.trim();
-  $('#auto-tier').value = $('#qs-tier').value;
   openWorkspace('create');
   $('#auto').requestSubmit();
 });
@@ -783,7 +782,6 @@ const GROUPS = [
     ['@navStyle', 'Стиль шапки и навигации', 'navStyle', '20 вариантов расположения шапки, независимо от архитектуры страницы.'],
     ['@arch', 'Архитектура главной страницы', 'arch'], ['@palette', 'Палитра', 'palette'], ['@accent', 'Акцентный цвет', 'accent'],
     ['@visualIdentity', 'Новая визуальная система', 'visualIdentity', 'Новая система: палитры по нише, геометрия, типографика и интервалы. Можно включить отдельно, не меняя старые проекты.'],
-    ['@tier', 'Класс', 'tier', 'Премиум и люкс меняют композицию, шрифты, палитру, кнопки и тон текстов'],
     ['@mechanic', 'Поведение карточек', 'mechanic', 'Авто — движок выбирает по архитектуре и данным: раскрытие, переворот, колода, лента или мозаика. Всё работает с клавиатуры и без анимации'],
     ['@imageMask', 'Форма фотографий', 'imageMask', 'Авто — по форме углов и характеру бренда. Маска применяется только к фото, рамки фокуса не обрезаются'],
     ['@graphicDirection', 'Направление графики', 'graphicDirection', 'Стиль фото и заданий на графику: кинематографичная съёмка, макрофактура, студийная съёмка товара и др. Авто — по нише'],
@@ -1201,7 +1199,6 @@ function buildForm() {
         <label for="${id}-shape">Геометрия</label><select id="${id}-shape" data-special="visualIdentityShape"><option value="">Автоматически</option>${options.shapes.map(item => `<option value="${item.id}"${shape === item.id ? ' selected' : ''}>${esc(item.id)} — ${esc(item.card)}</option>`).join('')}</select>
         <small>Предпросмотр обновится автоматически. Выбор сохраняется вместе с проектом.</small>`;
     }
-    else if (type === 'tier') control = `<select id="${id}" data-special="tier"${d}>${Object.entries(TIERS).map(([k, v]) => `<option value="${k}"${p.tier === k ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
     else if (type === 'promptMode') control = `<select id="${id}" data-special="promptMode">${[['append', 'Дополнить стандартный — мои указания важнее'], ['replace', 'Заменить стандартный моим']].map(([k, v]) => `<option value="${k}"${p.customPromptMode === k ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
     else if (type === 'mechanic') control = `<select id="${id}" data-special="mechanic"${d}><option value="">Авто</option>${Object.entries(MECHANICS).map(([k, v]) => `<option value="${k}"${state.raw.itemsMechanic === k ? ' selected' : ''}>${esc(v.split(':')[0])}</option>`).join('')}</select>`;
     else if (type === 'imageMask') { const dict = MASKS; control = `<select id="${id}" data-special="${type}"${d}><option value="">Авто</option>${Object.entries(dict).map(([k, v]) => `<option value="${k}"${state.raw[type] === k ? ' selected' : ''}>${esc(v.split(':')[0])}</option>`).join('')}</select>`; }
@@ -1924,6 +1921,8 @@ window.addEventListener('pageshow', resetDesignSource);
 resetDesignSource();
 
 // ---------- Автопилот ----------
+// Maximum is the strongest existing generation tier; keep legacy project data unchanged.
+const MAX_GENERATION_TIER = 'luxury';
 try {
   $('#auto-endpoint').value = localStorage.getItem('uds:ai-endpoint') || getDefaultAiEndpoint();
   $('#auto-prompt').value = localStorage.getItem('uds:custom-prompt') || '';
@@ -1934,7 +1933,7 @@ $('#auto').addEventListener('submit', async e => {
   e.preventDefault();
   userStartedProject = true;
   const input = {
-    niche: $('#auto-niche').value.trim(), tier: $('#auto-tier').value, brand: $('#auto-brand').value.trim(), city: $('#auto-city').value.trim(),
+    niche: $('#auto-niche').value.trim(), tier: MAX_GENERATION_TIER, brand: $('#auto-brand').value.trim(), city: $('#auto-city').value.trim(),
     surfaceDepth: resolveSurfaceDepth($('#auto-surface-depth')?.value),
     details: $('#auto-details').value.trim(), mainOffer: $('#auto-offer').value.trim(), targetAudience: $('#auto-audience').value.trim(),
     services: $('#auto-services').value.trim(), email: $('#auto-email').value.trim(), phone: $('#auto-phone').value.trim(),
@@ -3020,7 +3019,6 @@ $('#form').addEventListener('input', e => {
   }
   else if (t.dataset.special === 'visualIdentityPalette') { if (t.value) state.raw.visualIdentityPaletteId = t.value; else delete state.raw.visualIdentityPaletteId; }
   else if (t.dataset.special === 'visualIdentityShape') { if (t.value) state.raw.visualIdentityShapeId = t.value; else delete state.raw.visualIdentityShapeId; }
-  else if (t.dataset.special === 'tier') state.raw.tier = t.value;
   else if (t.dataset.special === 'promptMode') state.raw.customPromptMode = t.value;
   else if (t.dataset.special === 'accent') { state.raw.accent = t.value; state.raw.accentLocked = true; }
   else if (t.dataset.special === 'accent-auto') {
