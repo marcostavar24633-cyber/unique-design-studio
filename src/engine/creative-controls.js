@@ -37,12 +37,13 @@ export function defaultCreativeControl(seed=''){
  let h=0;for(const c of String(seed))h=(Math.imul(h,31)+c.codePointAt(0))>>>0;
  return CREATIVE_CONTROL_IDS[h%CREATIVE_CONTROL_IDS.length];
 }
-export function creativeControlCss(id,ai=false){
+export function creativeControlCss(id,ai=false,hasSpatial=false){
  if(!isCreativeControl(id))return '';
  const [,radius,surface,shadow,hover,press]=materials[id];
  // No overlays intercept pointer events or reduce the text contrast. Both modes
  // retain their contextual foreground/background pair, even without color-mix.
  // Respect validated AI-authored 3D surfaces, including their contour, material and geometry.
- const s=ai?':is(.ai-element:not([data-ai-spatial-ui="surface"]) a,.uds-primary-nav .uds-nav-cta,.uds-primary-nav .uds-ai-menu summary)':':is(.ds-button,.nav .uds-control)';
+ const action=hasSpatial?'.ai-element:not([data-ai-spatial-ui="surface"]) a':'.ai-element a';
+ const s=ai?':is('+action+',.uds-primary-nav .uds-nav-cta,.uds-primary-nav .uds-ai-menu summary)':':is(.ds-button,.nav .uds-control)';
  return `${s}{--uds-control:${id};border-radius:${radius}!important;background-image:${surface};${id==='liquid-glass'?'backdrop-filter:blur(8px) saturate(1.15);':''}box-shadow:${shadow};text-decoration:none}@media(prefers-reduced-motion:no-preference){${s}{transition:transform .23s ease}${s}:hover{transform:${hover}}${s}:active{transform:${press}}}@media(prefers-reduced-motion:reduce){${s}{transition:none;transform:none!important}}`;
 }

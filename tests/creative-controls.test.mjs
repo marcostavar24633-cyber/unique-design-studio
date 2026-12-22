@@ -51,5 +51,5 @@ test('AI pageStyle accepts only creative style IDs and selects one material even
  const names=Array.from({length:20},(_,i)=>'Brand '+i);
  assert.ok(new Set(names.map(defaultCreativeControl)).size>=8);
  assert.match(renderPageStyle(undefined,'Brand 1'),/--uds-control:/);
- assert.ok(renderPageStyle({controlStyle:'crystal'}).includes('.ai-element:not([data-ai-spatial-ui="surface"]) a'), 'preserve explicit AI spatial materials and contour');
+ assert.ok(renderPageStyle({controlStyle:'crystal'},'',true).includes('.ai-element:not([data-ai-spatial-ui="surface"]) a'), 'preserve explicit AI spatial materials and contour');
 });
