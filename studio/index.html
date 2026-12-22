@@ -161,6 +161,8 @@
         </details>
         <div class="field"><label for="auto-library">Источник дизайна</label><select id="auto-library" autocomplete="off" aria-describedby="auto-library-h"><option value="off" selected>Собственная генерация</option><option value="auto">Подобрать профили из библиотеки</option><option value="specific">Выбрать профиль из библиотеки</option></select><small id="auto-library-h"></small><div class="field" id="auto-library-profile-field" hidden><label for="auto-library-profile">Профиль для сайта</label><select id="auto-library-profile"><option value="">Выберите профиль</option></select></div></div>
         <button type="submit" class="primary wide" id="auto-go">Сгенерировать всё</button>
+        <p class="note">При подключении AI после текстов и фото автоматически запускается индивидуальный дизайн (до 16 обращений к Worker на дизайн).</p>
+        <button type="button" id="auto-cancel-design" hidden>Остановить AI-проектирование</button>
         <div id="auto-progress" class="auto-progress" hidden data-state="running" aria-live="polite">
           <div class="auto-progress-heading"><b id="auto-progress-stage">Подготовка проекта</b><strong id="auto-progress-value">0%</strong></div>
           <div class="auto-progress-track" role="progressbar" aria-label="Ход генерации" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="auto-progress-bar"></span></div>
@@ -232,6 +234,7 @@
       <button type="button" data-refresh-design>Новый вариант дизайна</button>
       <button type="button" data-refresh-effects>Новый вариант эффектов</button>
       <button type="button" data-demo-ack hidden>Я заменил примеры на проверенные данные</button>
+      <p id="primary-design-status" class="note" role="status" hidden></p><button type="button" id="primary-design-edit" hidden>Редактировать AI-дизайн</button>
     </section>
     <section id="view-preview" role="tabpanel" aria-labelledby="tab-preview" class="view view--preview"><iframe id="frame" title="Предпросмотр страницы" sandbox="allow-scripts"></iframe><button type="button" id="arrange-toggle" class="preview-fullscreen preview-arrange" aria-pressed="false" title="Перетаскивать, выбирать и менять элементы на странице">✎ <span>Редактировать на странице</span></button><button type="button" id="canvas-options-trigger" class="preview-fullscreen canvas-options-trigger" hidden>⚙ <span>Настроить элемент</span></button><button type="button" id="preview-fullscreen" class="preview-fullscreen" aria-pressed="false" aria-label="Развернуть предпросмотр на весь экран" title="На весь экран">⛶ <span>На весь экран</span></button></section>
     <section id="view-spec" role="tabpanel" aria-labelledby="tab-spec" class="view" hidden></section>

@@ -2,6 +2,7 @@ import { qualityReport } from './quality.js';
 // Публичный API движка Unique Design Studio.
 import { buildConcept, registryEntry, upsertRegistry } from './concept.js';
 import { renderSite } from './render.js';
+import {primaryDesignBrief,resolvePrimaryDesign} from './primary-ai-output.js';
 import { auditSite } from './audit.js';
 import { exportProject, normalizeProject } from './project.js';
 
@@ -32,10 +33,11 @@ export function generate(input, options = {}) {
   const registry = Array.isArray(settings.registry) ? settings.registry : [];
   const project = normalizeProject(input);
   const concept = buildConcept(project, { registry, neighbors: settings.neighbors });
-  const html = renderSite(project, concept);
+  const primary = resolvePrimaryDesign(project);
+  const html = primary.status==='ready'?primary.html:renderSite(project, concept);
   const audit = auditSite(html, concept, project);
   const entry = registryEntry(project, concept);
-  return { project, concept, html, audit, entry, registry: upsertRegistry(registry, entry), exported: exportProject(project, concept) };
+  return { project, concept, html, audit, primary, entry, registry: upsertRegistry(registry, entry), exported: exportProject(project, concept) };
 }
 export { BRANDS } from './brands.js';
 export { nicheVisual, itemSubject, photoPrompt, translit } from './photo-brief.js';
@@ -66,23 +68,8 @@ export async function generateAiPreview(input, options = {}) {
   const { renderAiComposition } = await import('./ai-composition-render.js');
   const { reviewAiComposition } = await import('./ai-composition-review.js');
   const project = normalizeProject(input);
-  const content = Object.fromEntries(Object.entries({title:project.title,description:project.description,about:project.aboutText}).filter(([,v])=>typeof v==='string' && v.trim()));
-  if (project.images?.hero) content.hero = {src:project.images.hero,alt:project.images.heroAlt || ''};
-  if (project.ctaUrl && project.cta) content.cta = {href:project.ctaUrl,label:project.cta};
-  for (const group of ['services','advantages','process','faqs']) {
-    const items = project[group];
-    if (!Array.isArray(items)) continue;
-    items.slice(0,12).forEach((item,i)=>{
-      const key=group+'.'+i;
-      if (item.title) content[key+'.title']=item.title;
-      if (item.text) content[key+'.text']=item.text;
-      if (item.price) content[key+'.price']=item.price;
-      if (item.image) content[key+'.image']={src:item.image,alt:item.alt || item.title || ''};
-    });
-  }
-  const brief = {brand:project.brand,niche:project.niche,audience:project.targetAudience,
-    goal:project.primaryGoal,offer:project.mainOffer,tier:project.tier,character:project.brandCharacter,
-    visualDirection:project.visualDirection,language:project.lang,content,requiredKeys:Object.keys(content).filter(k=>['title','description','cta'].includes(k)||k.startsWith('services.')&&!k.endsWith('.image'))};
+  const brief = primaryDesignBrief(project,{complete:options.primary===true});
+  const {content}=brief;
   const modelBrief = {...brief,content:Object.fromEntries(Object.entries(content).map(([key,value])=>[
     key,value && typeof value==='object' && !Array.isArray(value)
       ? {role:Object.hasOwn(value,'src')?'image':'action',label:value.label,alt:value.alt}:value
