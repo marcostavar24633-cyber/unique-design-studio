@@ -22,6 +22,17 @@ import { flushPending as flushEmergencyBackup, scheduleEmergencyBackup, loadEmer
 import { STYLE_PRESETS } from '../src/style-presets.js';
 import { ARCHETYPES, LEGACY_LABELS, LIBRARY_KEY, MECHANICS, MASKS, TEXT_EFFECTS, WEB_FONT_PAIRS, GRAPHIC_DIRECTIONS, ART_DIRECTION_PRESETS, NAV_LABELS, autopilot, buildConcept, buildSpec, fromAiLanding, buildPrompt, exportProject, generate, normalizeLibrary, normalizeProject, referencesFor, similarity, qualityReport, qualityStageStatus, fixAndRecheck, QUALITY_CATEGORIES, SEVERITY_LABELS, imageSlots, GALLERY_FRAMES, CASE_IMAGE_LIMIT, slotBrief, imageTaskPackage, applyApprovedDesignPatch, photoPrompt, loadPromptRegistry, activePrompt, reviewGeneratedContent, listVisualIdentityOptions, CINEMATIC_PRESETS, describeCinematicLayers, TRANSITION_LIMITS, describeTransition, CARD_SHAPES, REVEALS, BUTTONS, CARD_EFFECTS, HERO_EFFECTS, describeEffects, TYPE_STYLES, SECTION_LAYOUTS, TEXT_ANIMATIONS, BUTTON_ANIMATIONS, canvasFanPlacements } from '../src/engine/index.js';
 
+function designFailureMessage(preview){
+   const stages=new Map([['creative','Креативная концепция'],['ux','UX-архитектура'],['ui','UI-макет'],['ranking','Сравнение макетов'],['client-validation','Проверка ответа в студии'],['rendering','Отрисовка'],['transport','Связь с AI-сервером'],['cancelled','Проектирование']]);
+   const reasons=new Map([['stage-response','Ответ этапа не прошёл проверку.'],['response-unavailable','Не получен пригодный ответ модели.'],['invalid-json','Ответ не соответствует формату JSON.'],['invalid-layout','Некорректные параметры или сетка макета.'],['content-mismatch','Контент или роль элемента не соответствует исходным данным.'],['architecture-mismatch','Макет не соответствует утверждённой структуре.'],['structural-review','Обнаружены критичные замечания к структуре.']]);
+   const details=new Map([['ux-sections','число секций'],['ux-section-id','идентификаторы секций'],['ux-rationale','обоснование секций'],['ux-content-keys','формат ключей контента'],['ux-required-content','пропущен обязательный контент'],['ux-unknown-content','выдуманный ключ контента'],['ux-navigation','навигация'],['section-limit','число секций'],['section-metadata','описание или идентификатор секции'],['section-style','оформление секции'],['element-placement','расположение, роль или ключ элемента'],['element-object','формат элемента'],['element-role','роль элемента'],['element-content-key','ключ контента'],['element-geometry','координаты и размеры элемента'],['element-style','оформление элемента'],['grid-conflict','пересечение сетки или порядок на мобильном'],['contour-limit','лимит контуров']]);
+   const stage=stages.get(preview.failureStage),reason=reasons.get(preview.failureKind);
+   const codes=preview.failureDetails||[];
+   const precise=codes.some(code=>['element-object','element-role','element-content-key','element-geometry'].includes(code));
+   const issues=codes.filter(code=>!(precise&&code==='element-placement')).map(code=>details.get(code)).filter(Boolean);
+   return [stage?'Этап: '+stage+'.':'',reason||'',issues.length?'Проверка: '+issues.join(', ')+'.':''].filter(Boolean).join(' ');
+ }
+
 const STORE = 'uds:studio:v1';
 const PREVIEW_STORE = 'uds:design-preview:v1';
 let pendingDesignPreview = null;
@@ -2142,14 +2153,14 @@ $('#auto').addEventListener('submit', async e => {
           note+=' AI-композиция не завершена: проверка основного вывода не пройдена.';
         }
       }else{
-        const reason=design.status==='cancelled'?'остановлена':design.status==='stale'?'проект изменился':design.preview?.failureStage||'ответ недоступен';
+        const reason=design.status==='cancelled'?'остановлена':design.status==='stale'?'проект изменился':(design.preview&&designFailureMessage(design.preview))||'ответ недоступен';
         note+=' AI-композиция не завершена ('+reason+'). Базовый проект сохранён.';
       }
       const preview=design.preview;
       if(preview){
         const accounting=summarizePrimaryBudget(preview);
         if(accounting){note+=' Обращений к AI на дизайн: '+accounting.used+' из '+accounting.limit+'.';if(accounting.totalTokens!==null)note+=' Учтено токенов: '+accounting.totalTokens+(accounting.complete?'':' (неполные данные)')+'.';}
-        logAi({kind:'text',label:'Индивидуальный AI-дизайн',status:design.status==='ready'?'ok':'error',error:design.status==='ready'?'':preview.failureStage||design.status,tokens:accounting?.totalTokens??null});
+        logAi({kind:'text',label:'Индивидуальный AI-дизайн',status:design.status==='ready'?'ok':'error',error:design.status==='ready'?'':designFailureMessage(preview)||design.status,tokens:accounting?.totalTokens??null});
       }
       refreshAiUsage();
     }catch(error){
@@ -5085,16 +5096,6 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
  cancelDesign.hidden=true;
  const designUsage=document.createElement('small');
  designUsage.setAttribute('role','status');
- function designFailureMessage(preview){
-   const stages=new Map([['creative','Креативная концепция'],['ux','UX-архитектура'],['ui','UI-макет'],['ranking','Сравнение макетов'],['client-validation','Проверка ответа в студии'],['rendering','Отрисовка'],['transport','Связь с AI-сервером'],['cancelled','Проектирование']]);
-   const reasons=new Map([['stage-response','Ответ этапа не прошёл проверку.'],['response-unavailable','Не получен пригодный ответ модели.'],['invalid-json','Ответ не соответствует формату JSON.'],['invalid-layout','Некорректные параметры или сетка макета.'],['content-mismatch','Контент или роль элемента не соответствует исходным данным.'],['architecture-mismatch','Макет не соответствует утверждённой структуре.'],['structural-review','Обнаружены критичные замечания к структуре.']]);
-   const details=new Map([['section-limit','число секций'],['section-metadata','описание или идентификатор секции'],['section-style','оформление секции'],['element-placement','расположение, роль или ключ элемента'],['element-object','формат элемента'],['element-role','роль элемента'],['element-content-key','ключ контента'],['element-geometry','координаты и размеры элемента'],['element-style','оформление элемента'],['grid-conflict','пересечение сетки или порядок на мобильном'],['contour-limit','лимит контуров']]);
-   const stage=stages.get(preview.failureStage),reason=reasons.get(preview.failureKind);
-   const codes=preview.failureDetails||[];
-   const precise=codes.some(code=>['element-object','element-role','element-content-key','element-geometry'].includes(code));
-   const issues=codes.filter(code=>!(precise&&code==='element-placement')).map(code=>details.get(code)).filter(Boolean);
-   return [stage?'Этап: '+stage+'.':'',reason||'',issues.length?'Проверка: '+issues.join(', ')+'.':''].filter(Boolean).join(' ');
- }
  function reportDesignUsage(preview,started){
    const b=preview.budget;
    const known=Number.isInteger(b?.used)&&Number.isInteger(b?.limit);

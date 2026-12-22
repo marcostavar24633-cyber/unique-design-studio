@@ -66,6 +66,7 @@ export { reviewAiComposition } from './ai-composition-review.js';
 export async function generateAiPreview(input, options = {}) {
   const { generateAiComposition, sanitizeLayoutIssues } = await import('./ai-composition.js');
   const { renderAiComposition } = await import('./ai-composition-render.js');
+  const { sanitizeUxIssues } = await import('./ai-ux-architecture.js');
   const { reviewAiComposition } = await import('./ai-composition-review.js');
   const project = normalizeProject(input);
   const brief = primaryDesignBrief(project,{complete:options.primary===true});
@@ -90,7 +91,7 @@ export async function generateAiPreview(input, options = {}) {
       failureCode=payload?.code;
       failureStage=stages.has(payload?.stage)?payload.stage:undefined;
       failureKind=kinds.has(payload?.failureKind)?payload.failureKind:undefined;
-      failureDetails=sanitizeLayoutIssues(payload?.failureDetails);
+      failureDetails=failureStage==='ux'?sanitizeUxIssues(payload?.failureDetails):sanitizeLayoutIssues(payload?.failureDetails);
       throw new Error('AI design HTTP '+response.status);
     }
     return payload;

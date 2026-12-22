@@ -407,7 +407,9 @@ export default {
           variants:input.compare === true ? (input.variantCount === 2 ? 2 : 10) : 1, refine:input.refine === true, signal,
           request: async (prompt, { stage, maxTokens }) => {
             const { result } = await call(maximum?maximumStagePrompt(prompt,stage):prompt, stage, stage==='refine' ? 0.2 : 0.5, maxTokens);
-            return extractJson(modelOutput(result));
+            const output=modelOutput(result);
+            try{return extractJson(output);}
+            catch(error){if(stage==='ux')return output;throw error;}
           },
         });
         if (design.source !== 'ai') return reply({error:'AI design generation failed',stage:design.stage,failureKind:design.failureKind,failureDetails:design.failureDetails},502);

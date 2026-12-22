@@ -1133,3 +1133,26 @@ test('maximum profile adds stage requirements, limits dispatches and preserves l
  assert.equal(legacy.status,200);assert.equal((await legacy.json()).budget.limit,25);
  assert.ok(legacyEnv.calls.every(call=>!JSON.stringify(call).includes('MAXIMUM QUALITY')));
 });
+
+test('UX recovery uses existing maximum cap and reserves the final UI call',async()=>{
+ for(const maxCalls of [3,4,24]){
+  const env=aiReturning(directionReply,'{"sections":[]}',uxReply,uiReply);
+  const response=await worker.fetch(request({...designRequest,maxCalls,qualityProfile:'maximum'}),env);
+  const body=await response.json();
+  assert.equal(response.status,maxCalls===3?429:200);
+  assert.equal(body.budget.used,maxCalls===3?2:4);
+  assert.equal(env.calls.length,body.budget.used);
+  assert.deepEqual(body.usage.map(x=>x.stage),maxCalls===3?['creative','ux']:['creative','ux','ux','ui']);
+  if(maxCalls!==3)assert.ok(body.design.warnings.includes('UX contract corrected'));
+ }
+});
+test('UX invalid JSON is retried once, and client exposes safe exact contract codes',async()=>{
+ const env=aiReturning(directionReply,'not JSON',uxReply,uiReply);
+ const response=await worker.fetch(request({...designRequest,maxCalls:4}),env);
+ assert.equal(response.status,200);assert.equal((await response.json()).budget.used,4);
+ const {generateAiPreview}=await import('../src/engine/index.js');
+ const bad=aiReturning(directionReply,'{"sections":[]}','{"sections":[]}');
+ const preview=await generateAiPreview({brand:'Test',niche:'Sculpture',title:'Offer'},{pipeline:true,maxCalls:4,endpoint:'https://w.dev/api/generate-landing',fetch:async(_,init)=>worker.fetch(request(JSON.parse(init.body)),bad)});
+ assert.equal(preview.source,'unavailable');assert.equal(preview.failureStage,'ux');assert.equal(preview.failureKind,'stage-response');
+ assert.deepEqual(preview.failureDetails,['ux-sections']);assert.equal(preview.budget.used,3);
+});
