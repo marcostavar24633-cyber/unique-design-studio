@@ -1,8 +1,33 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {renderAiComposition} from '../../src/engine/ai-composition-render.js';
 import {importSceneProject} from '../../src/engine/ai-scene-project.js';
 
 export async function testDesignPipeline(page) {
+  // Verify geometry and type in the actual browser at desktop and phone widths.
+  const artPage=await page.context().newPage();
+  try{
+    const art={pageStyle:{background:'#14212c',foreground:'#ffffff',displayFont:'editorial',bodyFont:'humanist',maxWidth:1600,gutter:20,mobileGutter:12,sectionGap:32,mobileGap:8},
+      sections:[{id:'first',purpose:'Offer',style:{frameWidth:75,frameAlign:'end',minHeight:480,contentAlign:'center'},elements:[{contentKey:'title',role:'heading',column:1,span:12,row:1,mobileOrder:1}]},
+       {id:'second',purpose:'Details',elements:[{contentKey:'description',role:'text',column:1,span:12,row:1,mobileOrder:1}]}]};
+    const rendered=renderAiComposition(art,{title:'Original composition',description:'Readable copy'});
+    await artPage.setViewportSize({width:1280,height:800});
+    await artPage.setContent('<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+rendered.css+'</style>'+rendered.html);
+    const measure=()=>artPage.evaluate(()=>{
+      const a=document.querySelector('#ai-first'),b=document.querySelector('#ai-second');
+      const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();
+      return {fraction:x.width/y.width,right:Math.abs(x.right-y.right),height:x.height,gap:y.top-x.bottom,font:getComputedStyle(a.querySelector('h1')).fontFamily,overflow:document.documentElement.scrollWidth-innerWidth,background:getComputedStyle(document.body).backgroundColor};
+    });
+    const desktop=await measure();
+    assert.ok(Math.abs(desktop.fraction-.75)<.02 && desktop.right<2 && desktop.height>=480);
+    assert.ok(Math.abs(desktop.gap-32)<2);assert.match(desktop.font,/Georgia/);
+    assert.equal(desktop.background,'rgb(20, 33, 44)');
+    await artPage.setViewportSize({width:390,height:844});
+    const phone=await measure();
+    assert.ok(Math.abs(phone.fraction-1)<.02 && phone.right<2 && phone.height<480 && phone.overflow<=1);
+    assert.ok(Math.abs(phone.gap-8)<2);
+  }finally{await artPage.close();}
+
   const endpoint='https://example.test/api/generate-landing';
   const start=page.getByRole('button',{name:'ИИ: индивидуальная композиция (предпросмотр)'});
   const preview=page.locator('iframe[title="Экспериментальная ИИ-композиция"]');

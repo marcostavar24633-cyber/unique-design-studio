@@ -9,6 +9,20 @@ export function completeDepth(design,requested=true,{expand=true}={}){
  const checked=validateAiComposition(design.composition);
  if(!checked.valid)return design;
  const amount=!expand&&mode==='spatial'?7:SURFACE_DEPTH_MODES[mode].ai;
+  // New art-directed pages use the model's own depth hierarchy. Do not turn
+  // every reading surface into the same raised card. If relief was entirely
+  // omitted, add one focal effect without fabricating a contour or a grid.
+  if(checked.composition.pageStyle){
+    const counts=summarizeSpatialUi(checked.composition);
+    if(counts.surfaces+counts.extrusions>0)return design;
+    const focal=checked.composition.sections.flatMap(s=>s.elements).find(e=>e.contentKey==='title'&&e.role==='heading')??checked.composition.sections.flatMap(s=>s.elements).find(e=>['heading','metric','action','image'].includes(e.role));
+    if(!focal)return design;
+    const lightAngle=checked.composition.lighting?.angle??255;
+    const height=Math.max(1,Math.min(12,Math.round(amount*.65)));
+    focal.style.spatial=['heading','metric'].includes(focal.role)?{type:'extrusion',depth:height,lightAngle,gloss:44}:{type:'surface',depth:height,lightAngle,gloss:32,radius:12};
+    const valid=validateAiComposition(checked.composition);
+    return valid.valid?{...design,composition:valid.composition,spatialUi:summarizeSpatialUi(valid.composition)}:design;
+  }
  let count=0;
  for(const section of checked.composition.sections){
   const lightAngle=section.style.spatial?.lightAngle??checked.composition.lighting?.angle??255;

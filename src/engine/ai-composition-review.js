@@ -41,6 +41,22 @@ export function reviewAiComposition(input, brief={}) {
       if(e.role==='heading'&&e.span<=3&&(e.style.fontSize??32)>48) add('medium','Large heading in narrow grid area: '+section.id,section.id);
     }
   }
+  // Evaluate actual geometry, not section names or artificially different IDs.
+  // Similar grids for related inventory remain legitimate; only flag a long
+  // sequence of repeated multi-element compositions in the new art system.
+  if(checked.composition.pageStyle||sections.some(s=>s.style.frameWidth!==undefined)){
+    const signature=s=>JSON.stringify([s.style.columns??12,s.style.frameWidth??100,s.style.frameAlign??'center',
+      s.elements.map(e=>[e.role,e.column,e.span,e.row,e.style.rowSpan??1]).sort((a,b)=>a[3]-b[3]||a[1]-b[1])]);
+    for(let i=2;i<sections.length;i++){
+      const group=sections.slice(i-2,i+1);
+      const keys=group.map(s=>new Set(s.elements.map(e=>e.contentKey.split('.')[0])));
+      const sameGroup=keys.every(k=>k.size===1&&[...k][0]===[...keys[0]][0]);
+      if(!sameGroup&&group.every(s=>s.elements.length>1&&signature(s)===signature(group[0]))){
+        add('medium','Three successive sections repeat the same composition',group[2].id);
+        break;
+      }
+    }
+  }
   const weights={critical:25,high:10,medium:3};
   return {score:Math.max(0,100-issues.reduce((sum,i)=>sum+weights[i.severity],0)),issues,...(adjustments.length?{adjustments}:{}),method:'structural'};
 }
