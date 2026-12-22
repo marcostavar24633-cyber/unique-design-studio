@@ -7,6 +7,8 @@ const details=new Set(['creative-concept','creative-audience','creative-visualLa
 const statuses=new Set(['running','ready','failed','cancelled','stale','offline','partial']);
 const saves=new Set(['saved','backup','pending','failed','unknown']);
 const events=new Set(['started','stage','retry','server-call','error','saved','finished']);
+const stageLabels=Object.freeze({brief:'Бриф',content:'Тексты и структура',photos:'Изображения',design:'Индивидуальный дизайн',creative:'Creative Director',ux:'UX-архитектура',ui:'UI-макет',ranking:'Сравнение',svg:'SVG',scene:'3D',motion:'Анимация',refine:'Коррекция',layout:'Локальная проверка',save:'Сохранение',complete:'Завершение',transport:'Сеть',cancelled:'Остановка',local:'Локальная сборка',unknown:'Неизвестный этап'});
+export const generationStageLabel=stage=>stageLabels[safeStage(stage)];
 const MAX_RUNS=20,MAX_EVENTS=64;
 const safeStage=value=>stages.has(value)?value:'unknown';
 const safeInt=(value,maximum=1e9)=>Number.isSafeInteger(value)&&value>=0&&value<=maximum?value:null;
@@ -113,7 +115,7 @@ export function createGenerationDiagnostics({storage,now=()=>Date.now()}={}){
   }
  };
 }
-const labels={brief:'Бриф',content:'Тексты и структура',photos:'Изображения',design:'Индивидуальный дизайн (сервер)',creative:'Creative Director',ux:'UX-архитектура',ui:'UI-макет',ranking:'Сравнение',svg:'SVG',scene:'3D',motion:'Анимация',refine:'Коррекция',layout:'Локальная проверка',save:'Сохранение',complete:'Завершение',transport:'Сеть',cancelled:'Остановка',local:'Локальная сборка',unknown:'Неизвестный этап'};
+const labels=stageLabels;
 const fmtDuration=ms=>(Math.max(0,ms||0)/1000).toFixed(1)+' с';
 export function renderGenerationDiagnostics(host,tracker){
  if(!host||!tracker)return;
