@@ -24,7 +24,11 @@ export async function generatePrimaryComposition(raw,{endpoint,signal,isCurrent=
   const snapshot={version:1,projectId:project.id,language:project.lang,sourceKey:primarySourceKey(project),composition:preview.composition,content:preview.content,assets:preview.assets};
   const document=primaryDesignDocument(snapshot,project.id,project);
   if(!document)return {status:'unavailable',preview};
-  return {status:'ready',snapshot,document,preview};
+  const {reviewPrimaryLayout}=await import('./primary-layout-quality.js');
+  const checked=await reviewPrimaryLayout(snapshot,document,{signal,isCurrent,validate:c=>primaryDesignDocument(c,project.id,project)});
+  if(signal?.aborted)return {status:'cancelled',preview};
+  if(!isCurrent())return {status:'stale',preview};
+  return {status:'ready',...checked,preview};
 }
 
 // Report measured dispatches and known usage only: never infer token usage from the call cap.
