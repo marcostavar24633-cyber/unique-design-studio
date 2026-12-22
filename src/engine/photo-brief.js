@@ -121,10 +121,12 @@ export function nicheVisual(project) {
     return { en: `${cuisine.en} ${kind}`, setting: cuisine.setting, hero: `a table with authentic ${cuisine.en} dishes, ${signature} in the center`, avoid: cuisine.avoid, cuisine };
   }
   const known = NICHES.find(n => n.match.test(niche));
-  if (known) return { en: known.en, setting: known.setting, hero: known.hero, avoid: '', cuisine: null };
+  const hints = visualHints(project);
+  // Known niche identity stays grounded in the dictionary, but the paid
+  // contextual photo direction must not be discarded for that business.
+  if (known) return { en: known.en, setting: hints?.setting || known.setting, hero: hints?.hero || known.hero, avoid: hints?.avoid || '', cuisine: null };
   // Ниши нет в словаре: английское описание от AI (visualHints, см. worker /api/visual-hints).
   // Транслит («kofeynya») генератор не понимает и рисует случайные кадры — он остаётся только запасным путём.
-  const hints = visualHints(project);
   if (hints?.niche) {
     return {
       en: hints.niche,
@@ -143,6 +145,20 @@ const asciiText = (value, max) => {
   const text = clean(value).replace(/[^\x20-\x7E]/g, '').trim();
   return text && !hasCyrillic(text) ? text.slice(0, max) : '';
 };
+// Shared Worker/client contract: optional, bounded English shot direction.
+export function normalizePhotographyPlan(raw) {
+  const plan = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return plan;
+  for (const key of ['light','colorMood','heroFraming','serviceFraming','serviceBackground','galleryFraming']) {
+    if (typeof raw[key] !== 'string' || /[^\x20-\x7E]/.test(raw[key])) continue;
+    const value = clean(raw[key]).slice(0,120);
+    if(value) plan[key]=value;
+  }
+  for(const key of ['heroLens','serviceLens','galleryLens']){
+    if([24,35,50,85,100].includes(raw[key]))plan[key]=raw[key];
+  }
+  return plan;
+}
 export function visualHints(project) {
   const raw = project?.visualHints;
   if (!raw || typeof raw !== 'object') return null;
@@ -154,7 +170,8 @@ export function visualHints(project) {
     }
   }
   const gallery = (Array.isArray(raw.gallery) ? raw.gallery : []).map(scene => asciiText(scene, 200)).filter(Boolean).slice(0, 12);
-  return { niche: asciiText(raw.niche, 80), setting: asciiText(raw.setting, 240), hero: asciiText(raw.hero, 240), avoid: asciiText(raw.avoid, 160), items, gallery };
+  const photography=normalizePhotographyPlan(raw.photography);
+  return { niche: asciiText(raw.niche, 80), setting: asciiText(raw.setting, 240), hero: asciiText(raw.hero, 240), avoid: asciiText(raw.avoid, 160), items, gallery, ...(Object.keys(photography).length?{photography}:{}) };
 }
 
 // Что изображено в карточке позиции: точное блюдо из словаря, английская подсказка от AI или транслит с контекстом ниши.
@@ -197,6 +214,7 @@ export const ART_STYLE = {
 /** Английский промпт для одного места изображения (слот из imageSlots). Без кириллицы. */
 export function photoPrompt(slot, project, graphicDirection) {
   const visual = nicheVisual(project);
+  const photography = visualHints(project)?.photography || {};
   const luxury = project.tier === 'luxury', premium = project.tier === 'premium';
   let subject, angle, background;
   if (slot.role === 'hero' && slot.asBackground) {
@@ -222,13 +240,24 @@ export function photoPrompt(slot, project, graphicDirection) {
   }
   // Реализм: документальная съёмка на 35 мм и естественный свет. «Коммерческая фотография» с кинематографичным
   // светом давала глянцевый сток с пластиковой кожей и перенасыщенными цветами (замечание владельца 20.11.2026).
-  const light = luxury ? 'controlled directional light, deep soft shadows, refined but natural mood' : 'natural available light, true-to-life colors, gentle contrast';
+  const defaultLight = luxury ? 'controlled directional light, deep soft shadows, refined but natural mood' : 'natural available light, true-to-life colors, gentle contrast';
+  // A background behind copy and a known dish retain their legibility and
+  // factual subject constraints. Other slots can use the authored framing.
+  const role=slot.role==='hero'?'hero':slot.role==='service'?'service':'gallery';
+  const fixedFraming=(slot.role==='hero'&&slot.asBackground)||(slot.role==='service'&&visual.cuisine);
+  const framing=fixedFraming||slot.role==='case'?'':photography[role+'Framing'];
+  if(framing)angle=framing;
+  if(slot.role==='service'&&!visual.cuisine&&photography.serviceBackground)background=photography.serviceBackground;
+  const lens=fixedFraming||slot.role==='case'?35:photography[role+'Lens']||35;
+  const light=slot.role==='hero'&&slot.asBackground?defaultLight:photography.light||defaultLight;
+  const authored=Boolean(framing||photography.light||photography.colorMood||photography[role+'Lens']||(slot.role==='service'&&photography.serviceBackground));
   const parts = [
-    `Realistic documentary-style photograph for the website of a ${visual.en}, taken on a full-frame camera with a 35mm lens.`,
+    `Realistic documentary-style photograph for the website of a ${visual.en}, taken on a full-frame camera with a ${lens}mm lens.`,
     `Subject: ${subject}.`,
     `Setting: ${background}.`,
     `Camera: ${angle}, ${ASPECT[slot.aspect] || 'balanced frame'}. Light: ${light}.`,
-    ART_STYLE[graphicDirection?.id || graphicDirection] ? `Art direction: ${ART_STYLE[graphicDirection.id || graphicDirection]}.` : '',
+    photography.colorMood ? `Color continuity: ${photography.colorMood}.` : '',
+    !authored && ART_STYLE[graphicDirection?.id || graphicDirection] ? `Art direction: ${ART_STYLE[graphicDirection.id || graphicDirection]}.` : '',
     luxury ? 'Luxury editorial quality, still a real unretouched photograph.' : premium ? 'Premium magazine-quality photo of a real place and real people.' : 'Looks like a real unedited photo: natural skin and material textures, small real-world imperfections, believable proportions.',
     slot.role === 'case'
       ? 'Clearly an illustrative concept visualization, not a photo of completed work, not evidence of a real client project, no identifying client details.'
