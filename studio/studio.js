@@ -5959,7 +5959,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      const input=JSON.stringify(state.raw);
      const {generateAiPreview}=await import('../src/engine/index.js');
      if(controller.signal.aborted)throw new Error('cancelled');
-     const preview=await generateAiPreview(JSON.parse(input),{endpoint,pipeline:aiPipelineToggle.checked,
+     let preview=await generateAiPreview(JSON.parse(input),{endpoint,pipeline:aiPipelineToggle.checked,
        svg:aiAssetOptions[0].input.checked,motion:aiAssetOptions[1].input.checked,scene:localToggle.checked?'procedural':aiAssetOptions[2].input.checked,
        sceneBrief:sceneBrief.value,mobile:matchMedia('(max-width: 850px)').matches,
        compare:aiAssetOptions[3].input.checked,refine:aiAssetOptions[4].input.checked,
@@ -5976,6 +5976,33 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
        aiPreviewStatus.textContent=[failure,designFailureMessage(preview)].filter(Boolean).join(' ');
        return;
      }
+     // A bounded local correction cycle on generated 3D only. Never spend an
+     // additional provider call or publish a stale candidate after an edit.
+     let orbitNote='',orbitOriginal=null;
+     if(preview.assets?.spatial?.scene&&!navigator.connection?.saveData&&!(navigator.deviceMemory<=2)){
+       const active=()=>result.project.id===projectId&&!controller.signal.aborted&&aiDraft===originalDraft&&!dirtyCopy&&JSON.stringify(state.raw)===input;
+       if(active())aiPreviewStatus.textContent='Проверяем 3D на четырёх ракурсах…';
+       try{
+         const {repairGeneratedOrbit}=await import('./scene-orbit-repair.js');
+         const repair=await repairGeneratedOrbit(preview.assets.spatial,{active,allowMotion:aiAssetOptions[1].input.checked&&!matchMedia('(prefers-reduced-motion: reduce)').matches});
+         if(active()&&repair.status==='repaired'){
+           const next={...preview,assets:{...preview.assets,spatial:repair.spatial}};
+           const rendered=renderDraft(next);
+           if(!rendered.warnings?.length){
+             orbitOriginal={projectId,composition:preview.composition,content:preview.content,assets:preview.assets};
+             preview={...next,html:rendered.html,css:rendered.css};
+             orbitNote=' 3D: локальная коррекция подтверждена повторной проверкой четырёх ракурсов.';
+           }
+         }else if(active()&&repair.status==='unchanged'&&repair.before&&!repair.before.issues.length){
+           orbitNote=' 3D: локальная проверка четырёх ракурсов пройдена.';
+         }
+       }catch{/* Preserve the original AI result when local QA is unavailable. */}
+       if(controller.signal.aborted)throw new Error('cancelled');
+       if(!active()){
+         if(result.project.id===projectId)aiPreviewStatus.textContent='Проект изменился во время проверки 3D. Устаревший результат не применён.';
+         return;
+       }
+     }
      const options=preview.alternatives?.length?[preview,...preview.alternatives].map(item=>({
        name:'Макет ИИ №'+item.variant,composition:item.composition,assets:item.assets,
        concept:item.direction?.concept,score:item.review.score,
@@ -5984,7 +6011,9 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      setAiChoices(options);
      showAiPreview(preview,preview);
      aiPreviewFrame.hidden=false;
-     draftHistory.clear(); updateHistory();
+     draftHistory.clear();
+     if(orbitOriginal)draftHistory.record(orbitOriginal);
+     updateHistory();
      aiDraft={projectId,composition:preview.composition,content:preview.content,assets:preview.assets};
      primaryEditorDraft=primaryEditorSnapshot=null;interactiveScene.disabled=false;
      refreshAiSectionSelect();aiEditPanel.hidden=false;
@@ -5992,7 +6021,7 @@ document.querySelector('.top-more')?.addEventListener('toggle', e => {
      const volume=preview.spatialUi;
      const volumeNote=volume?' Объёмные поверхности: '+volume.surfaces+', рельефный текст: '+volume.extrusions+', индивидуальные контуры: '+volume.contours+'.':'';
      aiPreviewStatus.textContent='ИИ-композиция готова. Структурная оценка: '+preview.review.score+'/100. '+(preview.direction?.concept||'')+
-       volumeNote+
+       volumeNote+orbitNote+
        (preview.warnings?.includes('spatial UI intent not applied')?' Запланированное объёмное оформление не удалось реализовать; сохранён корректный макет.':'')+
        (preview.warnings?.includes('invalid spatial decoration omitted')?' Некорректные параметры объёма исключены; сохранено допустимое оформление.':'')+
        (preview.warnings?.includes('section order restored')?' Восстановлен порядок секций по плану UX.':'')+

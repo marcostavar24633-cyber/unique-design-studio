@@ -74,6 +74,15 @@ try{
  assert.equal(orbit.metrics.length,4);
  assert.ok(orbit.metrics.every(m=>m.coverage>.005),'subject should be visible in each sample');
  assert.ok(orbit.metrics.some(m=>m.change>.05),'asymmetric scene should visibly change');
+ const repaired=await qa.evaluate(async()=>{
+  const {repairGeneratedOrbit,improvesOrbitEvidence}=await import('/studio/scene-orbit-repair.js');
+  const scene={background:'#101018',camera:[0,1,7.5],objects:[{geometry:'box',position:[0,0,0],rotation:[.3,.2,0],scale:1,color:'#ffaa33',roughness:.5,metalness:.2}]};
+  const original=JSON.stringify(scene);
+  const result=await repairGeneratedOrbit({source:'procedural',scene});
+  return {status:result.status,accepted:result.status!=='repaired'||improvesOrbitEvidence(result.before,result.after),unchanged:JSON.stringify(scene)===original};
+ });
+ assert.ok(['repaired','unchanged'].includes(repaired.status),'real WebGL repair must return measured evidence');
+ assert.ok(repaired.accepted&&repaired.unchanged,'only measured improvements may be accepted, without mutating input');
  await qa.close();
- console.log('Full deformed WebGL scene at 320, 390 and 1000 px; local four-angle orbit audit.');
+ console.log('Full deformed WebGL scene at 320, 390 and 1000 px; local four-angle orbit audit and bounded repair.');
 }finally{await browser.close();}
