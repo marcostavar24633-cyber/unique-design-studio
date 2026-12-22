@@ -47,3 +47,10 @@ test('both viewport captures reach a lower section and reject missing targets',
  await assert.rejects(captureAiPreview(rendered,{sectionId:'missing'}),/Missing/);
  await assert.rejects(captureAiPreview(rendered,{sectionId:'proof,div'}),/Invalid/);
 });
+
+test('full-page capture cannot be confused with a section or nonboolean scope',async()=>{
+ const {captureAiPreview}=await import('../scripts/capture-ai-preview.mjs');
+ const preview={html:'<main></main>',css:''};
+ await assert.rejects(captureAiPreview(preview,{fullPage:true,sectionId:'intro'}),/Invalid capture scope/);
+ await assert.rejects(captureAiPreview(preview,{fullPage:'true'}),/Invalid capture scope/);
+});
