@@ -86,11 +86,11 @@ test('standard generated site has visible 3D geometry in four modes and mobile e
  } finally {await browser.close();}
 });
 
-test('local full-page evidence is bounded and explicitly reports incomplete coverage', {skip:process.env.UDS_BROWSER_MOTION_TEST!=='1'},async()=>{
+test('local full-page evidence is bounded and explicitly reports incomplete coverage', {timeout:120_000,skip:process.env.UDS_BROWSER_MOTION_TEST!=='1'},async()=>{
  const {captureAiPreview}=await import('../scripts/capture-ai-preview.mjs');
  const fs=await import('node:fs/promises');
  const {createHash}=await import('node:crypto');
- const rendered={html:'<main><section class="ai-section" id="ai-intro">Studio</section><section class="ai-section" id="ai-proof">Proof</section><section class="ai-section" id="ai-contact">Contact</section></main>',css:'body{margin:0}section{min-height:600px;padding:24px;box-sizing:border-box}#ai-proof{background:#ccbba8}#ai-contact{background:#514238;color:white}'};
+ const rendered={html:'<main><section class="ai-section" id="ai-intro">Studio</section><section class="ai-section" id="ai-proof">Proof</section><section class="ai-section" id="ai-contact">Contact</section></main>',css:'@keyframes grow{from{min-height:800px}to{min-height:1000px}}body{margin:0}section{animation:grow 2s infinite;min-height:600px;padding:24px;box-sizing:border-box}#ai-proof{background:#ccbba8}#ai-contact{background:#514238;color:white}'};
  const result=await captureAiPreview(rendered,{fullPage:true});
  const report={fixture:'synthetic layout, no live AI output',limitations:result.limitations,coverage:result.coverage};
  const path='artifacts/spatial-depth/local-full-page';

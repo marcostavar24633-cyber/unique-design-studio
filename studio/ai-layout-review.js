@@ -1,4 +1,5 @@
 import { photoWarnings } from './ai-directions.js';
+import { MAX_PHOTO_SAMPLES, sampleEmbeddedPhoto, photoPixelWarning } from './photo-pixel-quality.js';
 import { validateAiComposition } from '../src/engine/ai-composition.js';
 import { renderAiComposition } from '../src/engine/ai-composition-render.js';
 import { renderEnrichment } from '../src/engine/ai-enrichment-render.js';
@@ -34,6 +35,7 @@ export async function inspectLayout(draft, measure) {
   frame.tabIndex = -1;
   frame.style.cssText = 'position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;border:0;height:800px;max-width:none';
   const issues = [];
+  const photoSamples = new Map();
   try {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Layout timeout')), 5000);
@@ -69,6 +71,15 @@ export async function inspectLayout(draft, measure) {
             if (/^data:image\/(png|jpe?g|webp|gif|avif)[;,]/i.test(node.getAttribute('src'))) {
               const warnings = photoWarnings(node.naturalWidth,node.naturalHeight,node.getBoundingClientRect().width,element.style);
               for (const {message,cropFix} of warnings) add('photo',message,undefined,cropFix);
+              if (width === widths[0]) {
+                const src = node.getAttribute('src');
+                if (!photoSamples.has(src) && photoSamples.size < MAX_PHOTO_SAMPLES)
+                  photoSamples.set(src,sampleEmbeddedPhoto(node,doc));
+                const evidence = photoSamples.get(src);
+                const warning = photoPixelWarning(evidence);
+                if (warning) issues.push({width,code:'photo-pixels',sectionId:id,elementIndex,
+                  message:element.contentKey+' · '+warning,pixelEvidence:evidence});
+              }
             }
           }
           if (['text','list'].includes(element.role) && parseFloat(style.lineHeight) < size * 1.3) {
@@ -110,7 +121,7 @@ export function correctTypography(input, issues) {
 }
 
 export function improvesLayout(before, after) {
-  const key = i => JSON.stringify([i.width, i.sectionId, i.elementIndex, i.code, i.code === 'photo' ? i.message : '']);
+  const key = i => JSON.stringify([i.width, i.sectionId, i.elementIndex, i.code, ['photo','photo-pixels'].includes(i.code) ? i.message : '']);
   if (after.length >= before.length) return false;
   const existing = new Map();
   for (const issue of before) {

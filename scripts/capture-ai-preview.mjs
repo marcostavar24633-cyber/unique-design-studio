@@ -16,7 +16,10 @@ export async function captureAiPreview({html,css},{sectionId,fullPage=false}={})
    try{
     await context.route('**/*',route=>route.abort());
     const page=await context.newPage();
-    await page.setContent('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:"><style>'+css+'</style>'+html,{waitUntil:'load',timeout:15000});
+    // With page scripts disabled, a dynamically injected style can wait for
+    // a load event indefinitely. Parse the static override with the document.
+    const freeze=fullPage?'*,*::before,*::after{animation:none!important;transition:none!important}':'';
+    await page.setContent('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:"><style>'+css+freeze+'</style>'+html,{waitUntil:'load',timeout:15000});
     if(sectionId!==undefined){
      const target=page.locator('section.ai-section#ai-'+sectionId);
      if(await target.count()!==1)throw new Error('Missing or ambiguous preview section');
@@ -27,8 +30,6 @@ export async function captureAiPreview({html,css},{sectionId,fullPage=false}={})
     }
     let captureFullPage=false;
     if(fullPage){
-     // Freeze CSS layout animation before measuring, not only during screenshot.
-     await page.addStyleTag({content:"*,*::before,*::after{animation:none!important;transition:none!important}"});
      const documentSize=await page.evaluate(()=>({
       width:Math.max(document.documentElement.scrollWidth,document.body?.scrollWidth??0,innerWidth),
       height:Math.max(document.documentElement.scrollHeight,document.body?.scrollHeight??0,innerHeight)

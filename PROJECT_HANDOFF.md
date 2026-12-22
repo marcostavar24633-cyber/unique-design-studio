@@ -107,21 +107,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-22T18:10:27.576Z
+Время обновления: 2026-12-22T22:43:37.347Z
 Ветка: main
-Последний commit: 88fc67f94855a5b2d972b1f7c6f88f693b1dd70f
-Дата коммита: 2026-12-22T22:10:09+04:00
-Сообщение: Preserve AI art direction colors and reduce redundant palette generation (#573)
+Последний commit: 80624abdd88e59f4560ecc244b0ee9eebe385843
+Дата коммита: 2026-12-23T02:43:19+04:00
+Сообщение: AI First: inspect embedded photo pixel evidence locally (#578)
 
 Последние коммиты:
+- 80624ab · 2026-12-23 · AI First: inspect embedded photo pixel evidence locally (#578)
+- 828b3ba · 2026-12-23 · Fullscreen hero, one-row priority navigation and dimensional drawer (#581)
+- 0b9e44b · 2026-12-22 · AI First: авто-коррекция 3D с повторной локальной проверкой (#562)
+- 1b2c660 · 2026-12-22 · docs: refresh project handoff
 - 88fc67f · 2026-12-22 · Preserve AI art direction colors and reduce redundant palette generation (#573)
 - 30d4db4 · 2026-12-22 · CI: восстановление reveal после тихой перестройки masonry (#577)
 - a740d03 · 2026-12-22 · AI QA: локальная проверка четырёх WebGL-ракурсов 3D (#561)
 - 07dd483 · 2026-12-22 · AI First F01–F03: индивидуальная фотодирекция (#576)
-- f88c1ca · 2026-12-22 · AI First: индивидуальная галерея в основной композиции (#575)
-- 517eae3 · 2026-12-22 · docs: refresh project handoff
-- 5600e84 · 2026-12-22 · fix(ai-first): refine repetitive layouts despite high structural scores (#572)
-- b82b29a · 2026-12-22 · docs: refresh project handoff
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA

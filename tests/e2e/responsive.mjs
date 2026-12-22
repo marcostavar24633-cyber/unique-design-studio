@@ -41,16 +41,24 @@ for (const { name, html } of pages) {
     await matrixPage.evaluate(async () => { if (document.fonts) await document.fonts.ready; await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
     const res = await matrixPage.evaluate(() => {
       const de = document.documentElement;
+      const hero=document.querySelector('main>.hero').getBoundingClientRect();
+      const nav=document.querySelector('.site-head>.nav');
+      const drawer=nav.querySelector('.nav__drawer');
+      const top=[...nav.children].filter(el=>el.getBoundingClientRect().width>0).map(el=>el.getBoundingClientRect());
+      const navOk=nav.scrollWidth<=nav.clientWidth+1&&top.every(r=>r.left>=-1&&r.right<=de.clientWidth+1)&&top.every(r=>Math.abs((r.top+r.bottom)/2-(top[0].top+top[0].bottom)/2)<3)&&Boolean(drawer&&!drawer.open);
+      const heroOk=hero.height>=innerHeight-1&&hero.width>=de.clientWidth-1;
       const h1 = document.querySelector('h1').getBoundingClientRect();
       const cta = document.querySelector('[data-cta="primary"]');
       const c = cta.getBoundingClientRect();
       const small = [...document.querySelectorAll('a.ds-button, button, .nav__links a, summary')].filter(el => { const r = el.getBoundingClientRect(); return r.width && r.height < 40; }).length;
       const fitOverflow = [...document.querySelectorAll('.uds-fit-text')].map(el => { const range = document.createRange(); range.selectNodeContents(el); const style = getComputedStyle(el); const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight); const border = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth); return { el, text: range.getBoundingClientRect().width, available: el.clientWidth - (padding || 0) - (border || 0) }; }).filter(item => item.available > 2 && item.text > item.available + 2).map(({ el, text, available }) => `${el.tagName}.${String(el.className).replace(/\s+/g, '.')}: ${el.textContent.trim().slice(0, 24)} (${Math.round(text)}/${Math.round(available)})`);
-      return { overflow: de.scrollWidth - de.clientWidth, h1ok: h1.width > 0 && h1.left >= 0 && h1.right <= de.clientWidth + 1, ctaOk: c.width > 0 && c.left >= 0 && c.right <= de.clientWidth + 1, small, fitOverflow };
+      return { heroOk,navOk, overflow: de.scrollWidth - de.clientWidth, h1ok: h1.width > 0 && h1.left >= 0 && h1.right <= de.clientWidth + 1, ctaOk: c.width > 0 && c.left >= 0 && c.right <= de.clientWidth + 1, small, fitOverflow };
     });
     checks++;
     // Игнорируем единичный субпиксельный край декоративного слоя; видимые элементы проверяются отдельно.
     if (res.overflow > 1) failures.push(`${name} @${width}: горизонтальная прокрутка ${res.overflow}px`);
+    if(!res.heroOk) failures.push(`${name} @${width}: Hero не занимает экран`);
+    if(!res.navOk) failures.push(`${name} @${width}: шапка не в одну строку без прокрутки`);
     if (!res.h1ok) failures.push(`${name} @${width}: заголовок выходит за экран`);
     if (!res.ctaOk) failures.push(`${name} @${width}: CTA выходит за экран`);
     if (res.small) failures.push(`${name} @${width}: интерактивных элементов ниже 40px: ${res.small}`);
@@ -68,6 +76,40 @@ for (const { name, html } of pages) {
   }
 }
 await matrixPage.close();
+{
+  const {normalizeProject}=await import('../../src/engine/project.js');
+  const {primarySourceKey,primaryDesignBrief}=await import('../../src/engine/primary-ai-output.js');
+  const raw={brand:'ORBIT',niche:'Architecture',title:'Architecture atelier',description:'Original interiors',cta:'Contact',ctaUrl:'https://example.test/contact'};
+  const project=normalizeProject(raw),brief=primaryDesignBrief(project,{complete:true,version:2});
+  const composition={pageStyle:{maxWidth:960,gutter:20,mobileGutter:12,background:'#192423',foreground:'#ffffff'},sections:[{id:'opening',purpose:'Offer',style:{frameWidth:75,minHeight:320},elements:brief.requiredKeys.map((key,i)=>({role:key==='title'?'heading':key==='cta'?'action':'text',contentKey:key,column:1,span:12,row:i+1,mobileOrder:i+1}))}]};
+  const primary=generate({...raw,aiPrimaryDraft:{version:2,projectId:project.id,sourceKey:primarySourceKey(project,2),composition}});
+  if(primary.primary.status!=='ready')failures.push('AI fullscreen fixture failed validation');
+  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+  try{
+    for(const [width,height] of [[320,568],[390,844],[1440,1080]]){
+      await page.setViewportSize({width,height});
+      for(const [name,html,heroSelector,drawerSelector] of [
+        ['AI',primary.html,'.ai-composition>.ai-section:first-child','.uds-ai-menu'],
+        ['standard',generate({...full,architecture:'immersive'}).html,'main>.hero','.nav__drawer']
+      ]){
+        await page.setContent(html,{waitUntil:'load'});
+        const rect=await page.locator(heroSelector).boundingBox();
+        const view=await page.evaluate(()=>({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
+        if(!rect||rect.height<height-1||Math.abs(rect.x)>1||Math.abs(rect.width-view.w)>1||view.scroll>view.w+1)failures.push(name+' fullscreen '+width+' '+JSON.stringify(rect));
+        const drawer=page.locator(drawerSelector),summary=drawer.locator('summary');
+        await summary.focus();await page.keyboard.press('Enter');
+        if(await drawer.getAttribute('open')===null)failures.push(name+' menu not opened');
+        const panel=drawer.locator(name==='AI'?'nav':'.nav__panel');
+        const box=await panel.boundingBox();
+        if(!box||box.x<0||box.x+box.width>view.w+1||await panel.locator('a').count()===0)failures.push(name+' menu out of bounds/empty');
+        await page.keyboard.press('Escape');
+        if(await drawer.getAttribute('open')!==null)failures.push(name+' menu not closed by Escape');
+        checks++;
+      }
+    }
+  }finally{await page.close();}
+}
+
 // Reduced motion: контент остаётся видимым, класс анимации не включается.
 {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
