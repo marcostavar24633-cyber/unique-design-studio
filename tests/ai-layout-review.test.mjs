@@ -55,3 +55,9 @@ test('repair tight mobile leading without overwriting authored desktop typograph
   const {html}=renderDraft({composition:edited,content:{body:'Content'}});
   assert.match(html,/--ai-mobile-leading:1\.5/);
 });
+
+test('pixel evidence warning cannot be replaced with a different warning as a repair',()=>{
+  const transparent={...issue,code:'photo-pixels',message:'transparent',fix:undefined};
+  const uniform={...transparent,message:'uniform'};
+  assert.equal(improvesLayout([issue,transparent],[uniform]),false);
+});
