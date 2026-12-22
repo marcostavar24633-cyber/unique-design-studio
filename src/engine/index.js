@@ -77,7 +77,9 @@ export async function generateAiPreview(input, options = {}) {
   ]))};
   let budget, failureCode, failureStage, failureKind, failureDetails=[], stageUsage=[];
   const stages=new Set(['creative','ux','ui','ranking','cancelled']);
-  const kinds=new Set(['stage-response','response-unavailable','invalid-json','invalid-layout','content-mismatch','architecture-mismatch','structural-review','cancelled']);
+  const kinds=new Set(['stage-response','response-unavailable','invalid-json','invalid-layout','content-mismatch','architecture-mismatch','structural-review','spatial-intent-missing','cancelled']);
+  const creativeCodes=new Set(['creative-concept','creative-audience','creative-visualLanguage','creative-typography','creative-colorStrategy','creative-imagery','creative-motion','creative-goals']);
+  const sanitizeCreativeIssues=value=>Array.isArray(value)?[...new Set(value.filter(code=>creativeCodes.has(code)))].slice(0,8):[];
   async function send(task, settings={}) {
     const response=await (options.fetch||globalThis.fetch)(options.endpoint,{
       method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
@@ -91,7 +93,7 @@ export async function generateAiPreview(input, options = {}) {
       failureCode=payload?.code;
       failureStage=stages.has(payload?.stage)?payload.stage:undefined;
       failureKind=kinds.has(payload?.failureKind)?payload.failureKind:undefined;
-      failureDetails=failureStage==='ux'?sanitizeUxIssues(payload?.failureDetails):sanitizeLayoutIssues(payload?.failureDetails);
+      failureDetails=failureStage==='creative'?sanitizeCreativeIssues(payload?.failureDetails):failureStage==='ux'?sanitizeUxIssues(payload?.failureDetails):sanitizeLayoutIssues(payload?.failureDetails);
       throw new Error('AI design HTTP '+response.status);
     }
     return payload;
