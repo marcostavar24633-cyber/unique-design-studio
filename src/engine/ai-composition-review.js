@@ -1,4 +1,5 @@
 import {validateAiComposition} from './ai-composition.js';
+import {desktopGeometry} from './ai-layout-geometry.js';
 
 /** Structural heuristics only; not a screenshot or artistic assessment. */
 export function reviewAiComposition(input, brief={}) {
@@ -47,8 +48,11 @@ export function reviewAiComposition(input, brief={}) {
   if(brief.graphicsPlan||checked.composition.pageStyle||sections.some(s=>s.style.frameWidth!==undefined)){
     const signature=s=>{
       const rows=[...new Set(s.elements.map(e=>e.row))].sort((a,b)=>a-b);
-      return JSON.stringify([s.style.columns??12,s.style.frameWidth??100,s.style.frameAlign??'center',
-       s.elements.map(e=>[e.role,e.column,e.span,rows.indexOf(e.row),e.style.rowSpan??1]).sort((a,b)=>a[3]-b[3]||a[1]-b[1])]);
+      return JSON.stringify([s.style.frameWidth??100,s.style.frameAlign??'center',
+       [...s.elements].sort((a,b)=>a.row-b.row||a.column-b.column).map(e=>{
+        const [start,span,,rowSpan]=desktopGeometry(e,s.style.columns??12,rows[0]);
+        return [e.role,start,span,rows.indexOf(e.row),rowSpan];
+       })]);
     };
     for(let i=2;i<sections.length;i++){
       const group=sections.slice(i-2,i+1);
