@@ -107,21 +107,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-22T14:17:51.860Z
+Время обновления: 2026-12-22T14:21:32.189Z
 Ветка: main
-Последний commit: 2c81437ff7259c2db45608461c4a4ffc6999721b
-Дата коммита: 2026-12-22T18:17:32+04:00
-Сообщение: fix(ai-first): recover UX contract without regenerating creative direction (#571)
+Последний commit: 5600e84fa6202cb52311e92b40d5292de0231274
+Дата коммита: 2026-12-22T18:21:13+04:00
+Сообщение: fix(ai-first): refine repetitive layouts despite high structural scores (#572)
 
 Последние коммиты:
+- 5600e84 · 2026-12-22 · fix(ai-first): refine repetitive layouts despite high structural scores (#572)
+- b82b29a · 2026-12-22 · docs: refresh project handoff
 - 2c81437 · 2026-12-22 · fix(ai-first): recover UX contract without regenerating creative direction (#571)
 - 9f1b868 · 2026-12-22 · AI First: автоматическая проверка вёрстки и безопасная коррекция (#570)
 - 0b2cfa6 · 2026-12-22 · AI First: расширенные промпты максимума и бюджет 24 (#569)
 - 4d59f6f · 2026-12-22 · docs: refresh project handoff
 - e508311 · 2026-12-22 · feat(ai-first): original page art systems and asymmetric responsive section framing (#568)
 - ecef19c · 2026-12-22 · AI First: полная генерация основной кнопкой «Сгенерировать всё» (#567)
-- de2e930 · 2026-12-22 · Единый режим генерации «Максимум» без выбора тарифа (#565)
-- 2cf0415 · 2026-12-21 · AI First: восстановление после двух отклонённых концепций и точная диагностика (#566)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
