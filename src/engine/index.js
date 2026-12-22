@@ -69,7 +69,7 @@ export async function generateAiPreview(input, options = {}) {
   const { sanitizeUxIssues } = await import('./ai-ux-architecture.js');
   const { reviewAiComposition } = await import('./ai-composition-review.js');
   const project = normalizeProject(input);
-  const brief = primaryDesignBrief(project,{complete:options.primary===true});
+  const brief = primaryDesignBrief(project,{complete:options.primary===true,version:options.primary===true?2:1});
   const {content}=brief;
   const modelBrief = {...brief,content:Object.fromEntries(Object.entries(content).map(([key,value])=>[
     key,value && typeof value==='object' && !Array.isArray(value)
