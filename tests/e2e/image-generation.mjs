@@ -160,6 +160,17 @@ try {
     return raw.images?.hero?.startsWith('data:image/') && (raw.gallery || []).some(item => item?.src?.startsWith('data:image/'));
   }, null, { timeout: 8000 });
 
+  await page.locator('#primary-design-edit').click();
+  await page.locator('.ai-draft .draft-copy textarea').fill('Новый заголовок E2E');
+  await page.getByRole('button',{name:'Применить текст',exact:true}).click();
+  check((await page.locator('#frame').getAttribute('srcdoc')).includes('Новый заголовок E2E'),'правка AI-редактора не попала в основной HTML');
+  await page.getByRole('button',{name:'Отменить правку',exact:true}).click();
+  check(!(await page.locator('#frame').getAttribute('srcdoc')).includes('Новый заголовок E2E'),'undo не восстановил основной HTML');
+  await page.getByRole('button',{name:'Повторить правку',exact:true}).click();
+  check((await page.locator('#frame').getAttribute('srcdoc')).includes('Новый заголовок E2E'),'redo не восстановил правку');
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('uds:studio:v1'))?.raw?.title==='Новый заголовок E2E',null,{timeout:8000});
+  const [exported]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Скачать ИИ-сайт (HTML)',exact:true}).click()]);
+  check(readFileSync(await exported.path(),'utf8')===await page.locator('#frame').getAttribute('srcdoc'),'AI-редактор экспортирует HTML, отличный от основного предпросмотра');
   const snapshot = await page.evaluate(() => {
     const saved = JSON.parse(localStorage.getItem('uds:studio:v1') || 'null');
     const raw = saved?.raw || {};
@@ -218,6 +229,7 @@ try {
     };
   });
   check((await page.locator('#frame').getAttribute('srcdoc')).includes('class="ai-composition"'),'AI-композиция не восстановлена после reload');
+  check((await page.locator('#frame').getAttribute('srcdoc')).includes('Новый заголовок E2E'),'правка AI-редактора исчезла после reload');
   check(restored.hero === snapshot.hero, 'главное изображение потеряно после перезагрузки');
   check(restored.gallery === snapshot.gallery, 'изображения галереи потеряны после перезагрузки');
   check(JSON.stringify(restored.gallerySources) === JSON.stringify(snapshot.gallerySources), 'источники изображений галереи изменились после перезагрузки');

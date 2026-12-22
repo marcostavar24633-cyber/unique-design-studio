@@ -64,3 +64,34 @@ test('normal engine uses persisted AI composition, including canonical export an
  assert.equal(invalid.primary.status,'invalid');
  assert.doesNotMatch(invalid.html,/class="ai-composition"/);
 });
+
+test('primary editor commits content and style to the same authoritative project, then restores from export',async()=>{
+ const {generate}=await import('../src/engine/index.js');
+ const {readPrimaryEditor,preparePrimaryEdit}=await import('../studio/primary-ai-editor.js');
+ const {changeContent}=await import('../studio/ai-draft.js');
+ const {editAiComposition}=await import('../src/engine/ai-composition-edit.js');
+ const result=await generatePrimaryComposition(raw,{endpoint,fetch:async(_,init)=>response(JSON.parse(init.body))});
+ const {content,...snapshot}=result.snapshot;
+ const active=generate({...raw,aiPrimaryDraft:snapshot}).exported;
+ const draft=readPrimaryEditor(active);
+ assert.ok(draft);
+ const changed=changeContent(draft,{contentKey:'title',role:'heading'},'Updated original work');
+ const styled=editAiComposition(changed.composition,{type:'section-style',sectionId:'intro',style:{background:'#112233',foreground:'#ffffff'}});
+ assert.equal(styled.valid,true);
+ const next=preparePrimaryEdit(active,active.aiPrimaryDraft,{...changed,composition:styled.composition});
+ assert.equal(next.title,'Updated original work');
+ assert.equal(active.title,raw.title);
+ assert.notEqual(next.aiPrimaryDraft.sourceKey,active.aiPrimaryDraft.sourceKey);
+ assert.equal(next.aiPrimaryDraft.content,undefined);
+ const rendered=generate(next);
+ assert.match(rendered.html,/Updated original work/);
+ assert.match(rendered.html,/#112233/);
+ assert.equal(rendered.primary.status,'ready');
+ assert.equal(generate(JSON.parse(JSON.stringify(rendered.exported))).html,rendered.html);
+ const undone=preparePrimaryEdit(next,next.aiPrimaryDraft,draft);
+ assert.equal(undone.title,active.title);
+ assert.equal(generate(undone).html,generate(active).html);
+ assert.throws(()=>preparePrimaryEdit({...active,title:'External edit'},active.aiPrimaryDraft,changed),/Проект изменился/);
+ assert.throws(()=>preparePrimaryEdit(active,active.aiPrimaryDraft,{...draft,composition:{sections:[]}}),/проверку/);
+ assert.throws(()=>preparePrimaryEdit(active,active.aiPrimaryDraft,{...draft,content:{...draft.content,cta:{href:'javascript:alert(1)',label:'bad'}}}),/Некорректный адрес/);
+});
