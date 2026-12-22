@@ -107,21 +107,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-22T06:56:15.864Z
+Время обновления: 2026-12-22T14:17:51.860Z
 Ветка: main
-Последний commit: e508311528de101365587d5f769ce6005dce4564
-Дата коммита: 2026-12-22T10:55:50+04:00
-Сообщение: feat(ai-first): original page art systems and asymmetric responsive section framing (#568)
+Последний commit: 2c81437ff7259c2db45608461c4a4ffc6999721b
+Дата коммита: 2026-12-22T18:17:32+04:00
+Сообщение: fix(ai-first): recover UX contract without regenerating creative direction (#571)
 
 Последние коммиты:
+- 2c81437 · 2026-12-22 · fix(ai-first): recover UX contract without regenerating creative direction (#571)
+- 9f1b868 · 2026-12-22 · AI First: автоматическая проверка вёрстки и безопасная коррекция (#570)
+- 0b2cfa6 · 2026-12-22 · AI First: расширенные промпты максимума и бюджет 24 (#569)
+- 4d59f6f · 2026-12-22 · docs: refresh project handoff
 - e508311 · 2026-12-22 · feat(ai-first): original page art systems and asymmetric responsive section framing (#568)
 - ecef19c · 2026-12-22 · AI First: полная генерация основной кнопкой «Сгенерировать всё» (#567)
 - de2e930 · 2026-12-22 · Единый режим генерации «Максимум» без выбора тарифа (#565)
 - 2cf0415 · 2026-12-21 · AI First: восстановление после двух отклонённых концепций и точная диагностика (#566)
-- 38a5c22 · 2026-12-21 · AI SVG: восстановление полностью вынесенной за холст композиции (#564)
-- 67f4620 · 2026-12-21 · Устойчивое появление секций при пропуске IntersectionObserver (#563)
-- 7a1d1ff · 2026-12-21 · docs: refresh project handoff
-- fc27532 · 2026-12-21 · Avoid duplicate OrbitControls captures and exercise live desktop and touch editing (#555)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
