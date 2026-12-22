@@ -21,7 +21,7 @@ export async function generatePrimaryComposition(raw,{endpoint,signal,isCurrent=
   if(signal?.aborted)return {status:'cancelled',preview};
   if(!isCurrent())return {status:'stale',preview};
   if(preview.source!=='ai'||preview.project?.id!==project.id)return {status:'unavailable',preview};
-  const snapshot={version:1,projectId:project.id,language:project.lang,sourceKey:primarySourceKey(project),composition:preview.composition,content:preview.content,assets:preview.assets};
+  const snapshot={version:2,projectId:project.id,language:project.lang,sourceKey:primarySourceKey(project,2),composition:preview.composition,content:preview.content,assets:preview.assets};
   const document=primaryDesignDocument(snapshot,project.id,project);
   if(!document)return {status:'unavailable',preview};
   const {reviewPrimaryLayout}=await import('./primary-layout-quality.js');
