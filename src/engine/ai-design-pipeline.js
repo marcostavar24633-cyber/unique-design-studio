@@ -16,7 +16,7 @@ export async function generateAiDesign(brief,{request,signal}={}){
  const fail=(stage,errors,failureKind='stage-response',failureDetails=[])=>({source:'unavailable',stage,errors,stages,composition:null,failureKind,failureDetails});
  if(typeof request!=='function')return fail('creative',['AI provider unavailable']);
  const creative=await generateCreativeDirection(brief,{request:call('creative')});
- if(creative.source!=='ai')return fail('creative',creative.errors,creative.failureKind);
+ if(creative.source!=='ai')return fail('creative',creative.errors,creative.failureKind,creative.failureDetails??[]);
  if(!creative.direction.spatialIntent||creative.direction.spatialIntent.mode==='flat')creative.direction.spatialIntent={mode:'relief',rationale:'Required dimensional focal treatment adapted to the brief.'};
  stages.push('creative');
  let ux=await generateUxArchitecture(brief,creative.direction,{request:call('ux'),recover:true});
