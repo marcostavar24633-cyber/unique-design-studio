@@ -18,6 +18,7 @@ try {
   const after = await page.evaluate(() => scrollY);
   assert.ok(after < before - 80, `upward wheel input should move toward the hero (before=${before}, after=${after})`);
 
+  await page.locator('.nav__drawer summary').click();
   await page.locator('.nav__links a[href="#items"]').first().click();
   await page.waitForTimeout(1200);
   assert.equal(new URL(page.url()).hash, '#items');
