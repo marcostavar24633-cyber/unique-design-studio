@@ -408,13 +408,21 @@ export default {
 
       if (pipeline) {
         const design = await generateEnrichedDesign(brief, {
+          // Trusted, live budget. Never take recovery permissions from the model or brief.
+          uiBudget: maximum ? () => budget.snapshot().remaining : undefined,
           svg:input.svg === true, motion:input.motion === true, scene:input.scene === true ? true : 'procedural',
           variants:input.compare === true ? (input.variantCount === 2 ? 2 : 10) : 1, refine:input.refine === true, signal,
           request: async (prompt, { stage, maxTokens }) => {
             const { result } = await call(maximum?maximumStagePrompt(prompt,stage):prompt, stage, stage==='refine' ? 0.2 : 0.5, maxTokens);
             const output=modelOutput(result);
             try{return extractJson(output);}
-            catch(error){if(stage==='ux')return output;throw error;}
+            catch(error){
+              if(stage==='ux')return output;
+              // Parsing failed after a real dispatch. Keep this distinct from transport
+              // errors and never send a parser exception or partial output to the model.
+              if(maximum&&stage==='ui')return '';
+              throw error;
+            }
           },
         });
         if (design.source !== 'ai') return reply({error:'AI design generation failed',stage:design.stage,failureKind:design.failureKind,failureDetails:design.failureDetails},502);
