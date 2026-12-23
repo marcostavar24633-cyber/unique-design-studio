@@ -1,3 +1,4 @@
+import {mobileCrop,recordMobileCrop,proposeMobileCrops,verifiedMobileCrops} from './mobile-photo-focus.js';
 import { photoWarnings } from './ai-directions.js';
 import { MAX_PHOTO_SAMPLES, sampleEmbeddedPhoto, photoPixelWarning } from './photo-pixel-quality.js';
 import { validateAiComposition } from '../src/engine/ai-composition.js';
@@ -27,7 +28,12 @@ export function renderDraft(draft, options) {
 }
 
 // All values come from the validated renderer. Never load a supplied HTML document.
-export async function inspectLayout(draft, measure) {
+const phoneWidths=widths.filter(w=>w<=700);
+export function inspectPrimaryLayout(draft, measure) {
+  return inspectLayout(draft,measure,{focus:true});
+}
+
+export async function inspectLayout(draft, measure, {focus=false}={}) {
   const {html, css} = renderDraft(draft);
   const frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-same-origin');
@@ -93,7 +99,17 @@ export async function inspectLayout(draft, measure) {
               const src=node.currentSrc||node.getAttribute('src');
               if (!photoSamples.has(src) && photoSamples.size < MAX_PHOTO_SAMPLES){
                 photoIds.set(src,photoIds.size);
-                photoSamples.set(src,sampleEmbeddedPhoto(node,doc));
+                photoSamples.set(src,sampleEmbeddedPhoto(node,doc,{focus:focus&&mobile}));
+              }
+              if (focus && mobile && style.objectFit==='cover' && !element.style.imageFade &&
+                  !element.style.mobileImageFade && !box.hasAttribute('data-ai-spatial-contour') &&
+                  element.style.focalX===undefined && element.style.focalY===undefined) {
+                const crop=mobileCrop(photoSamples.get(src)?.profile,node.naturalWidth/node.naturalHeight,
+                  node.clientWidth/node.clientHeight,style.objectPosition);
+                if(crop){
+                  if(element.style.mobileFocalX!==undefined || element.style.mobileFocalY!==undefined) crop.fix=null;
+                  recordMobileCrop(issues,JSON.stringify([id,elementIndex]),width,crop);
+                }
               }
               // One report per placement and actual resource, even when reused
               // on several widths. A distinct desktop source gets its own sample.
@@ -128,6 +144,7 @@ export async function inspectLayout(draft, measure) {
       });
       if (measure) await measure(doc,width);
     }
+    if(focus) proposeMobileCrops(issues,phoneWidths);
     return issues;
   } finally {
     frame.remove();
@@ -147,7 +164,7 @@ export function correctTypography(input, issues) {
 
 export function improvesLayout(before, after) {
   const key = i => JSON.stringify([i.width, i.sectionId, i.elementIndex, i.code, ['photo','photo-pixels'].includes(i.code) ? i.message : '']);
-  if (after.length >= before.length) return false;
+  if (after.length >= before.length || !verifiedMobileCrops(before,after,phoneWidths)) return false;
   const existing = new Map();
   for (const issue of before) {
     const k = key(issue);

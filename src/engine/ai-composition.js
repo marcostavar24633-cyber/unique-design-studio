@@ -77,6 +77,10 @@ function elementStyle(style,role) {
   for (const [key,min,max] of ELEMENT_NUMBERS) {
     if (style[key] !== undefined) { if (!integer(style[key],min,max)) return null; out[key]=style[key]; }
   }
+  for (const key of ['mobileFocalX','mobileFocalY']) if (style[key]!==undefined) {
+    if (role!=='image'||!integer(style[key],0,100)) return null;
+    out[key]=style[key];
+  }
   for(const key of ['imageRatio','mobileImageRatio'])if(style[key]!==undefined){
     const ratio=typeof style[key]==='string'&&/^[1-9][0-9]?\/[1-9][0-9]?$/.test(style[key])?style[key].split('/').map(Number):null;
     if(role!=='image'||!ratio||ratio[0]/ratio[1]<0.25||ratio[0]/ratio[1]>4)return null;

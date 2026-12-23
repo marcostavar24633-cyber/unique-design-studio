@@ -25,7 +25,9 @@ export async function generatePrimaryComposition(raw,{endpoint,signal,isCurrent=
   const document=primaryDesignDocument(snapshot,project.id,project);
   if(!document)return {status:'unavailable',preview};
   const {reviewPrimaryLayout}=await import('./primary-layout-quality.js');
-  const checked=await reviewPrimaryLayout(snapshot,document,{signal,isCurrent,validate:c=>primaryDesignDocument(c,project.id,project)});
+  const {inspectPrimaryLayout}=await import('./ai-layout-review.js');
+  const inspect=typeof globalThis.document==='undefined'?null:inspectPrimaryLayout;
+  const checked=await reviewPrimaryLayout(snapshot,document,{signal,isCurrent,inspect,validate:c=>primaryDesignDocument(c,project.id,project)});
   if(signal?.aborted)return {status:'cancelled',preview};
   if(!isCurrent())return {status:'stale',preview};
   return {status:'ready',...checked,preview};
