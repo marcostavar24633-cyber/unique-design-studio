@@ -20,7 +20,7 @@ test('A02 returns exact creative field codes, never the rejected values',()=>{
 
 test('LUMERA 3/24 failure builds a bounded stage chronology from existing Worker data',()=>{
  const source={source:'unavailable',failureStage:'creative',failureKind:'stage-response',failureDetails:['creative-motion','creative-goals','<img src=x onerror=alert(1)>','secret'],budget:{used:3,limit:24},stageUsage:[
-  {stage:'creative',usage:{totalTokens:300},secret:'DO_NOT_STORE'},
+  {stage:'creative',usage:{totalTokens:300},providerOutput:'DO_NOT_STORE'},
   {stage:'creative',usage:{totalTokens:315}},
   {stage:'creative',usage:null}
  ]};
@@ -29,7 +29,7 @@ test('LUMERA 3/24 failure builds a bounded stage chronology from existing Worker
  assert.equal(events.at(-1).used,3);
  assert.equal(events.at(-1).limit,24);
  assert.deepEqual(events.at(-1).details,['creative-motion','creative-goals']);
- assert.doesNotMatch(JSON.stringify(events),/DO_NOT_STORE|secret|<img|alert/);
+ assert.doesNotMatch(JSON.stringify(events),/DO_NOT_STORE|providerOutput|secret|<img|alert/);
 });
 
 test('local history tracks elapsed time, retries, save state and safe copy without network',()=>{
