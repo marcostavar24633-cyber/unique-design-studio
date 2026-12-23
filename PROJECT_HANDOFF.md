@@ -107,21 +107,21 @@ UNIQUE DESIGN STUDIO — студия генерации и рестайлинг
 ## Автоматически обновляемые сведения Git
 
 <!-- HANDOFF:AUTO:START -->
-Время обновления: 2026-12-23T07:47:22.677Z
+Время обновления: 2026-12-23T07:53:51.411Z
 Ветка: main
-Последний commit: 8edbbb02335e65885e9444b762eda976402c257d
-Дата коммита: 2026-12-23T11:47:03+04:00
-Сообщение: A02 · Диагностика AI-генерации и адресные ошибки Creative Director (#586)
+Последний commit: e577701abf02e012d4574f4b04ad8eeefc470285
+Дата коммита: 2026-12-23T11:53:32+04:00
+Сообщение: Recover rejected Maximum UI in place and preserve validated sections (#587)
 
 Последние коммиты:
+- e577701 · 2026-12-23 · Recover rejected Maximum UI in place and preserve validated sections (#587)
+- 04b2652 · 2026-12-23 · docs: refresh project handoff
 - 8edbbb0 · 2026-12-23 · A02 · Диагностика AI-генерации и адресные ошибки Creative Director (#586)
 - 95223f9 · 2026-12-23 · K01/L01: bounded local full-page desktop/mobile visual evidence (#579)
 - 02bd535 · 2026-12-23 · F05: responsive hero art direction in primary AI export and selected-source photo audit (#580)
 - 909cb36 · 2026-12-23 · Creative-only controls and whole-site art direction (#582)
 - 2296757 · 2026-12-23 · AI First: распознавание эквивалентных пропорций сетки (#574)
 - b2f6c70 · 2026-12-23 · Replace raw HTML cap with export performance gates (#583)
-- d5c1ad7 · 2026-12-22 · docs: refresh project handoff
-- 80624ab · 2026-12-23 · AI First: inspect embedded photo pixel evidence locally (#578)
 <!-- HANDOFF:AUTO:END -->
 
 ## Диагностика подключения PWA
