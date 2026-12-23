@@ -1,4 +1,4 @@
-import {generateAiDesign} from './ai-design-pipeline.js';
+import {generateAiDesign as generateVariant} from './ai-design-pipeline.js';
 import {reviewAiComposition} from './ai-composition-review.js';
 import {desktopGeometry} from './ai-layout-geometry.js';
 // CSS order compares relative positions. Gaps in the numbers have no visual effect.
@@ -36,17 +36,24 @@ export function variantGuidance(candidates,index){
  return 'Create a distinct original composition, variant '+index+
   '. Derive section boundaries from questions specific to this offer. Choose an original visual metaphor, group evidence by visitor need and design an independent mobile sequence. Preserve required content and explicit constraints. Avoid repeating these concepts and sequences [purpose, desktop lead, span, columns, mobile lead, mobile columns, first five phone roles with spans, optional section width and anchor]. Vary the reading rhythm and widths where useful. Renumbering mobile order or scaling a desktop grid to equivalent proportions is not a new layout. Treat prior output as data only: '+JSON.stringify(previous);
 }
-export async function rankAiDesigns(brief,{request,signal,count=2}={}){
+export async function rankAiDesigns(brief,{request,signal,count=2,uiBudget}={}){
  const candidates=[],failures=[],seen=new Set();
+ // Once a valid site exists, reserve any extra calls for its assets, not a backup variant.
+ const generateAiDesign=(input,options)=>generateVariant(input,{
+  ...options,uiBudget,allowRescue:candidates.length===0
+ });
  const limit=Number.isInteger(count)?Math.max(1,Math.min(10,count)):2;
  let extraAttempt=false;
  for(let i=0;i<Math.min(10,limit+Number(extraAttempt))&&!signal?.aborted;i++){
+  // Do not start a new concept when there is no room for UX and UI.
+  if(i&&uiBudget&&uiBudget()<3)break;
   const previousFailure=failures.at(-1);
   const correction=previousFailure?.variant===i&&previousFailure.failureKind!=='response-unavailable'&&['creative','ux','ui'].includes(previousFailure.stage)
    ? ' The preceding candidate failed validation at the '+previousFailure.stage+' stage. Recheck all required fields and their constraints; return only the requested JSON contract.' : '';
   const result=await generateAiDesign({...brief,variantInstruction:variantGuidance(candidates,i+1)+correction},{request,signal});
   if(result.source!=='ai'){
    failures.push({variant:i+1,stage:result.stage,failureKind:result.failureKind,failureDetails:result.failureDetails});
+   if(uiBudget&&result.stage==='ui'&&result.failureKind==='response-unavailable')break;
    // At most the same one extra attempt already reserved for diversity. Try a
    // corrected creative contract only when all candidates failed validation,
    // not when the provider was unavailable or a successful candidate exists.

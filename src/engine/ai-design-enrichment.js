@@ -8,7 +8,7 @@ import {generateDecorativeSvg} from './ai-svg.js';
 import {generateMotionPlan} from './ai-motion.js';
 import {generateScene} from './ai-scene.js';
 import {scenePlacementCandidates} from './ai-scene-placement.js';
-export async function generateEnrichedDesign(brief,{request,signal,svg=true,motion=true,scene='procedural',variants=1,refine=false,selectVisual}={}){
+export async function generateEnrichedDesign(brief,{request,signal,svg=true,motion=true,scene='procedural',variants=1,refine=false,selectVisual,uiBudget}={}){
  // These are runtime capabilities, not provider-authored fields or template names.
  const graphicsPlan={
   svg:svg==='procedural'?'procedural':svg?'ai':'disabled',
@@ -20,7 +20,7 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
  let design;
  let ranking,variant,alternatives,selectionMethod;
  if(variants>1){
-  const ranked=await rankAiDesigns(brief,{request,signal,count:variants});
+  const ranked=await rankAiDesigns(brief,{request,signal,count:variants,uiBudget});
   if(!ranked.recommended){
    if(signal?.aborted)return {source:'unavailable',stage:'cancelled',composition:null};
    // Report the most advanced failed stage, rather than hiding all failures as ranking.
@@ -47,7 +47,7 @@ export async function generateEnrichedDesign(brief,{request,signal,svg=true,moti
   alternatives=ranked.candidates.filter(c=>c!==selected&&!c.duplicate).slice(0,9)
    .map(c=>({variant:c.variant,composition:c.design.composition,direction:c.design.direction}));
   ranking=ranked.candidates.map(c=>({variant:c.variant,score:c.review.score,duplicate:c.duplicate,similarity:c.similarity}));
- }else design=await generateAiDesign(brief,{request,signal});
+ }else design=await generateAiDesign(brief,{request,signal,uiBudget});
  if(design.source==='ai'&&refine===true)design=await refineAiDesign(design,brief,{request,signal});
  if(design.source!=='ai'||signal?.aborted)return signal?.aborted?{source:'unavailable',stage:'cancelled',composition:null}:design;
  const context={direction:design.direction,architecture:design.architecture,graphicsPlan,visualConsistency:{palette:design.composition.pageStyle?{background:design.composition.pageStyle.background,foreground:design.composition.pageStyle.foreground}:design.composition.palette??design.composition.theme??null,lighting:design.composition.lighting??null,guidance:'Coordinate vector colors, 3D materials and lighting with the validated composition; preserve text contrast and original subject-specific geometry. Share a silhouette/edge rhythm, light direction and material palette; SVG complements rather than duplicates the rotating focal scene. Keep text and actions independent of decorative motion.'}};
