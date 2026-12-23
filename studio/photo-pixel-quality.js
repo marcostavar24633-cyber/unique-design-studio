@@ -1,3 +1,5 @@
+import {detailProfile} from './mobile-photo-focus.js';
+
 // Local, bounded evidence only. No semantic, aesthetic or provenance verdict.
 // A single 32 x 32 sample is enough to identify an effectively blank asset.
 export const PHOTO_SAMPLE_SIZE = 32;
@@ -29,7 +31,7 @@ export function summarizePhotoPixels(pixels) {
   return {status,visibleFraction:fraction,dominantColor,channelRange:range};
 }
 
-export function sampleEmbeddedPhoto(node,doc) {
+export function sampleEmbeddedPhoto(node,doc,{focus=false}={}) {
   // Never draw external URLs or SVGs, including when a browser happens to cache them.
   if (!raster.test(node?.currentSrc||node?.getAttribute('src')||'') || !node.naturalWidth || !node.naturalHeight) return null;
   try {
@@ -38,7 +40,11 @@ export function sampleEmbeddedPhoto(node,doc) {
     const ctx=canvas.getContext('2d',{willReadFrequently:true});
     if(!ctx)return null;
     ctx.drawImage(node,0,0,canvas.width,canvas.height);
-    return summarizePhotoPixels(ctx.getImageData(0,0,canvas.width,canvas.height).data);
+    const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+    const evidence=summarizePhotoPixels(pixels);
+    if(focus && evidence?.status==='sampled' && evidence.visibleFraction===1)
+      evidence.profile=detailProfile(pixels,PHOTO_SAMPLE_SIZE);
+    return evidence;
   } catch { return null; }
 }
 

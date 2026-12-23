@@ -1,3 +1,4 @@
+import {checkMobileFocus} from './mobile-photo-focus.mjs';
 // Проверка реального клиентского потока генерации изображений через mock Worker.
 // Текстовый endpoint имитируется. Ответ для фото — тестовый PNG или JSON,
 // полученный отдельным живым staging probe и переданный через UDS_IMAGE_RESPONSE_FILE.
@@ -141,6 +142,7 @@ try {
   });
 
   await page.goto(base + '/studio/index.html', { waitUntil: 'networkidle' });
+  await checkMobileFocus(page,context,check);
   // Independent canonical fixture: actual mobile/desktop selection and photo audit,
   // not a paid image request or a CSS-only assertion.
   const responsivePhoto=await page.evaluate(async()=>{
