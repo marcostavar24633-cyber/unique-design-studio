@@ -12,6 +12,17 @@
 <link rel="stylesheet" href="studio.css?v=effects-preview-20261123">
 <link rel="stylesheet" href="redesign.css">
 <link rel="stylesheet" href="workspace.css">
+<style>
+.generation-diagnostics,.generation-diagnostics-panel{font-size:.875rem;line-height:1.55;min-width:0}
+.generation-diagnostics p{margin:.5rem 0}
+.generation-diagnostics details{border-top:1px solid rgba(148,163,184,.24);padding:.55rem 0;min-width:0}
+.generation-diagnostics summary,.generation-diagnostics-panel>summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+.generation-diagnostics ol{padding-left:1.5rem;max-height:17rem;overflow:auto;overflow-wrap:anywhere}
+.generation-diagnostics li{margin:.35rem 0}
+.generation-diagnostics button{margin:.4rem 0 .65rem}
+.generation-diagnostics-panel{padding:.75rem;border:1px solid rgba(148,163,184,.28);border-radius:.7rem;margin:.75rem 0}
+.generation-diagnostics small{display:block;opacity:.8}
+</style>
 </head>
 <body class="dashboard-mode">
 <header class="top">
@@ -125,6 +136,7 @@
     </section>
     <section class="dash-widget" aria-labelledby="budget-h"><h3 id="budget-h">Расход AI</h3><div id="dash-ai-budget"></div></section>
     <section class="dash-widget" aria-labelledby="journal-h"><h3 id="journal-h">Журнал AI-операций</h3><div id="dash-ai-journal"></div></section>
+    <section class="dash-widget" aria-labelledby="generation-diag-h"><h3 id="generation-diag-h">Диагностика генераций</h3><div id="dash-generation-diagnostics" class="generation-diagnostics" aria-live="off"></div></section>
     <section class="dash-widget" aria-labelledby="storage-h"><h3 id="storage-h">Хранилище браузера</h3>
       <div class="dash-meter" id="dash-storage" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="storage-h"><span></span></div>
       <p class="dash-meter-note" id="dash-storage-note">—</p>
@@ -169,6 +181,7 @@
           <small id="auto-progress-detail">Ожидание запуска</small>
         </div>
         <p class="note" id="auto-status" role="status" aria-live="polite"></p>
+        <details class="generation-diagnostics-panel"><summary>Диагностика и история генерации</summary><div id="auto-generation-diagnostics" class="generation-diagnostics" aria-live="off"></div></details>
         <section id="content-qa-review" class="content-qa-review" aria-labelledby="content-qa-title" hidden>
           <h3 id="content-qa-title">Проверка контента</h3>
           <p id="content-qa-summary" class="note" aria-live="polite"></p>

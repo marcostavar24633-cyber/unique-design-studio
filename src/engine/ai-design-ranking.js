@@ -43,7 +43,8 @@ export async function rankAiDesigns(brief,{request,signal,count=2}={}){
  for(let i=0;i<Math.min(10,limit+Number(extraAttempt))&&!signal?.aborted;i++){
   const previousFailure=failures.at(-1);
   const correction=previousFailure?.variant===i&&previousFailure.failureKind!=='response-unavailable'&&['creative','ux','ui'].includes(previousFailure.stage)
-   ? ' The preceding candidate failed validation at the '+previousFailure.stage+' stage. Recheck all required fields and their constraints; return only the requested JSON contract.' : '';
+   ? ' The preceding candidate failed validation at the '+previousFailure.stage+' stage. Recheck all required fields and their constraints; return only the requested JSON contract.'+
+     (previousFailure.stage==='creative' ? ' Correct these creative fields: '+(previousFailure.failureDetails??[]).filter(code=>/^creative-(concept|audience|visualLanguage|typography|colorStrategy|imagery|motion|goals)$/.test(code)).slice(0,8).map(code=>code.slice(9)).join(', ')+'.' : '') : '';
   const result=await generateAiDesign({...brief,variantInstruction:variantGuidance(candidates,i+1)+correction},{request,signal});
   if(result.source!=='ai'){
    failures.push({variant:i+1,stage:result.stage,failureKind:result.failureKind,failureDetails:result.failureDetails});

@@ -1,5 +1,6 @@
 import {readPrimaryEditor,preparePrimaryEdit} from './primary-ai-editor.js';
 import {generatePrimaryComposition,MAXIMUM_DESIGN_OPTIONS,summarizePrimaryBudget} from './primary-ai-generation.js';
+import {createGenerationDiagnostics,renderGenerationDiagnostics,generationStageLabel} from './generation-diagnostics.js';
 import {exportDepthStatus} from './export-depth.js';
 import {SURFACE_DEPTH_MODES,resolveSurfaceDepth} from '../src/engine/site-depth.js';
 import {compareDesigns} from './design-comparison.js';
@@ -28,9 +29,11 @@ function designFailureMessage(preview){
    const details=new Map([['ux-sections','число секций'],['ux-section-id','идентификаторы секций'],['ux-rationale','обоснование секций'],['ux-content-keys','формат ключей контента'],['ux-required-content','пропущен обязательный контент'],['ux-unknown-content','выдуманный ключ контента'],['ux-navigation','навигация'],['section-limit','число секций'],['section-metadata','описание или идентификатор секции'],['section-style','оформление секции'],['element-placement','расположение, роль или ключ элемента'],['element-object','формат элемента'],['element-role','роль элемента'],['element-content-key','ключ контента'],['element-geometry','координаты и размеры элемента'],['element-style','оформление элемента'],['grid-conflict','пересечение сетки или порядок на мобильном'],['contour-limit','лимит контуров']]);
    const stage=stages.get(preview.failureStage),reason=reasons.get(preview.failureKind);
    const codes=preview.failureDetails||[];
+   const creativeCodes=new Map([['creative-concept','концепция'],['creative-audience','аудитория'],['creative-visualLanguage','визуальный язык'],['creative-typography','типографика'],['creative-colorStrategy','цветовая стратегия'],['creative-imagery','изображения'],['creative-motion','анимация'],['creative-goals','цели']]);
+   const rejected=codes.filter(code=>creativeCodes.has(code)).map(code=>creativeCodes.get(code));
    const precise=codes.some(code=>['element-object','element-role','element-content-key','element-geometry'].includes(code));
    const issues=codes.filter(code=>!(precise&&code==='element-placement')).map(code=>details.get(code)).filter(Boolean);
-   return [stage?'Этап: '+stage+'.':'',reason||'',issues.length?'Проверка: '+issues.join(', ')+'.':''].filter(Boolean).join(' ');
+   return [stage?'Этап: '+stage+'.':'',reason||'',issues.length?'Проверка: '+issues.join(', ')+'.':'',rejected.length?'Creative отклонил: '+rejected.join(', ')+'.':''].filter(Boolean).join(' ');
  }
 
 const STORE = 'uds:studio:v1';
@@ -221,6 +224,7 @@ try {
 let persistFailed = false;
 let persistBackupFailed = false;
 let persistRevision = 0;
+let diagnosticSave = {status:'unknown'};
 let lastPersistAt = 0;
 let backupNoticeShown = false;
 let persistIdleRequest = 0;
@@ -240,6 +244,7 @@ const persist = () => {
   try {
     localStorage.setItem(STORE, JSON.stringify({ ...state, _udsSavedAt: savedAt }));
     localSavedAt = savedAt;
+    diagnosticSave = {status:'saved'};
     persistFailed = false;
     persistBackupFailed = false;
     return true;
@@ -247,7 +252,13 @@ const persist = () => {
     persistFailed = true;
     persistBackupFailed = false;
     backupNoticeShown = false;
-    scheduleEmergencyBackup(state, savedAt).then(backup => {
+    const write = scheduleEmergencyBackup(state, savedAt);
+    const snapshot = diagnosticSave = {status:'pending'};
+    snapshot.result = write.then(
+      backup => backup.savedAt === savedAt ? 'backup' : 'unknown',
+      () => 'failed'
+    ).then(status => { snapshot.status = status; return status; });
+    write.then(backup => {
       if (revision !== persistRevision) return;
       if (backup.savedAt !== savedAt) throw new Error('В IndexedDB уже есть более свежая копия');
       persistFailed = false;
@@ -430,6 +441,37 @@ function renderAiJournal() {
 }
 
 renderAiJournal();
+const generationTracker=createGenerationDiagnostics({storage:(()=>{try{return localStorage;}catch{return null;}})()});
+const renderGenerationPanels=()=>{
+  renderGenerationDiagnostics($('#dash-generation-diagnostics'),generationTracker);
+  renderGenerationDiagnostics($('#auto-generation-diagnostics'),generationTracker);
+};
+generationTracker.onChange(renderGenerationPanels);
+renderGenerationPanels();
+setInterval(()=>{
+  if(!document.hidden&&generationTracker.current()){
+    for(const host of [$('#dash-generation-diagnostics'),$('#auto-generation-diagnostics')]){
+      if(!host)continue;
+      const note=host.querySelector('p');
+      const current=generationTracker.current();
+      if(note&&current)note.textContent='Текущая операция: '+generationStageLabel(current.events.at(-1)?.stage||'design')+' · '+(current.durationMs/1000).toFixed(1)+' с'+(generationTracker.historySaved?'':' · история не сохранена');
+    }
+  }
+},1000);
+document.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-generation-report]');
+  if(!button)return;
+  const report=generationTracker.safeReport(button.dataset.generationReport);
+  if(!report)return;
+  try{
+    if(!navigator.clipboard?.writeText)throw new Error('Clipboard unavailable');
+    await navigator.clipboard.writeText(report);
+    toast('Безопасный диагностический отчёт скопирован.');
+  }catch{
+    download('uds-generation-diagnostics.json',report,'application/json');
+    toast('Буфер обмена недоступен. Скачан безопасный отчёт без данных проекта.');
+  }
+});
 refreshAiToday();
 setInterval(() => { if (!document.hidden) refreshAiToday(); else renderAiBudget(); }, 60_000);
 // ---------- Главная панель ----------
@@ -2006,11 +2048,13 @@ $('#auto').addEventListener('submit', async e => {
   };
   const go = $('#auto-go');
   go.disabled = true;
+  generationTracker.start();
   setAutoProgress(3, 'Подготовка проекта', 'Проверяем бриф и параметры генерации');
   renderContentQaReview(null); // Не показываем результаты предыдущей генерации во время новой.
   let draft = null, note = '';
   const onlineGeneration = endpoint && navigator.onLine !== false;
   if (onlineGeneration) {
+    generationTracker.mark('stage','content');
     setAutoStatus('AI формирует тексты и структуру проекта по вашему брифу. Не закрывайте вкладку.');
     setAutoProgress(12, 'AI формирует тексты и структуру', 'Отправляем бриф в Cloudflare Workers AI');
     try {
@@ -2057,11 +2101,13 @@ $('#auto').addEventListener('submit', async e => {
             body = await res.json().catch(() => ({}));
           } catch (error) {
             if (attempt === 1) throw error;
+            generationTracker.mark('retry','content',{attempt:2});
             setAutoStatus('Сетевая ошибка AI-сервера. Повторяем запрос…');
             await new Promise(resolve => setTimeout(resolve, 2_000));
             continue;
           } finally { clearTimeout(timeout); }
           if (res.ok || (res.status < 500 && res.status !== 429) || attempt === 1) break;
+          generationTracker.mark('retry','content',{attempt:attempt+2,httpStatus:res.status});
           const retryAfter = Number(res.headers.get('Retry-After'));
           const delay = res.status === 429 ? (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 60_000) : 2_000;
           setAutoStatus(res.status === 429 ? 'AI-сервер ограничил частоту запросов. Повторяем через минуту…' : 'Временная ошибка AI-сервера. Повторяем запрос…');
@@ -2070,7 +2116,9 @@ $('#auto').addEventListener('submit', async e => {
         clearInterval(aiTicker);
       } catch (error) {
         clearInterval(aiTicker); logAi({ kind: 'text', label: 'Тексты сайта: ' + input.niche, status: 'error', error: 'сеть: ' + error.message, ms: Date.now() - aiStarted }); throw error; }
+      generationTracker.mark('server-call','content',{tokens:body.usage?.totalTokens,httpStatus:res.status});
       logAi({ kind: 'text', label: 'Тексты сайта: ' + input.niche, status: res.ok && body.landing && body.generation?.status === 'completed' ? 'ok' : 'error', error: body.error || (body.generation?.status === 'partial' ? 'Частичная генерация: ' + (body.generation.failedStage || 'этап не завершён') : res.ok ? '' : 'HTTP ' + res.status), ms: body.durationMs || Date.now() - aiStarted, model: body.model || '', tokens: body.usage?.totalTokens || null, attempts: body.attempts || body.generation?.stages?.reduce((n, stage) => n + (stage.attempts || 0), 0) || null, route: body.route || '', provider: body.provider || '' });
+      if (!res.ok || !body.landing) generationTracker.mark('error','content',{kind:'http-error',httpStatus:res.status});
       if (!res.ok || !body.landing) throw new Error(body.error || `сервер ответил ${res.status}`);
       setAutoProgress(48, 'AI подготовил ответ', 'Проверяем тексты: полнота, штампы и неподтверждённые обещания');
       draft = fromAiLanding(body.landing, {
@@ -2087,11 +2135,13 @@ $('#auto').addEventListener('submit', async e => {
         ? `AI создал основную часть сайта, но этап «${body.generation.failedStage}» не завершён. Готовые разделы включены в проект; недостающий этап можно будет повторить отдельно.`
         : `Готово: AI сформировал тексты и структуру проекта по вашему брифу.`;
     } catch (err) {
+      generationTracker.mark('error','transport',{kind:'response-unavailable'});
       note = `AI-сервер недоступен (${err.message}). Собрал сайт локальным автопилотом без интернета.`;
       setAutoProgress(35, 'Переключение на локальный режим', 'AI недоступен — продолжаем без сервера');
     }
   }
   if (!draft) {
+    generationTracker.mark('stage','local');
     setAutoProgress(52, 'Локальная сборка проекта', 'Формируем структуру и контент');
     const local = autopilot(input, { registry: registry() });
     draft = { project: local.project, analysis: local.analysis };
@@ -2106,13 +2156,16 @@ $('#auto').addEventListener('submit', async e => {
   load(draft.project);
   const generatedProjectId=result.project.id;
   if (onlineGeneration) {
+    generationTracker.mark('stage','photos');
     setAutoStatus(note + ' Подготавливаю фотографии для сайта…');
     setAutoProgress(65, 'Генерация изображений', 'Подготавливаем визуальные материалы');
     try {
       const images = await requestProjectImages(endpoint, draft.project.id, (done, total, subject) => setAutoProgress(65 + (done / Math.max(1, total)) * 30, 'Генерация изображений', 'Готово ' + done + ' из ' + total + ': ' + subject));
+      if (images.failed) generationTracker.mark('error','photos',{kind:'response-unavailable'});
       if (images.generated) note += ' Автоматически созданы и вставлены изображения: ' + images.generated + '.' + (images.failed ? ' Не удалось создать: ' + images.failed + ' — их можно перегенерировать или загрузить свои фото.' : '');
       else note += ' Для выбранной композиции отдельные фотографии не требуются.';
     } catch (error) {
+      generationTracker.mark('error','photos',{kind:'response-unavailable'});
       note += ' Генерация фотографий не завершена: ' + error.message + ' Можно повторить позже или загрузить свои снимки.';
     }
     setAutoStatus(note);
@@ -2131,16 +2184,20 @@ $('#auto').addEventListener('submit', async e => {
     stop.hidden=false;
     stop.onclick=()=>controller.abort();
     document.addEventListener('uds-project-changed',onProjectChange);
+    generationTracker.mark('stage','design');
     setAutoProgress(96,'AI проектирует индивидуальный сайт','UX, UI, SVG, 3D, анимация, сравнение и коррекция · до '+MAXIMUM_DESIGN_OPTIONS.maxCalls+' обращений');
     setAutoStatus(note+' AI проектирует индивидуальный дизайн…');
     try {
       const design=await generatePrimaryComposition(capturedRaw,{endpoint,signal:controller.signal,isCurrent});
+      if(design.preview)generationTracker.server(design.preview);
       if(design.status==='ready' && isCurrent()){
         const {content,...snapshot}=design.snapshot;
         state.raw={...state.raw,aiPrimaryDraft:snapshot};
         run();
         if(result.primary?.status==='ready'){
+          generationTracker.mark('stage','layout');
           flushScheduledPersist();
+          generationTracker.mark('stage','save',{save:diagnosticSave.status});
           note+=' Индивидуальный AI-дизайн применён к основному сайту.';
           const layout=design.layoutQuality;
           if(layout?.status==='corrected')note+=' Адаптивная вёрстка: замечаний '+layout.before+' → '+layout.after+'.';
@@ -2153,8 +2210,9 @@ $('#auto').addEventListener('submit', async e => {
           note+=' AI-композиция не завершена: проверка основного вывода не пройдена.';
         }
       }else{
+        if(!design.preview)generationTracker.mark('error',design.status==='cancelled'?'cancelled':'design',{kind:design.status==='cancelled'?'cancelled':'client-validation'});
         const reason=design.status==='cancelled'?'остановлена':design.status==='stale'?'проект изменился':(design.preview&&designFailureMessage(design.preview))||'ответ недоступен';
-        note+=' AI-композиция не завершена ('+reason+'). Базовый проект сохранён.';
+        note+=' AI-композиция не завершена ('+reason+'). Базовый проект сформирован.';
       }
       const preview=design.preview;
       if(preview){
@@ -2164,7 +2222,8 @@ $('#auto').addEventListener('submit', async e => {
       }
       refreshAiUsage();
     }catch(error){
-      note+=' AI-композиция не завершена. Базовый проект сохранён.';
+      generationTracker.mark('error','design',{kind:'response-unavailable'});
+      note+=' AI-композиция не завершена. Базовый проект сформирован.';
     }finally{
       clearTimeout(timeout);
       stop.hidden=true;
@@ -2177,6 +2236,9 @@ $('#auto').addEventListener('submit', async e => {
   setAutoStatus(note);
   const hasWarnings = /AI-сервер недоступен|не завершена|Не удалось создать|не удалось/i.test(note);
   setAutoProgress(100, hasWarnings ? 'Завершено с предупреждениями' : 'Генерация завершена', note);
+  flushScheduledPersist();
+  const save = result.project.id === generatedProjectId ? diagnosticSave : {status:'unknown'};
+  generationTracker.finish(hasWarnings?'partial':'ready',save.status,save.result);
   go.disabled = false;
   selectTab($('#tab-preview'));
   toast(note);
