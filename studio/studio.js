@@ -224,6 +224,7 @@ try {
 let persistFailed = false;
 let persistBackupFailed = false;
 let persistRevision = 0;
+let diagnosticSave = {status:'unknown'};
 let lastPersistAt = 0;
 let backupNoticeShown = false;
 let persistIdleRequest = 0;
@@ -243,6 +244,7 @@ const persist = () => {
   try {
     localStorage.setItem(STORE, JSON.stringify({ ...state, _udsSavedAt: savedAt }));
     localSavedAt = savedAt;
+    diagnosticSave = {status:'saved'};
     persistFailed = false;
     persistBackupFailed = false;
     return true;
@@ -250,7 +252,13 @@ const persist = () => {
     persistFailed = true;
     persistBackupFailed = false;
     backupNoticeShown = false;
-    scheduleEmergencyBackup(state, savedAt).then(backup => {
+    const write = scheduleEmergencyBackup(state, savedAt);
+    const snapshot = diagnosticSave = {status:'pending'};
+    snapshot.result = write.then(
+      backup => backup.savedAt === savedAt ? 'backup' : 'unknown',
+      () => 'failed'
+    ).then(status => { snapshot.status = status; return status; });
+    write.then(backup => {
       if (revision !== persistRevision) return;
       if (backup.savedAt !== savedAt) throw new Error('В IndexedDB уже есть более свежая копия');
       persistFailed = false;
@@ -2189,7 +2197,7 @@ $('#auto').addEventListener('submit', async e => {
         if(result.primary?.status==='ready'){
           generationTracker.mark('stage','layout');
           flushScheduledPersist();
-          generationTracker.mark('saved','save',{save:persistFailed?(persistBackupFailed?'failed':'pending'):'saved'});
+          generationTracker.mark('stage','save',{save:diagnosticSave.status});
           note+=' Индивидуальный AI-дизайн применён к основному сайту.';
           const layout=design.layoutQuality;
           if(layout?.status==='corrected')note+=' Адаптивная вёрстка: замечаний '+layout.before+' → '+layout.after+'.';
@@ -2204,7 +2212,7 @@ $('#auto').addEventListener('submit', async e => {
       }else{
         if(!design.preview)generationTracker.mark('error',design.status==='cancelled'?'cancelled':'design',{kind:design.status==='cancelled'?'cancelled':'client-validation'});
         const reason=design.status==='cancelled'?'остановлена':design.status==='stale'?'проект изменился':(design.preview&&designFailureMessage(design.preview))||'ответ недоступен';
-        note+=' AI-композиция не завершена ('+reason+'). Базовый проект сохранён.';
+        note+=' AI-композиция не завершена ('+reason+'). Базовый проект сформирован.';
       }
       const preview=design.preview;
       if(preview){
@@ -2215,7 +2223,7 @@ $('#auto').addEventListener('submit', async e => {
       refreshAiUsage();
     }catch(error){
       generationTracker.mark('error','design',{kind:'response-unavailable'});
-      note+=' AI-композиция не завершена. Базовый проект сохранён.';
+      note+=' AI-композиция не завершена. Базовый проект сформирован.';
     }finally{
       clearTimeout(timeout);
       stop.hidden=true;
@@ -2229,7 +2237,8 @@ $('#auto').addEventListener('submit', async e => {
   const hasWarnings = /AI-сервер недоступен|не завершена|Не удалось создать|не удалось/i.test(note);
   setAutoProgress(100, hasWarnings ? 'Завершено с предупреждениями' : 'Генерация завершена', note);
   flushScheduledPersist();
-  generationTracker.finish(hasWarnings?'partial':'ready',persistFailed?(persistBackupFailed?'failed':'pending'):'saved');
+  const save = result.project.id === generatedProjectId ? diagnosticSave : {status:'unknown'};
+  generationTracker.finish(hasWarnings?'partial':'ready',save.status,save.result);
   go.disabled = false;
   selectTab($('#tab-preview'));
   toast(note);

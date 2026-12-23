@@ -37,7 +37,12 @@ function cleanRun(input){
 function load(storage){
  try{
   const raw=JSON.parse(storage?.getItem(GENERATION_DIAGNOSTICS_KEY)||'[]');
-  return Array.isArray(raw)?raw.slice(0,MAX_RUNS).map(cleanRun).filter(Boolean):[];
+  return Array.isArray(raw)?raw.slice(0,MAX_RUNS).map(cleanRun).filter(Boolean).map(run=>{
+   // A previous page's pending transaction cannot be confirmed after reload.
+   if(run.status==='running')run.status='partial';
+   if(run.save==='pending')run.save='unknown';
+   return run;
+  }):[];
  }catch{return [];}
 }
 // All server fields are allowlisted. Texts from providers, HTTP errors and project briefs are discarded.
@@ -95,14 +100,27 @@ export function createGenerationDiagnostics({storage,now=()=>Date.now()}={}){
    if(!active)return;
    for(const event of serverDiagnosticEvents(preview))this.mark(event.type,event.stage,event);
   },
-  finish(status='partial',save='unknown'){
+  finish(status='partial',save='unknown',result){
    if(!active)return;
    active.status=statuses.has(status)&&status!=='running'?status:'partial';
    active.save=saves.has(save)?save:'unknown';
    active.durationMs=Math.max(0,now()-Date.parse(active.at));
    active.events.push(cleanEvent({type:'finished',stage:'complete',elapsedMs:active.durationMs,save:active.save}));
    if(active.events.length>MAX_EVENTS)active.events.splice(1,active.events.length-MAX_EVENTS);
+   const record=active;
    active=null;persist();
+   if(record.save!=='pending'||!result)return;
+   // Bind to the finished run, never the active project or the latest run.
+   return Promise.resolve(result).catch(()=>'failed').then(outcome=>{
+    if(!records.includes(record))return;
+    record.save=['backup','failed'].includes(outcome)?outcome:'unknown';
+    const failed=record.save==='failed';
+    const type=failed?'error':record.save==='backup'?'saved':'stage';
+    record.events.push(cleanEvent({type,stage:'save',save:record.save,
+     kind:failed?'save-error':undefined,elapsedMs:Math.max(0,now()-Date.parse(record.at))}));
+    if(record.events.length>MAX_EVENTS)record.events.splice(1,record.events.length-MAX_EVENTS);
+    persist();
+   });
   },
   current,history,
   get historySaved(){return historySaved;},

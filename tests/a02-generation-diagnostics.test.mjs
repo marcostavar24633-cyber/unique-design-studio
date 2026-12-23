@@ -56,7 +56,7 @@ test('local history tracks elapsed time, retries, save state and safe copy witho
  assert.equal(JSON.parse(storage.getItem(GENERATION_DIAGNOSTICS_KEY)).length,1);
  const restored=createGenerationDiagnostics({storage,now:clock});
  assert.equal(restored.history()[0].status,'partial');
- assert.equal(restored.safeReport(id),report);
+ assert.deepEqual(JSON.parse(restored.safeReport(id)),{...JSON.parse(report),projectSave:'unknown'});
 });
 
 test('history limits records, rejects corrupted storage and signals write failure',()=>{
@@ -96,4 +96,50 @@ test('Worker mock reproduces LUMERA creative refusal after 3 calls under unchang
  const report=JSON.stringify(serverDiagnosticEvents({source:'unavailable',failureStage:output.stage,failureKind:output.failureKind,failureDetails:output.failureDetails,budget:output.budget,stageUsage:output.usage}));
  assert.match(report,/creative-motion/);
  assert.doesNotMatch(report,/x{40}|LUMERA/);
+});
+
+test('late backup completion updates only its run and survives reload',async()=>{
+ const storage=memoryStorage();
+ let ms=Date.now(),resolve;
+ const tracker=createGenerationDiagnostics({storage,now:()=>ms});
+ const id=tracker.start();
+ const completion=tracker.finish('partial','pending',new Promise(r=>{resolve=r;}));
+ assert.equal(tracker.history()[0].save,'pending');
+ assert.equal(createGenerationDiagnostics({storage}).history()[0].save,'unknown');
+ ms+=1000;
+ const second=tracker.start();
+ resolve('backup');await completion;
+ assert.equal(tracker.current().id,second);
+ assert.equal(tracker.current().save,'unknown');
+ tracker.finish('ready','saved');
+ const restored=createGenerationDiagnostics({storage});
+ assert.equal(JSON.parse(restored.safeReport(id)).projectSave,'backup');
+ assert.equal(JSON.parse(restored.safeReport(second)).projectSave,'saved');
+ assert.equal(restored.history()[1].status,'partial');
+});
+
+test('failed or superseded backups cannot claim success or disclose an error message',async()=>{
+ const tracker=createGenerationDiagnostics({storage:memoryStorage()});
+ tracker.start();
+ await tracker.finish('ready','pending',Promise.reject(new Error('private data')));
+ assert.equal(tracker.history()[0].save,'failed');
+ assert.equal(tracker.history()[0].events.at(-1).kind,'save-error');
+ assert.doesNotMatch(tracker.safeReport(tracker.history()[0].id),/private data/);
+ tracker.start();
+ await tracker.finish('partial','pending',Promise.resolve('unknown'));
+ assert.equal(tracker.history()[0].save,'unknown');
+});
+
+test('UI failure after five calls preserves stage, reason and usage without content',()=>{
+ const tracker=createGenerationDiagnostics({storage:memoryStorage()});
+ const id=tracker.start();
+ tracker.server({source:'unavailable',failureStage:'ui',failureKind:'invalid-layout',
+  failureDetails:['element-geometry','private data'],budget:{used:5,limit:24},
+  stageUsage:['creative','ux','ux','ui','ui'].map(stage=>({stage}))});
+ tracker.finish('partial','saved');
+ const report=JSON.parse(tracker.safeReport(id));
+ const error=report.events.find(e=>e.type==='error');
+ assert.deepEqual([error.stage,error.kind,error.used,error.limit],['ui','invalid-layout',5,24]);
+ assert.deepEqual(error.details,['element-geometry']);
+ assert.equal(report.events.filter(e=>e.stage==='ui'&&e.type==='server-call').at(-1).attempt,2);
 });
